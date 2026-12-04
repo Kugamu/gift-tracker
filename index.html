@@ -385,6 +385,12 @@ function drawIcon(){const c=document.createElement('canvas');c.width=c.height=25
 })();
 }
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<script>
+/* нова версія програми: перевіряємо при кожному відкритті і коли програма знову на екрані; знайшли — перезавантажуємо сторінку */
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{})}
+</script>
 </body>
 </html>
