@@ -84,8 +84,7 @@ form.f.open{display:block}
   <div class="fl">
     <div class="w"><label for="fn">Назва / номер</label><input id="fn" placeholder="Plush Pepe #1234" required></div>
     <div><label for="fbt">Купив за, TON</label><input id="fbt" type="number" inputmode="decimal" step="any" required></div>
-    <div><label for="fbr">Курс TON тоді, <span class="cs">$</span></label><input id="fbr" type="number" inputmode="decimal" step="any" required></div>
-    <div class="w"><label for="fd">Дата купівлі</label><input id="fd" type="date"></div>
+    <div><label for="fd">Дата купівлі</label><input id="fd" type="date"></div>
   </div>
   <p class="hint" id="fhint"></p>
   <div class="fb"><button class="ok" type="submit">Зберегти</button><button class="no" type="button" id="fc">Скасувати</button></div>
@@ -277,7 +276,7 @@ function render(){
   const hold=items.filter(g=>!g.sold),sold=items.filter(g=>g.sold);
   $('c-hold').textContent=hold.length||'';$('c-sold').textContent=sold.length||'';
   $('conf').textContent='Ціль +'+n(S.tp)+'% · комісія '+n(S.fee)+'% '+(S.fm==='cut'?'з мене':'зверху')+' · змінити ›';
-  renderStats(hold,sold);calcOut();
+  renderStats(hold,sold);calcOut();if($('f').classList.contains('open'))hint();
   const inv=hold.reduce((a,g)=>a+calc(g).cost,0),nowv=hold.reduce((a,g)=>a+calc(g).nowVal,0),prof=sold.reduce((a,g)=>a+calc(g).sold,0),scost=sold.reduce((a,g)=>a+calc(g).cost,0);
   $('sum').innerHTML=tab==='sold'
     ?`<div><span>Заробив на продажах</span><b class="${cl(prof)}">${pm(prof)}</b></div><div><span>Продано</span><b>${sold.length}</b></div><div><span>Віддача</span><b class="${cl(prof)}">${scost?(prof>=0?'+':'')+(prof/scost*100).toFixed(1)+'%':'—'}</b></div>`
@@ -317,15 +316,18 @@ document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.clo
 $('conf').onclick=()=>goTab('set');
 
 function openForm(g){editId=g?g.id:null;$('fh').textContent=g?'Змінити подарунок':'Новий подарунок';
-  $('fn').value=g?g.name:'';$('fbt').value=g?g.buyTon:'';$('fbr').value=g?g.buyRate:(S.rate||'');$('fd').value=g?(g.date||''):today();
+  $('fn').value=g?g.name:'';$('fbt').value=g?g.buyTon:'';$('fd').value=g?(g.date||''):today();
   $('f').classList.add('open');hint();$('fn').focus()}
-function hint(){const c=n($('fbt').value)*n($('fbr').value);$('fhint').textContent=c?'Собівартість: '+fM(c):'Курс TON тоді — той, що був у момент купівлі (підставлено поточний).'}
-['fbt','fbr'].forEach(k=>$(k).addEventListener('input',hint));
+/* курс купівлі не вводиться: береться поточний курс зверху (при зміні — залишається той, що був) */
+const formRate=()=>{const g=editId&&items.find(x=>x.id===editId);return g&&n(g.buyRate)?n(g.buyRate):n(S.rate)};
+function hint(){const r=formRate(),c=n($('fbt').value)*r;$('fhint').textContent=!r?'Спершу вкажи курс TON зараз (вгорі) — він запишеться як курс купівлі.':(c?'Собівартість: '+fM(c)+' (курс '+S.cs+r+')':'Курс купівлі: '+S.cs+r+(editId?'':' — поточний, з поля вгорі.'))}
+$('fbt').addEventListener('input',hint);
 $('addb').onclick=()=>openForm(null);
 $('fc').onclick=()=>{$('f').classList.remove('open')};
 $('f').addEventListener('submit',e=>{e.preventDefault();
+  if(!formRate()){hint();$('rate').focus();return}
   const base=editId?items.find(x=>x.id===editId):{id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false};
-  const g={...base,name:$('fn').value.trim()||'Подарунок',buyTon:n($('fbt').value),buyRate:n($('fbr').value),date:$('fd').value};
+  const g={...base,name:$('fn').value.trim()||'Подарунок',buyTon:n($('fbt').value),buyRate:formRate(),date:$('fd').value};
   items=editId?items.map(x=>x.id===editId?g:x):[g,...items];
   $('f').classList.remove('open');goTab('hold');putItem(g)});
 
