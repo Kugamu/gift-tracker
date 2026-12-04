@@ -135,7 +135,7 @@ form.f.open{display:block}
 .empty{text-align:center;color:var(--mut);padding:30px 10px;border:2px dashed var(--line);border-radius:18px}
 </style>
 <details class="calc" data-show="hold"><summary>🧮 Калькулятор ціни (без додавання подарунка)</summary>
-<div class="fl"><div><label for="kt">Купив за, TON</label><input id="kt" type="number" inputmode="decimal" step="any"></div><div><label for="kr">Курс TON тоді, <span class="cs">$</span></label><input id="kr" type="number" inputmode="decimal" step="any"></div><div class="w"><label for="kp">Хочу заробити, %</label><input id="kp" type="number" inputmode="decimal" step="any"></div></div>
+<div class="fl"><div><label for="kt">Купив за, TON</label><input id="kt" type="number" inputmode="decimal" step="any"></div><div><label for="kp">Хочу заробити, %</label><input id="kp" type="number" inputmode="decimal" step="any"></div></div>
 <div id="kout"></div></details>
 <section class="list" id="list" data-show="hold sold"><div class="empty">Завантаження…</div></section>
 
@@ -261,13 +261,13 @@ ${best?deal('Найкраща угода',best):''}${worst&&sold.length>1?deal('
 ${mk.length?`<h2 class="sh">По місяцях</h2><table class="mt"><thead><tr><th>Місяць</th><th>Угод</th><th>Прибуток</th></tr></thead><tbody>${mk.map(k=>`<tr><td>${esc(mName(k))}</td><td>${months[k].n}</td><td class="${cl(months[k].p)}">${pm(months[k].p)}</td></tr>`).join('')}</tbody></table>`:''}`;
 }
 
-function calcOut(){const t=n($('kt').value),r=n($('kr').value||S.rate),p=$('kp').value===''?n(S.tp):n($('kp').value);
-  $('kr').placeholder=S.rate||'';$('kp').placeholder=S.tp;
+function calcOut(){const t=n($('kt').value),r=n(S.rate),p=$('kp').value===''?n(S.tp):n($('kp').value);
+  $('kp').placeholder=S.tp;
   const o=$('kout');if(!n(S.rate)){o.innerHTML='<p>Спершу вкажи курс TON зараз (вгорі).</p>';return}
   if(!t){o.innerHTML='<p>Введи, за скільки TON купив — і одразу побачиш, за скільки виставити.</p>';return}
   const cost=t*r,pp=priceParts(cost,p),be=priceParts(cost,0);
   o.innerHTML=`<div class="big"><span>Вписати в ціну</span><b>${fT(pp.P)}</b></div>${partsHTML(pp,p)}<dl class="rows"><dt>Без збитку (в нуль)</dt><dd>${fT(be.P)}</dd></dl>`}
-['kt','kr','kp'].forEach(k=>$(k).addEventListener('input',calcOut));
+['kt','kp'].forEach(k=>$(k).addEventListener('input',calcOut));
 
 function render(){
   document.querySelectorAll('.cs').forEach(e=>e.textContent=S.cs);
