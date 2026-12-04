@@ -5,237 +5,374 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Облік подарунків</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0c1520">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f5f9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a111a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Подарунки">
+<meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: швидкий робочий інструмент трейдера, коротко і по ділу
-   IDEA: гаманець TON / квитанція угоди — кожен подарунок як чек
-   PICTURE: великий блок поточного курсу + картки з великою ціною "виставляй за"
-   COLOUR and TYPE: синій TON #0098EA, глибокий нічний фон, акцент золото подарунка; Manrope
-   LAYOUT: одна колонка під телефон, вкладки знизу: Покупки / Продажі / Статистика / Налаштування */
-:root{color-scheme:light dark;--bg:light-dark(#eef4fa,#0c1520);--card:light-dark(#fff,#15212e);--ink:light-dark(#0d1b2a,#e8f0f7);--mut:light-dark(#5b6b7c,#8fa3b6);--ton:#0098ea;--line:light-dark(#d7e2ec,#24384b);--gold:light-dark(#b7791f,#f5c04f);--up:light-dark(#18864b,#4fd08a);--dn:light-dark(#c0392b,#ff7b6b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+   IDEA: гаманець TON — кожен подарунок як картка угоди з однією головною цифрою «вписати в ціну»
+   COLOUR and TYPE: синій TON #0098EA, глибокий нічний фон, золото подарунка як акцент; Manrope, табличні цифри
+   LAYOUT: телефон: великий заголовок, курс у градієнтній картці, картки угод, нижні вкладки, форми — шторкою знизу */
+:root{--ton:#0098ea;--ton2:#36b9ff;--tonS:rgba(0,152,234,.12);
+  --bg:#f2f5f9;--card:#fff;--card2:#f4f7fa;--ink:#0b1726;--mut:#66768a;--line:#e3e9f0;
+  --gold:#e8a92e;--goldInk:#2a1a00;--up:#11965a;--dn:#d83a2b;--upS:rgba(17,150,90,.11);--dnS:rgba(216,58,43,.1);
+  --nav:rgba(255,255,255,.82);--sh:0 1px 2px rgba(11,23,38,.04),0 8px 24px -14px rgba(11,23,38,.22);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0a111a;--card:#111b27;--card2:#172332;--ink:#ebf2fa;--mut:#8a9cb0;--line:#1f2e3f;
+  --gold:#f5c04f;--up:#3fd58a;--dn:#ff7468;--upS:rgba(63,213,138,.12);--dnS:rgba(255,116,104,.12);
+  --nav:rgba(13,20,30,.8);--sh:0 12px 30px -20px #000;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
-input,select,button{font:inherit;font-size:16px}
-button{min-height:44px;border-radius:12px;border:0;padding:0 16px;font-weight:600;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ton);outline-offset:2px}
-.ph{margin:4px 0 12px;font-size:24px;font-weight:800}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Manrope,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:absolute;inset:0 0 auto;height:420px;z-index:-1;pointer-events:none;background:radial-gradient(90% 70% at 50% -20%,rgba(0,152,234,.22),transparent 70%)}
+body.lock{overflow:hidden}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) max(16px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+input,select,button,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:14px;border:0;padding:0 16px;font-weight:700;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s,opacity .12s,background-color .2s}
+button:active{transform:scale(.97);opacity:.85}
+:focus-visible{outline:3px solid var(--ton);outline-offset:2px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.card{background:var(--card);border-radius:22px;box-shadow:var(--sh);border:1px solid var(--line)}
+@media (prefers-color-scheme:light){.card{border-color:transparent}}
+.inp{width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px;background:var(--card2);color:var(--ink);font-weight:600;appearance:none;-webkit-appearance:none;transition:border-color .2s,background-color .2s}
+.inp:focus{outline:0;border-color:var(--ton);background:var(--card)}
+.inp::placeholder{color:var(--mut);opacity:.7;font-weight:500}
+input[type=date].inp{display:flex;align-items:center}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:0 0 6px 2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+
+<style>
+.mini{position:fixed;z-index:20;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 6px) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--nav);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line);transform:translateY(-105%);transition:transform .25s;visibility:hidden}
+.mini.show{transform:none;visibility:visible}
+.mini>div{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.mini #miniR{flex:1;justify-content:flex-start;background:transparent;padding:0 4px;font-weight:600;color:var(--mut);font-size:15px}
+.mini #miniR b{color:var(--ink);font-size:18px;font-weight:800}
+.mini #miniAdd{background:var(--gold);color:var(--goldInk);width:44px;padding:0;border-radius:50%}
+</style>
+<div class="mini" id="mini"><div><button type="button" id="miniR">Курс TON <b id="miniRate"></b></button><button type="button" id="miniAdd" aria-label="Купив подарунок"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+
 <main class="wrap">
 
 <style>
-.hero{background:linear-gradient(160deg,#0098ea,#0a5fa8);color:#fff;border-radius:22px;padding:18px;box-shadow:0 10px 30px -12px #0098ea99}
-.hero h1{margin:0 0 12px;font-size:20px;font-weight:800}
-.rate{display:flex;align-items:center;gap:10px;background:#ffffff22;border-radius:16px;padding:10px 14px}
-.rate label{font-size:13px;opacity:.9;line-height:1.2}
-.rate input{flex:1;width:100%;background:transparent;border:0;color:#fff;font-size:clamp(30px,9vw,40px);font-weight:800;text-align:right}
-.rate input::placeholder{color:#ffffff88}
-.conf{display:block;width:100%;margin-top:8px;padding:0 4px;background:transparent;color:#fff;font-size:14px;font-weight:600;text-align:left;opacity:.9}
-.big small{font-size:12px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 2px 14px}
+.eye{margin:0;font-size:13px;font-weight:700;color:var(--ton);letter-spacing:.02em}
+.top h1{margin:0;font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.appi{width:44px;height:44px;border-radius:12px;box-shadow:var(--sh)}
+.hero{position:relative;overflow:hidden;color:#fff;border-radius:26px;padding:18px 18px 14px;background:linear-gradient(150deg,#1fb0ff 0%,#0090e0 45%,#0a5fa8 100%);box-shadow:0 18px 40px -20px rgba(0,120,210,.8)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.hero::before{width:220px;height:220px;right:-70px;top:-90px;background:radial-gradient(circle,rgba(255,255,255,.28),transparent 70%)}
+.hero::after{width:160px;height:160px;left:-60px;bottom:-90px;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 70%)}
+.hr1{display:flex;justify-content:space-between;align-items:center;position:relative}
+.hr1 label{font-size:14px;font-weight:700;opacity:.9}
+.tag{font-size:12px;font-weight:700;background:rgba(255,255,255,.2);padding:3px 9px;border-radius:99px}
+.rin{display:flex;align-items:baseline;gap:4px;margin:4px 0 10px;position:relative}
+.rin .cur{font-size:30px;font-weight:800;opacity:.7}
+.rin input{flex:1;width:100%;background:transparent;border:0;padding:0;color:#fff;caret-color:#fff;font-size:clamp(44px,14vw,56px);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.rin input:focus{outline:0}
+.rin input::placeholder{color:rgba(255,255,255,.45)}
+.conf{position:relative;width:100%;min-height:40px;justify-content:space-between;padding:0 4px 0 12px;background:rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:700;border-radius:12px}
+.conf span{display:flex;gap:10px;flex-wrap:wrap;text-align:left}
+.conf svg{opacity:.8}
 </style>
+<header class="top"><div><p class="eye">Telegram Gifts · TON</p><h1 id="ttl">Покупки</h1></div><img class="appi" src="icon-192.png" alt=""></header>
+
 <section class="hero" data-show="hold">
-  <h1>Подарунки Telegram</h1>
-  <div class="rate">
-    <label for="rate">Курс TON<br>зараз, <span class="cs">$</span></label>
-    <input id="rate" type="number" inputmode="decimal" step="any" placeholder="0.00">
-  </div>
+  <div class="hr1"><label for="rate">Курс TON зараз</label><span class="tag">1 TON = <span class="cs">$</span>?</span></div>
+  <div class="rin"><span class="cur cs" aria-hidden="true">$</span><input id="rate" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0,00"></div>
   <button class="conf" id="conf" type="button"></button>
 </section>
 
-<h1 class="ph" data-show="sold">Продажі</h1>
-
 <style>
-.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
-.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
-.sum b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sum span{font-size:13px;color:var(--mut)}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.sum>div{padding:11px 12px;border-radius:18px}
+.sum span{display:block;font-size:12px;font-weight:600;color:var(--mut);line-height:1.25;min-height:30px}
+.sum b{display:block;font-size:17px;font-weight:800;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.add{width:100%;min-height:56px;border-radius:18px;background:linear-gradient(180deg,#f8c75a,var(--gold));color:var(--goldInk);font-size:17px;font-weight:800;box-shadow:0 10px 24px -14px rgba(232,169,46,.9);margin-bottom:12px}
+.add svg{stroke-width:2.6}
+.calc{margin-bottom:14px;padding:0 16px}
+.calc summary,.bdx summary,.xfer summary{list-style:none;cursor:pointer}
+.calc summary::-webkit-details-marker,.bdx summary::-webkit-details-marker,.xfer summary::-webkit-details-marker{display:none}
+.calc summary{min-height:56px;display:flex;align-items:center;gap:10px;font-weight:700}
+.calc summary .ib{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--tonS);color:var(--ton)}
+.calc summary .chev,.bdx summary .chev,.xfer summary .chev{margin-left:auto;color:var(--mut);transition:transform .2s}
+details[open]>summary .chev{transform:rotate(180deg)}
+.c2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+#kout{padding-bottom:16px}#kout .hint{margin:0}
+.hint{font-size:14px;color:var(--mut);margin:10px 2px 0}
 </style>
 <section class="sum" id="sum" data-show="hold sold"></section>
-
-<style>
-.add{width:100%;background:var(--gold);color:#1b1200;margin-bottom:12px;font-size:17px}
-form.f{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px;display:none}
-form.f.open{display:block}
-.f h2{margin:0 0 10px;font-size:18px}
-.fl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.fl .w{grid-column:1/-1}
-.f label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
-.f input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
-.f .hint{font-size:13px;color:var(--mut);margin:8px 0 0}
-.fb{display:flex;gap:8px;margin-top:12px}
-.fb .ok{flex:1;background:var(--ton);color:#fff}.fb .no{background:transparent;color:var(--mut);border:1px solid var(--line)}
-</style>
-<button class="add" id="addb" type="button" data-show="hold">+ Купив подарунок</button>
-<form class="f" id="f" data-show="hold">
-  <h2 id="fh">Новий подарунок</h2>
-  <div class="fl">
-    <div class="w"><label for="fn">Назва / номер</label><input id="fn" placeholder="Plush Pepe #1234" required></div>
-    <div><label for="fbt">Купив за, TON</label><input id="fbt" type="number" inputmode="decimal" step="any" required></div>
-    <div><label for="fd">Дата купівлі</label><input id="fd" type="date"></div>
-  </div>
-  <p class="hint" id="fhint"></p>
-  <div class="fb"><button class="ok" type="submit">Зберегти</button><button class="no" type="button" id="fc">Скасувати</button></div>
-</form>
-
-<style>
-.list{display:grid;gap:10px}
-.g{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
-.gt{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.gt h3{margin:0;font-size:17px;overflow-wrap:anywhere}
-.gt small{color:var(--mut);font-size:13px;white-space:nowrap}
-.bought{color:var(--mut);font-size:14px;margin:2px 0 10px}
-.big{display:flex;align-items:baseline;justify-content:space-between;gap:8px;background:var(--bg);border-radius:14px;padding:10px 12px}
-.big span{font-size:13px;color:var(--mut)}
-.big b{font-size:clamp(24px,7vw,30px);color:var(--ton);white-space:nowrap}
-.rows{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px;margin-top:8px}
-.rows dt{color:var(--mut)}.rows dd{margin:0;text-align:right;white-space:nowrap;font-weight:600}
-.up{color:var(--up)}.dn{color:var(--dn)}
-.ga{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.ga button{background:var(--bg);color:var(--ink);border:1px solid var(--line);flex:1}
-.ga .sell{background:var(--up);color:#fff;border:0;flex:2}
-.sellbox{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sellbox label{font-size:13px;color:var(--mut)}
-.sellbox input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
-.sellbox .w{grid-column:1/-1;display:flex;gap:6px}
-.sellbox .w button{flex:1}
-.lad{margin-top:10px}
-.lad h4{margin:0 0 6px;font-size:13px;color:var(--mut);font-weight:600}
-.lg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.lg div{display:flex;justify-content:space-between;align-items:baseline;gap:6px;background:var(--bg);border-radius:10px;padding:7px 10px;font-size:15px}
-.lg i{font-style:normal;color:var(--up);font-weight:800;white-space:nowrap}
-.lg b{white-space:nowrap;color:var(--ton)}
-.lg small{display:block;font-size:12px;color:var(--mut);text-align:right}
-.lh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}.lh h4{margin:0}
-.seg{display:flex;flex:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:2px}
-.seg button{min-height:36px;padding:0 10px;font-size:14px;border-radius:8px;background:transparent;color:var(--mut)}
-.seg button.on{background:var(--ton);color:#fff}
-.bdx{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
-.bdx summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:600;color:var(--ton)}
-.bdx .rows{margin:0 0 10px}
-.rows .tot{color:var(--ton);font-weight:800;font-size:15px}
-.calc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px;margin-bottom:12px}
-.calc summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600}
-.calc .fl{margin-bottom:10px}
-.calc label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
-.calc input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
-#kout{padding-bottom:12px}#kout p{margin:0;font-size:14px;color:var(--mut)}
-.empty{text-align:center;color:var(--mut);padding:30px 10px;border:2px dashed var(--line);border-radius:18px}
-</style>
-<details class="calc" data-show="hold"><summary>🧮 Калькулятор ціни (без додавання подарунка)</summary>
-<div class="fl"><div><label for="kt">Купив за, TON</label><input id="kt" type="number" inputmode="decimal" step="any"></div><div><label for="kp">Хочу заробити, %</label><input id="kp" type="number" inputmode="decimal" step="any"></div></div>
+<button class="add" id="addb" type="button" data-show="hold"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Купив подарунок</button>
+<details class="calc card" data-show="hold"><summary><span class="ib"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg></span>Калькулятор ціни<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+<div class="c2"><div><label class="lbl" for="kt">Купив за, TON</label><input class="inp" id="kt" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="0"></div><div><label class="lbl" for="kp">Хочу заробити, %</label><input class="inp" id="kp" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"></div></div>
 <div id="kout"></div></details>
-<section class="list" id="list" data-show="hold sold"><div class="empty">Завантаження…</div></section>
 
 <style>
-.sh{margin:18px 0 8px;font-size:15px;color:var(--mut);font-weight:600}
+.list{display:grid;gap:12px}
+.g{padding:14px;border-radius:24px;animation:in .3s ease both}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.gh{display:flex;align-items:center;gap:12px}
+.av{width:46px;height:46px;flex:none;border-radius:15px;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff;background:linear-gradient(140deg,hsl(var(--h) 85% 62%),hsl(calc(var(--h) + 35) 75% 44%));box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}
+.gi{flex:1}
+.gi h3{margin:0;font-size:17px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.gi h3 small{font-size:13px;color:var(--mut);font-weight:700}
+.gi p{margin:2px 0 0;font-size:13px;color:var(--mut);font-weight:600}
+.gc{text-align:right;flex:none}
+.gc b{display:block;font-size:16px;font-weight:800;white-space:nowrap}
+.gc span{font-size:12px;color:var(--mut);font-weight:600}
+.gc .pct{display:inline-block;margin-top:2px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:800}
+.gc .pct.up{background:var(--upS);color:var(--up)}.gc .pct.dn{background:var(--dnS);color:var(--dn)}
+.price{margin-top:12px;display:flex;align-items:center;gap:10px;padding:14px 12px 14px 16px;border-radius:18px;background:linear-gradient(135deg,var(--tonS),rgba(54,185,255,.06));border:1px solid rgba(0,152,234,.18)}
+.price>div{flex:1}
+.price .lbl{margin:0;color:var(--ton)}
+.pv{display:block;font-size:clamp(32px,10vw,40px);line-height:1.1;font-weight:800;letter-spacing:-.02em;color:var(--ink);white-space:nowrap}
+.pv small{font-size:16px;font-weight:700;color:var(--mut)}
+.note{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-top:2px}
+.cp{width:48px;height:48px;padding:0;border-radius:14px;background:var(--ton);color:#fff;flex:none;box-shadow:0 8px 18px -10px var(--ton)}
+.mx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.mx div{background:var(--card2);border-radius:14px;padding:8px 10px}
+.mx span{display:block;font-size:11px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bdx{margin-top:8px;border-radius:14px;background:var(--card2);padding:0 12px}
+.bdx summary{min-height:44px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--ton)}
+.rows{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:14px;margin:0}
+.bdx .rows{padding:2px 0 12px}
+.rows dt{color:var(--mut);font-weight:500}.rows dd{margin:0;text-align:right;white-space:nowrap;font-weight:700}
+.rows .tot{color:var(--ton);font-weight:800;font-size:15px;padding-top:4px;border-top:1px dashed var(--line)}
+.lad{margin-top:12px}
+.lh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.lh span{font-size:13px;font-weight:700;color:var(--mut)}
+.seg{display:flex;flex:none;background:var(--card2);border-radius:11px;padding:3px}
+.seg button{min-height:32px;padding:0 12px;font-size:13px;border-radius:9px;background:transparent;color:var(--mut)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.chips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px;padding:2px 14px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;scroll-snap-align:start;flex-direction:column;align-items:flex-start;gap:0;min-width:112px;padding:9px 12px;border-radius:16px;background:var(--card2);border:1px solid var(--line);text-align:left}
+.chip i{font-style:normal;font-size:12px;font-weight:800;color:var(--up)}
+.chip b{font-size:19px;font-weight:800;line-height:1.2}
+.chip small{font-size:11px;font-weight:600;color:var(--mut);white-space:nowrap}
+.ga{display:flex;gap:8px;margin-top:12px}
+.ga button{background:var(--card2);color:var(--ink);min-height:48px}
+.ga .sell{flex:1;background:var(--up);color:#fff;font-size:16px;box-shadow:0 8px 18px -12px var(--up)}
+.ga .ic{width:48px;padding:0}
+.ga .wide{flex:1}
+.ga .confirm{width:auto;padding:0 14px;background:var(--dn);color:#fff}
+.empty{text-align:center;padding:34px 20px;border-radius:24px}
+.empty .eic{width:64px;height:64px;margin:0 auto 10px;border-radius:20px;display:grid;place-items:center;background:var(--tonS);color:var(--ton)}
+.empty .eic svg{width:32px;height:32px}
+.empty h3{margin:0 0 4px;font-size:18px}
+.empty p{margin:0;color:var(--mut);font-size:15px}
+</style>
+<section class="list" id="list" data-show="hold sold"></section>
+
+<style>
+.shero{position:relative;overflow:hidden;color:#fff;border-radius:26px;padding:18px;background:linear-gradient(150deg,#1fb0ff,#0a5fa8);box-shadow:0 18px 40px -20px rgba(0,120,210,.8)}
+.shero.neg{background:linear-gradient(150deg,#ff8a6b,#c0392b);box-shadow:0 18px 40px -20px rgba(192,57,43,.8)}
+.shero span{font-size:14px;font-weight:700;opacity:.9}
+.shero b{display:block;font-size:clamp(40px,12vw,52px);line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:4px 0}
+.shero p{margin:0;font-size:14px;font-weight:600;opacity:.9}
+.sh{margin:20px 4px 8px;font-size:13px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.kp div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.kp>div{padding:12px 14px;border-radius:18px}
 .kp .w{grid-column:1/-1}
-.kp span{display:block;font-size:13px;color:var(--mut)}
-.kp b{display:block;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kp small{display:block;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
-.mt{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
-.mt th,.mt td{padding:9px 12px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
-.mt th:first-child,.mt td:first-child{text-align:left;white-space:normal}
-.mt thead th{border-top:0;font-size:13px;color:var(--mut);font-weight:600}
+.kp span{display:block;font-size:13px;font-weight:600;color:var(--mut)}
+.kp b{display:block;font-size:21px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.kp small{display:block;font-size:13px;color:var(--mut);font-weight:600;overflow-wrap:anywhere}
+.mo{padding:6px 14px;border-radius:20px}
+.mb{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.mb:first-child{border-top:0}
+.mb .ml{font-weight:700;font-size:15px}.mb .ml small{color:var(--mut);font-weight:600;font-size:13px;margin-left:6px}
+.mb b{font-weight:800;text-align:right}
+.bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--card2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--up)}.bar i.dn{background:var(--dn)}
 </style>
 <section id="stats" data-show="stats"></section>
 
 <style>
-.set{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:2px 14px}
-.fld{padding:12px 0;border-top:1px solid var(--line)}.fld:first-child{border-top:0}
-.fld label{display:block;font-weight:600;margin-bottom:6px}
-.fld input,.fld select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
-.fld p{margin:6px 0 0;font-size:13px;color:var(--mut)}
-.st{font-size:13px;color:var(--mut);text-align:center;margin-top:16px}
+.grp{padding:0 16px;border-radius:22px}
+.row{display:flex;align-items:center;gap:12px;min-height:60px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row>label,.row>.rl{flex:1;font-weight:700}
+.row small{display:block;font-size:12px;color:var(--mut);font-weight:600}
+.row .inp{width:96px;min-height:44px;text-align:right;padding:0 12px}
+.row .sfx{color:var(--mut);font-weight:700;margin-left:-6px}
+.blk{padding:14px 0;border-top:1px solid var(--line)}
+.blk .rl{display:block;font-weight:700;margin-bottom:8px}
+.seg2{display:flex;background:var(--card2);border-radius:13px;padding:3px;gap:2px}
+.seg2 button{flex:1;flex-direction:column;gap:1px;min-height:44px;padding:4px 8px;font-size:14px;border-radius:10px;background:transparent;color:var(--mut);line-height:1.15}
+.seg2 button small{font-size:11px;font-weight:600;opacity:.8}
+.seg2 button br{display:none}
+.seg2 button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.xfer{margin-top:14px;padding:0 16px;border-radius:22px}
+.xfer summary{min-height:58px;display:flex;align-items:center;gap:10px;font-weight:700}
+.xfer p{font-size:14px;color:var(--mut);margin:0 0 10px}
+.xfer textarea{width:100%;min-height:96px;border:1.5px solid var(--line);border-radius:14px;padding:10px;background:var(--card2);color:var(--ink);font:13px/1.4 ui-monospace,monospace}
+.xb{display:flex;gap:8px;margin:10px 0 14px}.xb button{flex:1;background:var(--card2);color:var(--ink)}
+.xb .pri{background:var(--ton);color:#fff}
+#xm{font-size:14px;font-weight:600;color:var(--ton);margin:0 0 12px}
+#xm:empty{display:none}
+.st{font-size:13px;color:var(--mut);text-align:center;margin:18px 12px 0}
 .inst{display:none;width:100%;margin-top:12px;background:var(--ton);color:#fff}
-.xfer{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 14px}
-.xfer summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
-.xfer p{font-size:14px;color:var(--mut);margin:0 0 8px}
-.xfer textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);font:13px/1.4 ui-monospace,monospace}
-.xb{display:flex;gap:8px;margin:8px 0 12px}.xb button{flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.ver{font-size:12px;color:var(--mut);text-align:center;opacity:.7;margin-top:6px}
 </style>
 <section data-show="set">
-<h1 class="ph">Налаштування</h1>
-<div class="set">
-  <div class="fld"><label for="tp">Хочу заробити, %</label><input id="tp" type="number" inputmode="decimal" step="any"><p>Від собівартості. З цього рахується «Вписати в ціну».</p></div>
-  <div class="fld"><label for="fee">Комісія маркету, %</label><input id="fee" type="number" inputmode="decimal" step="any"></div>
-  <div class="fld"><label for="fm">Комісія</label><select id="fm"><option value="top">додається зверху (платить покупець)</option><option value="cut">знімається з мене</option></select></div>
-  <div class="fld"><label for="cs">Рахувати в</label><select id="cs"><option>$</option><option>₴</option><option>€</option></select><p>Курс TON і ціни купівлі вводяться в цій валюті.</p></div>
+<h2 class="sh" style="margin-top:4px">Розрахунок ціни</h2>
+<div class="grp card">
+  <div class="row"><label for="tp">Хочу заробити<small>від собівартості</small></label><input class="inp" id="tp" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span class="sfx">%</span></div>
+  <div class="row"><label for="fee">Комісія маркету</label><input class="inp" id="fee" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span class="sfx">%</span></div>
+  <div class="blk"><span class="rl">Хто платить комісію</span><div class="seg2" id="fmSeg" role="group" aria-label="Хто платить комісію"><button type="button" data-v="top">Покупець<br><small>зверху</small></button><button type="button" data-v="cut">Я<br><small>знімається з мене</small></button></div></div>
+  <div class="blk"><span class="rl">Валюта курсу</span><div class="seg2" id="csSeg" role="group" aria-label="Валюта"><button type="button" data-v="$">$ долар</button><button type="button" data-v="₴">₴ гривня</button><button type="button" data-v="€">€ євро</button></div></div>
 </div>
-<details class="xfer"><summary>Перенести дані / резервна копія</summary>
-<p>Натисни «Скопіювати» і збережи текст у Нотатки — це резервна копія. Щоб відновити або перенести в іншу версію програми, встав текст у поле і натисни «Додати». Подарунки з однаковим номером не задвояться.</p>
-<div class="xb"><button id="xc" type="button">Скопіювати мої дані</button></div>
+<h2 class="sh">Дані</h2>
+<details class="xfer card"><summary><span class="ib" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--tonS);color:var(--ton)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span>Резервна копія і перенесення<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+<p>«Скопіювати» — і збережи текст у Нотатки. Щоб відновити, встав текст у поле і натисни «Додати». Однакові подарунки не задвояться.</p>
+<div class="xb"><button class="pri" id="xc" type="button">Скопіювати мої дані</button></div>
 <textarea id="xt" placeholder="Встав сюди скопійовані дані"></textarea>
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
+<p class="ver">Подарунки · v7</p>
 </section>
 </main>
 
 <style>
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
-.nav div{display:flex;max-width:560px;margin:0 auto}
-.nav button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:4px 2px;background:transparent;color:var(--mut);font-size:12px;font-weight:600;border-radius:12px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--nav);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+.nav>div{display:flex;max-width:560px;margin:0 auto}
+.nav button{flex:1;position:relative;flex-direction:column;gap:3px;min-height:56px;padding:2px;background:transparent;color:var(--mut);font-size:11px;font-weight:700;border-radius:14px}
+.nav button:active{transform:scale(.94)}
+.nav .ii{width:56px;height:32px;border-radius:99px;display:grid;place-items:center;transition:background-color .25s}
+.nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nav button.on{color:var(--ton)}
-.nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.nav em{position:absolute;top:3px;left:calc(50% + 6px);font-style:normal;font-size:11px;line-height:18px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--ton);color:#fff}
+.nav button.on .ii{background:var(--tonS)}
+.nav em{position:absolute;top:0;left:calc(50% + 8px);font-style:normal;font-size:11px;font-weight:800;line-height:18px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--ton);color:#fff;border:2px solid var(--bg)}
 .nav em:empty{display:none}
 </style>
 <nav class="nav" aria-label="Розділи"><div>
-<button type="button" data-t="hold"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Покупки<em id="c-hold"></em></button>
-<button type="button" data-t="sold"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Продажі<em id="c-sold"></em></button>
-<button type="button" data-t="stats"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M12 17V5M18 17v-9"/></svg>Статистика</button>
-<button type="button" data-t="set"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Налаштування</button>
+<button type="button" data-t="hold"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M5 13v7h14v-7M12 8v12M12 8c-1.5-3-5-4-5.5-2S9 8 12 8c3 0 6-.5 5.5-2S13.5 5 12 8"/></svg></span>Покупки<em id="c-hold"></em></button>
+<button type="button" data-t="sold"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>Продажі<em id="c-sold"></em></button>
+<button type="button" data-t="stats"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M12 17V5M18 17v-9"/></svg></span>Статистика</button>
+<button type="button" data-t="set"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>Налаштування</button>
 </div></nav>
+
+<style>
+.sbg{position:fixed;inset:0;z-index:30;background:rgba(3,10,18,.55);opacity:0;transition:opacity .25s}
+.sbg.show{opacity:1}
+.sheet{position:fixed;z-index:31;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--card);border-radius:28px 28px 0 0;padding:8px max(18px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));max-height:92vh;max-height:calc(100dvh - env(safe-area-inset-top) - 16px);min-height:min(82vh,680px);overflow:auto;overscroll-behavior:contain;transform:translateY(105%);transition:transform .34s cubic-bezier(.2,.9,.2,1);box-shadow:0 -20px 50px -20px rgba(0,0,0,.5)}
+.sheet.show{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.shd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.shd h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.x{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:var(--card2);color:var(--mut)}
+.fg{display:grid;gap:14px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sbtn{width:100%;min-height:56px;margin-top:18px;border-radius:18px;background:var(--ton);color:#fff;font-size:17px;box-shadow:0 10px 24px -14px var(--ton)}
+.sbtn.green{background:var(--up);box-shadow:0 10px 24px -14px var(--up)}
+.sub{margin:-10px 0 16px;color:var(--mut);font-weight:600}
+.prev{margin-top:14px;padding:14px 16px;border-radius:18px;background:var(--card2)}
+.prev span{font-size:13px;font-weight:700;color:var(--mut)}
+.prev b{display:block;font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.prev small{font-size:14px;font-weight:600;color:var(--mut)}
+.toast{position:fixed;z-index:40;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:99px;font-weight:700;font-size:15px;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;transition:opacity .2s,transform .25s;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="sbg" id="sbg" hidden></div>
+<form class="sheet" id="f" hidden novalidate>
+  <div class="grab"></div>
+  <div class="shd"><h2 id="fh">Новий подарунок</h2><button class="x" type="button" id="fc" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="fg">
+    <div><label class="lbl" for="fn">Назва / номер</label><input class="inp" id="fn" placeholder="Plush Pepe #1234" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next"></div>
+    <div class="f2">
+      <div><label class="lbl" for="fbt">Купив за, TON</label><input class="inp" id="fbt" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0"></div>
+      <div><label class="lbl" for="fd">Дата купівлі</label><input class="inp" id="fd" type="date"></div>
+    </div>
+  </div>
+  <p class="hint" id="fhint"></p>
+  <button class="sbtn" type="submit">Зберегти</button>
+</form>
+
+<div class="sheet" id="sellSheet" hidden role="dialog" aria-labelledby="sellH">
+  <div class="grab"></div>
+  <div class="shd"><h2 id="sellH">Продав</h2><button class="x" type="button" id="sellNo" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="sub" id="sname"></p>
+  <div class="f2">
+    <div><label class="lbl" for="ss">Ціна, яку вписав, TON</label><input class="inp" id="ss" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next"></div>
+    <div><label class="lbl" for="sr">Курс TON, <span class="cs">$</span></label><input class="inp" id="sr" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"></div>
+  </div>
+  <div id="sprev"></div>
+  <button class="sbtn green" type="button" id="sellOk">Підтвердити продаж</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={rate:'',tp:20,fee:2,cs:'$',fm:'top'},items=[],tab='hold',editId=null,sellId=null,db=null,col=null,setDoc=null;
-const TABS=['hold','sold','stats','set'];
-const n=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:0};
-const fT=v=>(Math.round(v*100)/100).toLocaleString('uk-UA',{maximumFractionDigits:2})+' TON';
+let S={rate:'',tp:20,fee:2,cs:'$',fm:'top',lm:'ton'},items=[],tab='hold',editId=null,sellId=null,db=null,col=null,setDoc=null,openS=null;
+const TABS=['hold','sold','stats','set'],TITLES={hold:'Покупки',sold:'Продажі',stats:'Статистика',set:'Налаштування'};
+const n=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
+const nf=(v,d=2)=>v.toLocaleString('uk-UA',{maximumFractionDigits:d});
+const fTn=v=>nf(Math.round(v*100)/100);
+const fT=v=>fTn(v)+' TON';
 const fM=v=>{const s=(Math.abs(v)).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2});return (v<0?'−':'')+S.cs+s};
 const pm=v=>(v>=0?'+':'')+fM(v);
 const cl=v=>v>=0?'up':'dn';
+const fR=v=>S.cs+nf(n(v),4);
+const pc=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')+'%';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fD=s=>{const p=String(s||'').split('-').map(Number);if(p.length<3||!p[2])return esc(s||'');const o={day:'numeric',month:'short'};if(p[0]!==new Date().getFullYear())o.year='numeric';return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('uk-UA',o)};
+const pl=(k,a,b,c)=>{const m=k%10,h=k%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
+const hue=s=>{let h=7;for(const c of String(s))h=(h*31+c.codePointAt(0))%360;return h};
+const split=s=>{const m=String(s||'').match(/^(.*?)\s*(#\s*\d+)\s*$/);return m&&m[1]?[m[1],m[2].replace(/\s/g,'')]:[String(s||''),'']};
+const ini=s=>{const w=split(s)[0].trim().split(/\s+/).filter(Boolean);return ((w[0]||'?').charAt(0)+((w[1]||'').charAt(0)||'')).toUpperCase()};
+const I={
+  copy:'<svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15V6a3 3 0 0 1 3-3h7"/></svg>',
+  edit:'<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+  trash:'<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  check:'<svg class="i" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>',
+  undo:'<svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  chev:'<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+  right:'<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  gift:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M5 13v7h14v-7M12 8v12M12 8c-1.5-3-5-4-5.5-2S9 8 12 8c3 0 6-.5 5.5-2S13.5 5 12 8"/></svg>',
+  tag:'<svg class="i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+  chart:'<svg class="i" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M12 17V5M18 17v-9"/></svg>'};
+const av=name=>`<div class="av" style="--h:${hue(name)}" aria-hidden="true">${esc(ini(name))}</div>`;
+const title=name=>{const [a,b]=split(name);return esc(a||name)+(b?` <small>${esc(b)}</small>`:'')};
 
 const sNf=g=>g.sellMode==='top'?1:1-n(g.sellFee??S.fee)/100;
 function calc(g){
   const cost=n(g.buyTon)*n(g.buyRate),r=n(S.rate),fee=n(S.fee)/100,tp=n(S.tp)/100;
-  const nf=S.fm==='cut'?1-fee:1,net=r*nf;
+  const nfc=S.fm==='cut'?1-fee:1,net=r*nfc;
   return {cost,
     list:net>0?Math.ceil(cost*(1+tp)/net*100)/100:0,
     be:net>0?cost/net:0,
-    nowVal:n(g.buyTon)*net,nf,buyer:p=>S.fm==='cut'?p:p*(1+fee),
+    nowVal:n(g.buyTon)*net,nf:nfc,buyer:p=>S.fm==='cut'?p:p*(1+fee),
     sold:g.sold?n(g.sellTon)*sNf(g)*n(g.sellRate)-cost:0};
 }
 
 /* ціна = собівартість + % прибутку + комісія */
-function priceParts(cost,pct){const r=n(S.rate),fee=n(S.fee)/100,cut=S.fm==='cut',nf=cut?1-fee:1,net=r*nf;if(!(net>0)||!(cost>0))return null;
+function priceParts(cost,pct){const r=n(S.rate),fee=n(S.fee)/100,cut=S.fm==='cut',nfc=cut?1-fee:1,net=r*nfc;if(!(net>0)||!(cost>0))return null;
   const P=Math.ceil(cost*(1+pct/100)/net*100)/100;
-  return {base:cost/r,prof:cost*pct/100/r,P,feeT:P*fee,buyer:cut?P:P*(1+fee),got:P*nf*r-cost}}
+  return {base:cost/r,prof:cost*pct/100/r,P,feeT:P*fee,buyer:cut?P:P*(1+fee),got:P*nfc*r-cost}}
 function partsHTML(pp,pct){if(!pp)return '';const fee=n(S.fee);
-  return `<dl class="rows"><dt>Собівартість (за курсом зараз)</dt><dd>${fT(pp.base)}</dd><dt>+ прибуток ${n(pct)}%</dt><dd class="up">+${fT(pp.prof)}</dd>${S.fm==='cut'
-    ?`<dt>+ комісія ${fee}% (знімуть з тебе)</dt><dd>+${fT(pp.feeT)}</dd><dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd>`
-    :`<dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd><dt>+ комісія ${fee}% (платить покупець)</dt><dd>+${fT(pp.feeT)}</dd><dt>Покупець побачить</dt><dd>${fT(pp.buyer)}</dd>`}<dt>Чистими отримаєш</dt><dd class="up">${pm(pp.got)}</dd></dl>`}
+  return `<dl class="rows"><dt>Собівартість (за курсом зараз)</dt><dd>${fT(pp.base)}</dd><dt>+ прибуток ${nf(n(pct))}%</dt><dd class="up">+${fT(pp.prof)}</dd>${S.fm==='cut'
+    ?`<dt>+ комісія ${nf(fee)}% (знімуть з тебе)</dt><dd>+${fT(pp.feeT)}</dd><dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd>`
+    :`<dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd><dt>+ комісія ${nf(fee)}% (платить покупець)</dt><dd>+${fT(pp.feeT)}</dd><dt>Покупець побачить</dt><dd>${fT(pp.buyer)}</dd>`}<dt>Чистими отримаєш</dt><dd class="up">${pm(pp.got)}</dd></dl>`}
 
 function renderStats(hold,sold){
+  if(!items.length){$('stats').innerHTML=`<div class="empty card"><div class="eic">${I.chart}</div><h3>Поки немає даних</h3><p>Додай перший подарунок — тут з'явиться статистика.</p></div>`;return}
   const hc=hold.map(calc),ss=sold.map(g=>({g,c:calc(g)}));
   const inv=hc.reduce((a,c)=>a+c.cost,0),nowv=hc.reduce((a,c)=>a+c.nowVal,0);
   const prof=ss.reduce((a,x)=>a+x.c.sold,0),scost=ss.reduce((a,x)=>a+x.c.cost,0);
@@ -244,55 +381,74 @@ function renderStats(hold,sold){
   const best=ss.reduce((m,x)=>!m||x.c.sold>m.c.sold?x:m,null),worst=ss.reduce((m,x)=>!m||x.c.sold<m.c.sold?x:m,null);
   const noRate=!n(S.rate);
   const months={};ss.forEach(x=>{const k=String(x.g.sellDate||x.g.date||'').slice(0,7)||'—';(months[k]=months[k]||{n:0,p:0}).n++;months[k].p+=x.c.sold});
-  const mk=Object.keys(months).sort().reverse();
-  const mName=k=>{const [y,m]=k.split('-');if(!m)return k;const s=new Date(+y,+m-1,1).toLocaleDateString('uk-UA',{month:'long',year:'numeric'});return s.charAt(0).toUpperCase()+s.slice(1)};
-  const deal=(t,x)=>`<div class="w"><span>${t}</span><b class="${cl(x.c.sold)}">${pm(x.c.sold)}</b><small>${esc(x.g.name)}</small></div>`;
-  $('stats').innerHTML=`<h1 class="ph">Статистика</h1>
+  const mk=Object.keys(months).sort().reverse(),mx=Math.max(1e-9,...mk.map(k=>Math.abs(months[k].p)));
+  const mName=k=>{const [y,m]=k.split('-');if(!m)return k;const s=new Date(+y,+m-1,1).toLocaleDateString('uk-UA',{month:'long',year:'numeric'}).replace(' р.','');return s.charAt(0).toUpperCase()+s.slice(1)};
+  const deal=(t,x)=>`<div class="card w" style="display:flex;align-items:center;gap:12px">${av(x.g.name)}<div style="flex:1"><span>${t}</span><small style="color:var(--ink);font-size:15px;font-weight:700">${title(x.g.name)}</small></div><b class="${cl(x.c.sold)}" style="font-size:18px">${pm(x.c.sold)}</b></div>`;
+  $('stats').innerHTML=`<div class="shero${prof<0?' neg':''}"><span>Заробив на продажах</span><b>${pm(prof)}</b><p>${sold.length} ${pl(sold.length,'угода','угоди','угод')}${scost?' · віддача '+pc(prof/scost*100):''}</p></div>
 <h2 class="sh">Зараз на руках</h2>
-<div class="kp"><div><span>Подарунків</span><b>${hold.length}</b></div><div><span>Вкладено</span><b>${fM(inv)}</b></div>
-<div class="w"><span>Якщо продати все по ціні купівлі</span><b class="${cl(nowv-inv)}">${noRate?'—':pm(nowv-inv)}</b><small>${noRate?'Вкажи курс TON на вкладці «Покупки».':'Вартість зараз '+fM(nowv)}</small></div></div>
-<h2 class="sh">Продажі</h2>
-<div class="kp"><div><span>Заробив усього</span><b class="${cl(prof)}">${pm(prof)}</b></div>
-<div><span>Віддача</span><b class="${cl(prof)}">${scost?(prof>=0?'+':'')+(prof/scost*100).toFixed(1)+'%':'—'}</b></div>
-<div><span>Продано</span><b>${sold.length}</b><small>в плюс ${win} · в мінус ${sold.length-win}</small></div>
-<div><span>Різниця в TON</span><b class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</b></div>
-<div class="w"><span>Середньо за угоду</span><b class="${cl(prof)}">${sold.length?pm(prof/sold.length):'—'}</b></div>
-${best?deal('Найкраща угода',best):''}${worst&&sold.length>1?deal('Найгірша угода',worst):''}</div>
-${mk.length?`<h2 class="sh">По місяцях</h2><table class="mt"><thead><tr><th>Місяць</th><th>Угод</th><th>Прибуток</th></tr></thead><tbody>${mk.map(k=>`<tr><td>${esc(mName(k))}</td><td>${months[k].n}</td><td class="${cl(months[k].p)}">${pm(months[k].p)}</td></tr>`).join('')}</tbody></table>`:''}`;
+<div class="kp"><div class="card"><span>Подарунків</span><b>${hold.length}</b></div><div class="card"><span>Вкладено</span><b>${fM(inv)}</b></div>
+<div class="card w"><span>Якщо продати все по ціні купівлі</span><b class="${noRate?'':cl(nowv-inv)}">${noRate?'—':pm(nowv-inv)}</b><small>${noRate?'Вкажи курс TON на вкладці «Покупки».':'Вартість зараз '+fM(nowv)}</small></div></div>
+${sold.length?`<h2 class="sh">Продажі</h2>
+<div class="kp"><div class="card"><span>В плюс / в мінус</span><b><span class="up" style="display:inline;font-size:inherit;color:var(--up)">${win}</span> / <span style="display:inline;font-size:inherit;color:var(--dn)">${sold.length-win}</span></b></div>
+<div class="card"><span>Різниця в TON</span><b class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</b></div>
+<div class="card w"><span>Середньо за угоду</span><b class="${cl(prof)}">${pm(prof/sold.length)}</b></div>
+${best?deal('Найкраща угода',best):''}${worst&&sold.length>1?deal('Найгірша угода',worst):''}</div>`:''}
+${mk.length?`<h2 class="sh">По місяцях</h2><div class="mo card">${mk.map(k=>`<div class="mb"><span class="ml">${esc(mName(k))}<small>${months[k].n} ${pl(months[k].n,'угода','угоди','угод')}</small></span><b class="${cl(months[k].p)}">${pm(months[k].p)}</b><div class="bar"><i class="${cl(months[k].p)}" style="width:${Math.max(4,Math.abs(months[k].p)/mx*100)}%"></i></div></div>`).join('')}</div>`:''}`;
 }
 
-function calcOut(){const t=n($('kt').value),r=n(S.rate),p=$('kp').value===''?n(S.tp):n($('kp').value);
-  $('kp').placeholder=S.tp;
-  const o=$('kout');if(!n(S.rate)){o.innerHTML='<p>Спершу вкажи курс TON зараз (вгорі).</p>';return}
-  if(!t){o.innerHTML='<p>Введи, за скільки TON купив — і одразу побачиш, за скільки виставити.</p>';return}
-  const cost=t*r,pp=priceParts(cost,p),be=priceParts(cost,0);
-  o.innerHTML=`<div class="big"><span>Вписати в ціну</span><b>${fT(pp.P)}</b></div>${partsHTML(pp,p)}<dl class="rows"><dt>Без збитку (в нуль)</dt><dd>${fT(be.P)}</dd></dl>`}
+function calcOut(){const t=n($('kt').value),p=$('kp').value===''?n(S.tp):n($('kp').value);
+  $('kp').placeholder=nf(n(S.tp));
+  const o=$('kout');if(!n(S.rate)){o.innerHTML='<p class="hint">Спершу вкажи курс TON зараз (вгорі).</p>';return}
+  if(!t){o.innerHTML='<p class="hint">Введи, за скільки TON купив — і одразу побачиш, за скільки виставити.</p>';return}
+  const cost=t*n(S.rate),pp=priceParts(cost,p),be=priceParts(cost,0);
+  o.innerHTML=`<div class="price" style="margin-top:0"><div><span class="lbl">Вписати в ціну · +${nf(p)}%</span><b class="pv">${fTn(pp.P)}<small> TON</small></b>${S.fm==='top'?`<span class="note">покупець побачить ${fT(pp.buyer)}</span>`:''}</div><button type="button" class="cp" data-copy="${+pp.P.toFixed(2)}" aria-label="Скопіювати ціну">${I.copy}</button></div><div class="bdx" style="padding-top:10px">${partsHTML(pp,p)}<dl class="rows" style="padding-bottom:12px"><dt>Без збитку (в нуль)</dt><dd>${fT(be.P)}</dd></dl></div>`}
 ['kt','kp'].forEach(k=>$(k).addEventListener('input',calcOut));
+
+function emptyHTML(){return tab==='hold'
+  ?`<div class="empty card"><div class="eic">${I.gift}</div><h3>Поки порожньо</h3><p>Натисни «Купив подарунок», щоб додати першу угоду.</p></div>`
+  :`<div class="empty card"><div class="eic">${I.tag}</div><h3>Ще нічого не продано</h3><p>Коли продаси подарунок, натисни «Продав» на його картці.</p></div>`}
+
+function holdCard(g,noRate){const c=calc(g),id=esc(g.id),ch=noRate||!n(g.buyRate)?null:(n(S.rate)/n(g.buyRate)-1)*100;
+  const lad=noRate?'':(()=>{const arr=S.lm==='pct'
+      ?[5,10,15,20,25,30,40,50,75,100].map(k=>{const pp=priceParts(c.cost,k);return pp&&{k:'+'+k+'%',P:pp.P,b:pp.buyer,g:pp.got}}).filter(Boolean)
+      :[1,2,3,4,5,6,7,8,9,10].map(k=>{const P=Math.ceil((c.be+k/c.nf)*100)/100;return {k:'+'+k+' TON',P,b:c.buyer(P),g:k*n(S.rate)}});
+    return `<div class="lad"><div class="lh"><span>Щоб заробити чистими — вписати</span><div class="seg" role="group" aria-label="Режим таблиці"><button type="button" data-a="lm" data-v="ton" class="${S.lm==='pct'?'':'on'}">+TON</button><button type="button" data-a="lm" data-v="pct" class="${S.lm==='pct'?'on':''}">+%</button></div></div><div class="chips">${arr.map(x=>`<button type="button" class="chip" data-copy="${+x.P.toFixed(2)}"><i>${x.k}</i><b>${fTn(x.P)}</b><small>${S.fm==='top'?'покупцю '+fTn(x.b)+' · ':''}${pm(x.g)}</small></button>`).join('')}</div></div>`})();
+  return `<article class="g card">
+<div class="gh">${av(g.name)}<div class="gi"><h3>${title(g.name)}</h3><p>${fT(n(g.buyTon))} × ${fR(g.buyRate)}${g.date?' · '+fD(g.date):''}</p></div><div class="gc"><b>${fM(c.cost)}</b><span>собівартість</span></div></div>
+<div class="price"><div><span class="lbl">Вписати в ціну · +${nf(n(S.tp))}%</span><b class="pv">${noRate?'—':fTn(c.list)+'<small> TON</small>'}</b><span class="note">${noRate?'Вкажи курс TON зверху':S.fm==='top'?'покупець побачить '+fT(c.buyer(c.list)):'комісію вже враховано'}</span></div>${noRate?'':`<button type="button" class="cp" data-copy="${+c.list.toFixed(2)}" aria-label="Скопіювати ціну">${I.copy}</button>`}</div>
+<div class="mx"><div><span>В нуль</span><b>${noRate?'—':fT(c.be)}</b></div><div><span>За ті ж ${fTn(n(g.buyTon))} TON</span><b class="${noRate?'':cl(c.nowVal-c.cost)}">${noRate?'—':pm(c.nowVal-c.cost)}</b></div><div><span>Курс з купівлі</span><b class="${ch===null?'':cl(ch)}">${ch===null?'—':pc(ch)}</b></div></div>
+${noRate?'':`<details class="bdx"><summary>Як порахована ціна ${I.chev}</summary>${partsHTML(priceParts(c.cost,n(S.tp)),S.tp)}</details>`}
+${lad}
+<div class="ga"><button class="sell" data-a="sell" data-id="${id}" type="button">${I.check}Продав</button><button class="ic" data-a="edit" data-id="${id}" type="button" aria-label="Змінити">${I.edit}</button><button class="ic" data-a="del" data-id="${id}" type="button" aria-label="Видалити">${I.trash}</button></div>
+</article>`}
+
+function soldCard(g){const c=calc(g),id=esc(g.id),pct=c.cost?c.sold/c.cost*100:0,tonD=n(g.sellTon)*sNf(g)-n(g.buyTon);
+  return `<article class="g card">
+<div class="gh">${av(g.name)}<div class="gi"><h3>${title(g.name)}</h3><p>Продав${g.sellDate?' '+fD(g.sellDate):''} за ${fT(n(g.sellTon))}</p></div><div class="gc"><b class="${cl(c.sold)}">${pm(c.sold)}</b><span class="pct ${cl(pct)}">${pc(pct)}</span></div></div>
+<div class="bdx" style="padding-top:12px;margin-top:12px"><dl class="rows" style="padding-bottom:12px"><dt>Купив</dt><dd>${fT(n(g.buyTon))} × ${fR(g.buyRate)}</dd><dt>Собівартість</dt><dd>${fM(c.cost)}</dd>${g.date?`<dt>Дата купівлі</dt><dd>${fD(g.date)}</dd>`:''}<dt>Продав</dt><dd>${fT(n(g.sellTon))} × ${fR(g.sellRate)}</dd><dt>Різниця в TON</dt><dd class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</dd></dl></div>
+<div class="ga"><button class="wide" data-a="unsell" data-id="${id}" type="button">${I.undo}Повернути в покупки</button><button class="ic" data-a="del" data-id="${id}" type="button" aria-label="Видалити">${I.trash}</button></div>
+</article>`}
 
 function render(){
   document.querySelectorAll('.cs').forEach(e=>e.textContent=S.cs);
   document.querySelectorAll('[data-show]').forEach(e=>e.hidden=!e.dataset.show.split(' ').includes(tab));
   document.querySelectorAll('.nav button').forEach(b=>{const on=b.dataset.t===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('ttl').textContent=TITLES[tab];
   const hold=items.filter(g=>!g.sold),sold=items.filter(g=>g.sold);
   $('c-hold').textContent=hold.length||'';$('c-sold').textContent=sold.length||'';
-  $('conf').textContent='Ціль +'+n(S.tp)+'% · комісія '+n(S.fee)+'% '+(S.fm==='cut'?'з мене':'зверху')+' · змінити ›';
-  renderStats(hold,sold);calcOut();if($('f').classList.contains('open'))hint();
+  $('conf').innerHTML=`<span><span>🎯 Ціль +${nf(n(S.tp))}%</span><span>💸 Комісія ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'}</span></span>${I.right}`;
+  $('miniRate').textContent=n(S.rate)?S.cs+nf(n(S.rate),4):'—';
+  document.querySelector('.tag').innerHTML=n(S.rate)?'1 TON = '+esc(S.cs)+nf(n(S.rate),4):'TON / '+esc(S.cs);
+  upMini();renderStats(hold,sold);calcOut();if(openS==='f')hint();if(openS==='sellSheet')sellPrev();
   const inv=hold.reduce((a,g)=>a+calc(g).cost,0),nowv=hold.reduce((a,g)=>a+calc(g).nowVal,0),prof=sold.reduce((a,g)=>a+calc(g).sold,0),scost=sold.reduce((a,g)=>a+calc(g).cost,0);
   $('sum').innerHTML=tab==='sold'
-    ?`<div><span>Заробив на продажах</span><b class="${cl(prof)}">${pm(prof)}</b></div><div><span>Продано</span><b>${sold.length}</b></div><div><span>Віддача</span><b class="${cl(prof)}">${scost?(prof>=0?'+':'')+(prof/scost*100).toFixed(1)+'%':'—'}</b></div>`
-    :`<div><span>Вкладено</span><b>${fM(inv)}</b></div><div><span>Якщо продати по ціні купівлі</span><b class="${cl(nowv-inv)}">${n(S.rate)?pm(nowv-inv):'—'}</b></div><div><span>Заробив на продажах</span><b class="${cl(prof)}">${pm(prof)}</b></div>`;
+    ?`<div class="card"><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b></div><div class="card"><span>Продано</span><b>${sold.length}</b></div><div class="card"><span>Віддача</span><b class="${scost?cl(prof):''}">${scost?pc(prof/scost*100):'—'}</b></div>`
+    :`<div class="card"><span>Вкладено</span><b>${fM(inv)}</b></div><div class="card"><span>Якщо продати по ціні купівлі</span><b class="${n(S.rate)?cl(nowv-inv):''}">${n(S.rate)?pm(nowv-inv):'—'}</b></div><div class="card"><span>Заробив на продажах</span><b class="${cl(prof)}">${pm(prof)}</b></div>`;
   if(tab!=='hold'&&tab!=='sold')return;
-  const L=(tab==='hold'?hold:sold).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-  if(!L.length){$('list').innerHTML=`<div class="empty">${tab==='hold'?'Поки порожньо. Натисни «+ Купив подарунок».':'Ще нічого не продано.'}</div>`;return}
+  const L=tab==='hold'?hold.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))):sold.slice().sort((a,b)=>String(b.sellDate||b.date||'').localeCompare(String(a.sellDate||a.date||'')));
+  if(!L.length){$('list').innerHTML=emptyHTML();return}
   const noRate=!n(S.rate);
-  $('list').innerHTML=L.map(g=>{const c=calc(g),id=esc(g.id);
-    const head=`<div class="gt"><h3>${esc(g.name)}</h3><small>${esc(g.date||'')}</small></div><div class="bought">Купив ${fT(n(g.buyTon))} × ${S.cs}${n(g.buyRate)} = <b>${fM(c.cost)}</b></div>`;
-    if(g.sold){const pct=c.cost?c.sold/c.cost*100:0;
-      return `<article class="g">${head}<div class="big"><span>Прибуток</span><b class="${c.sold>=0?'up':'dn'}">${pm(c.sold)}</b></div><dl class="rows"><dt>Продав за</dt><dd>${fT(n(g.sellTon))}</dd><dt>Курс при продажу</dt><dd>${S.cs}${n(g.sellRate)}</dd>${g.sellDate?`<dt>Дата продажу</dt><dd>${esc(g.sellDate)}</dd>`:''}<dt>У відсотках</dt><dd class="${pct>=0?'up':'dn'}">${pct>=0?'+':''}${pct.toFixed(1)}%</dd><dt>Різниця в TON</dt><dd>${fT(n(g.sellTon)*sNf(g)-n(g.buyTon))}</dd></dl><div class="ga"><button data-a="unsell" data-id="${id}" type="button">Повернути в «Покупки»</button><button data-a="del" data-id="${id}" type="button">Видалити</button></div></article>`}
-    const sb=sellId===g.id?`<div class="sellbox"><div><label for="ss">Ціна, яку вписав, TON</label><input id="ss" type="number" inputmode="decimal" step="any" value="${c.list?c.list.toFixed(2):''}"></div><div><label for="sr">Курс, ${S.cs}</label><input id="sr" type="number" inputmode="decimal" step="any" value="${esc(S.rate)}"></div><div class="w"><button class="sell" data-a="sellok" data-id="${id}" type="button" style="background:var(--up);color:#fff">Підтвердити продаж</button><button data-a="sellno" type="button">Скасувати</button></div></div>`:'';
-    return `<article class="g">${head}<div class="big"><span>Вписати в ціну${S.fm==='top'&&!noRate?'<br><small>покупець побачить '+fT(c.buyer(c.list))+'</small>':''}</span><b>${noRate?'вкажи курс':fT(c.list)}</b></div>${noRate?'':`<details class="bdx"><summary>Як порахована ціна</summary>${partsHTML(priceParts(c.cost,n(S.tp)),S.tp)}</details>`}<dl class="rows"><dt>Без збитку (в нуль)</dt><dd>${noRate?'—':fT(c.be)}</dd><dt>Якщо продати за ті ж ${fT(n(g.buyTon))}</dt><dd class="${c.nowVal-c.cost>=0?'up':'dn'}">${noRate?'—':pm(c.nowVal-c.cost)}</dd><dt>Курс змінився</dt><dd class="${n(S.rate)>=n(g.buyRate)?'up':'dn'}">${noRate||!n(g.buyRate)?'—':((n(S.rate)/n(g.buyRate)-1)*100).toFixed(1)+'%'}</dd></dl>${noRate?'':`<div class="lad"><div class="lh"><h4>${S.lm==='pct'?'Щоб заробити N% чистими':'Щоб вийти в плюс на N TON чистими'} — що вписати в поле «Ціна»</h4><div class="seg"><button type="button" data-a="lm" data-v="ton" class="${S.lm==='pct'?'':'on'}">+TON</button><button type="button" data-a="lm" data-v="pct" class="${S.lm==='pct'?'on':''}">+%</button></div></div><div class="lg">${S.lm==='pct'
-      ?[5,10,15,20,25,30,40,50,75,100].map(k=>{const pp=priceParts(c.cost,k);return `<div><i>+${k}%</i><span><b>${fT(pp.P)}</b><small>${S.fm==='top'?'покупцю '+fT(pp.buyer)+' · ':''}≈ ${pm(pp.got)}</small></span></div>`}).join('')
-      :[1,2,3,4,5,6,7,8,9,10].map(k=>`<div><i>+${k}</i><span><b>${fT(Math.ceil((c.be+k/c.nf)*100)/100)}</b><small>${S.fm==='top'?'покупцю '+fT(c.buyer(Math.ceil((c.be+k/c.nf)*100)/100))+' · ':''}≈ +${fM(k*n(S.rate))}</small></span></div>`).join('')}</div></div>`}${sb||`<div class="ga"><button class="sell" data-a="sell" data-id="${id}" type="button">Продав</button><button data-a="edit" data-id="${id}" type="button">Змінити</button><button data-a="del" data-id="${id}" type="button">✕</button></div>`}</article>`}).join('');
+  $('list').innerHTML=L.map(g=>g.sold?soldCard(g):holdCard(g,noRate)).join('');
 }
 
 /* ---- storage: db (cloud, private) with localStorage fallback ---- */
@@ -303,53 +459,92 @@ async function delItem(id){saveLocal();if(col){try{await col.doc(id).delete()}ca
 let sT=null;
 function saveSettings(){saveLocal();clearTimeout(sT);sT=setTimeout(async()=>{if(setDoc){try{await setDoc.set({...S})}catch(e){}}},800)}
 
-function loadSettingsUI(){$('rate').value=S.rate;$('tp').value=S.tp;$('fee').value=S.fee;$('cs').value=S.cs;$('fm').value=S.fm||'top'}
+function loadSettingsUI(){$('rate').value=S.rate;$('tp').value=S.tp;$('fee').value=S.fee;
+  document.querySelectorAll('#fmSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===(S.fm||'top')));
+  document.querySelectorAll('#csSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.cs))}
 
-function goTab(t){tab=TABS.includes(t)?t:'hold';sellId=null;LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
+/* ---- toast ---- */
+let tT=null;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('show'),1900)}
+
+/* ---- tabs + mini bar ---- */
+let heroVis=true;
+function upMini(){$('mini').classList.toggle('show',tab==='hold'&&!heroVis&&!openS)}
+function goTab(t){tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
 
 items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();
+if('IntersectionObserver' in window)new IntersectionObserver(es=>{heroVis=es[0].isIntersecting;upMini()},{rootMargin:'-40px 0px 0px 0px'}).observe(document.querySelector('.hero'));
 
-['rate','tp','fee'].forEach(k=>$(k).addEventListener('input',e=>{S[k]=e.target.value;saveSettings();render()}));
-$('cs').addEventListener('change',e=>{S.cs=e.target.value;saveSettings();render()});
-$('fm').addEventListener('change',e=>{S.fm=e.target.value;saveSettings();render()});
-document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)goTab(b.dataset.t)});
+['rate','tp','fee'].forEach(k=>{$(k).addEventListener('input',e=>{S[k]=e.target.value.replace(/[^\d.,]/g,'');if(S[k]!==e.target.value)e.target.value=S[k];saveSettings();render()});
+  $(k).addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()})});
+$('fmSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.fm=b.dataset.v;loadSettingsUI();saveSettings();render()});
+$('csSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cs=b.dataset.v;loadSettingsUI();saveSettings();render()});
+document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;if(b.dataset.t===tab)window.scrollTo({top:0,behavior:'smooth'});else goTab(b.dataset.t)});
 $('conf').onclick=()=>goTab('set');
+$('miniR').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});$('rate').focus({preventScroll:true})};
+$('miniAdd').onclick=()=>openForm(null);
 
+/* ---- sheets ---- */
+function openSheet(id){const s=$(id);openS=id;$('sbg').hidden=false;s.hidden=false;s.scrollTop=0;document.body.classList.add('lock');upMini();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(openS!==id)return;s.classList.add('show');$('sbg').classList.add('show')}))}
+function closeSheet(){if(!openS)return;const s=$(openS);openS=null;if(document.activeElement)document.activeElement.blur();
+  s.classList.remove('show');$('sbg').classList.remove('show');document.body.classList.remove('lock');upMini();
+  setTimeout(()=>{if(!s.classList.contains('show')){s.hidden=true;if(!openS)$('sbg').hidden=true}},350)}
+$('sbg').onclick=closeSheet;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* ---- add / edit ---- */
 function openForm(g){editId=g?g.id:null;$('fh').textContent=g?'Змінити подарунок':'Новий подарунок';
-  $('fn').value=g?g.name:'';$('fbt').value=g?g.buyTon:'';$('fd').value=g?(g.date||''):today();
-  $('f').classList.add('open');hint();$('fn').focus()}
+  $('fn').value=g?g.name:'';$('fbt').value=g?g.buyTon:'';$('fd').value=g?(g.date||''):today();hint();openSheet('f')}
 /* курс купівлі не вводиться: береться поточний курс зверху (при зміні — залишається той, що був) */
 const formRate=()=>{const g=editId&&items.find(x=>x.id===editId);return g&&n(g.buyRate)?n(g.buyRate):n(S.rate)};
-function hint(){const r=formRate(),c=n($('fbt').value)*r;$('fhint').textContent=!r?'Спершу вкажи курс TON зараз (вгорі) — він запишеться як курс купівлі.':(c?'Собівартість: '+fM(c)+' (курс '+S.cs+r+')':'Курс купівлі: '+S.cs+r+(editId?'':' — поточний, з поля вгорі.'))}
+function hint(){const r=formRate(),c=n($('fbt').value)*r;$('fhint').textContent=!r?'Спершу вкажи курс TON зараз (у синій картці) — він запишеться як курс купівлі.':(c?'Собівартість: '+fM(c)+' (курс '+S.cs+nf(r,4)+')':'Курс купівлі: '+S.cs+nf(r,4)+(editId?'':' — поточний, з синьої картки.'))}
 $('fbt').addEventListener('input',hint);
+$('fn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('fbt').focus()}});
 $('addb').onclick=()=>openForm(null);
-$('fc').onclick=()=>{$('f').classList.remove('open')};
+$('fc').onclick=closeSheet;
 $('f').addEventListener('submit',e=>{e.preventDefault();
-  if(!formRate()){hint();$('rate').focus();return}
+  if(!formRate()){hint();return}
+  if(!n($('fbt').value)){$('fbt').focus();$('fhint').textContent='Введи, за скільки TON купив.';return}
   const base=editId?items.find(x=>x.id===editId):{id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false};
   const g={...base,name:$('fn').value.trim()||'Подарунок',buyTon:n($('fbt').value),buyRate:formRate(),date:$('fd').value};
-  items=editId?items.map(x=>x.id===editId?g:x):[g,...items];
-  $('f').classList.remove('open');goTab('hold');putItem(g)});
+  const was=editId;items=was?items.map(x=>x.id===was?g:x):[g,...items];
+  closeSheet();goTab('hold');putItem(g);toast(was?'Зміни збережено':'Подарунок додано')});
 
+/* ---- sell ---- */
+function openSell(g){sellId=g.id;const c=calc(g);$('sname').innerHTML=title(g.name)+' · собівартість '+fM(c.cost);
+  $('ss').value=c.list?String(+c.list.toFixed(2)):'';$('sr').value=S.rate;sellPrev();openSheet('sellSheet')}
+function sellPrev(){const g=items.find(x=>x.id===sellId);if(!g)return;const t=n($('ss').value),r=n($('sr').value),k=S.fm==='cut'?1-n(S.fee)/100:1,cost=n(g.buyTon)*n(g.buyRate),got=t*k*r-cost;
+  $('sprev').innerHTML=t&&r?`<div class="prev"><span>Прибуток з угоди</span><b class="${cl(got)}">${pm(got)}</b><small>${cost?pc(got/cost*100)+' · ':''}отримаєш ${fT(t*k)}</small></div>`:'<p class="hint">Введи ціну і курс, щоб побачити прибуток.</p>'}
+['ss','sr'].forEach(k=>$(k).addEventListener('input',sellPrev));
+$('sellNo').onclick=closeSheet;
+$('sellOk').onclick=()=>{const g=items.find(x=>x.id===sellId);if(!g)return closeSheet();
+  if(!n($('ss').value)||!n($('sr').value)){sellPrev();return}
+  const ng={...g,sold:true,sellTon:n($('ss').value),sellRate:n($('sr').value),sellFee:n(S.fee),sellMode:S.fm,sellDate:today()};
+  items=items.map(x=>x.id===g.id?ng:x);sellId=null;closeSheet();render();putItem(ng);toast('Продаж збережено: '+pm(calc(ng).sold))};
+
+/* ---- copy price ---- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b)return;const v=b.dataset.copy;
+  (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Скопійовано: '+v+' TON'),()=>toast('Ціна: '+v+' TON'))});
+
+/* ---- card actions ---- */
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,g=items.find(x=>x.id===id);
-  if(a==='edit'){openForm(g);window.scrollTo({top:$('f').offsetTop-10,behavior:'smooth'})}
-  else if(a==='del'){if(b.dataset.c){items=items.filter(x=>x.id!==id);render();delItem(id)}else{b.dataset.c=1;b.textContent='Точно?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent=g&&g.sold?'Видалити':'✕'}},3000)}}
+  if(a==='edit'&&g)openForm(g);
+  else if(a==='del'){if(b.dataset.c){items=items.filter(x=>x.id!==id);render();delItem(id);toast('Видалено')}
+    else{b.dataset.c=1;const h=b.innerHTML;b.classList.add('confirm');b.textContent='Видалити?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.classList.remove('confirm');b.innerHTML=h}},3000)}}
   else if(a==='lm'){S.lm=b.dataset.v==='pct'?'pct':'ton';saveSettings();render()}
-  else if(a==='sell'){sellId=id;render()}
-  else if(a==='sellno'){sellId=null;render()}
-  else if(a==='sellok'){const ng={...g,sold:true,sellTon:n($('ss').value),sellRate:n($('sr').value),sellFee:n(S.fee),sellMode:S.fm,sellDate:today()};items=items.map(x=>x.id===id?ng:x);sellId=null;render();putItem(ng)}
-  else if(a==='unsell'){const ng={...g,sold:false};delete ng.sellTon;delete ng.sellRate;delete ng.sellFee;delete ng.sellMode;delete ng.sellDate;items=items.map(x=>x.id===id?ng:x);render();putItem(ng)}
+  else if(a==='sell'&&g)openSell(g);
+  else if(a==='unsell'&&g){const ng={...g,sold:false};delete ng.sellTon;delete ng.sellRate;delete ng.sellFee;delete ng.sellMode;delete ng.sellDate;items=items.map(x=>x.id===id?ng:x);render();putItem(ng);toast('Повернуто в покупки')}
 });
 
 /* ---- export / import ---- */
 $('xc').onclick=async()=>{const t=JSON.stringify({v:1,S,items});$('xt').value=t;
-  try{await navigator.clipboard.writeText(t);$('xm').textContent='Скопійовано: '+items.length+' подарунків.'}catch(e){$('xt').select();$('xm').textContent='Текст у полі нижче — виділи й скопіюй вручну.'}};
+  try{await navigator.clipboard.writeText(t);$('xm').textContent='Скопійовано: '+items.length+' '+pl(items.length,'подарунок','подарунки','подарунків')+'. Встав у Нотатки.'}catch(e){$('xt').select();$('xm').textContent='Текст у полі нижче — виділи й скопіюй вручну.'}};
 $('xi').onclick=()=>{try{const d=JSON.parse($('xt').value);if(!d||!Array.isArray(d.items))throw 0;
   let add=0;d.items.forEach(g=>{if(!g||typeof g.id!=='string')return;const ng={id:g.id,name:String(g.name||'Подарунок'),buyTon:n(g.buyTon),buyRate:n(g.buyRate),date:String(g.date||''),sold:!!g.sold};
     if(g.sold){ng.sellTon=n(g.sellTon);ng.sellRate=n(g.sellRate);ng.sellFee=n(g.sellFee);ng.sellMode=g.sellMode==='top'?'top':'cut';ng.sellDate=String(g.sellDate||'')}
     items=items.filter(x=>x.id!==ng.id).concat(ng);putItem(ng);add++});
   if(d.S){['rate','tp','fee'].forEach(k=>{if(d.S[k]!==undefined)S[k]=d.S[k]});if(d.S.cs)S.cs=String(d.S.cs);if(d.S.fm)S.fm=d.S.fm==='cut'?'cut':'top';loadSettingsUI();saveSettings()}
-  render();$('xm').textContent='Додано: '+add+'.';$('xt').value=''}catch(e){$('xm').textContent='Не схоже на дані з програми. Скопіюй ще раз.'}};
+  render();$('xm').textContent='Додано: '+add+'.';$('xt').value='';toast('Дані додано')}catch(e){$('xm').textContent='Не схоже на дані з програми. Скопіюй ще раз.'}};
 
 /* ---- app icon ---- */
 function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
@@ -363,12 +558,12 @@ function drawIcon(){const c=document.createElement('canvas');c.width=c.height=25
 (async()=>{try{if(!window.claude||!claude.use)return;const d=await claude.use('desktop');if(!d)return;
   if(d.app){d.app.dock.setIcon(drawIcon()).catch(()=>{});d.window.setOptions({width:480,height:880,minWidth:380}).catch(()=>{});return}
   const b=$('inst');const offer=st=>{if(st==='opened'||st==='cancelled')return;const open=st==='installed'&&d.install.open;
-    if(open||st==='available'){b.style.display='block';b.textContent=open?'Відкрити програму на комп\'ютері':'Встановити як програму на комп\'ютер';b.onclick=()=>d.install[open?'open':'request']().then(offer,()=>{})}else b.style.display='none'};
+    if(open||st==='available'){b.style.display='flex';b.textContent=open?'Відкрити програму на комп\'ютері':'Встановити як програму на комп\'ютер';b.onclick=()=>d.install[open?'open':'request']().then(offer,()=>{})}else b.style.display='none'};
   offer(await d.install.state())}catch(e){}})();
 
 /* ---- cloud sync ---- */
 (async()=>{
-  if(!window.claude||!claude.use){$('st').textContent='Дані зберігаються на цьому пристрої. Час від часу роби копію через «Перенести дані».';return}
+  if(!window.claude||!claude.use){$('st').textContent='Дані зберігаються на цьому телефоні. Час від часу роби резервну копію.';return}
   try{
     db=await claude.use('db');const user=await claude.use('user');const uid=user&&await user.id();
     if(!db||!uid){$('st').textContent='Хмара недоступна — дані лише в цьому браузері.';return}
