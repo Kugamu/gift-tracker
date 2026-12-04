@@ -78,7 +78,16 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .hero::after{width:160px;height:160px;left:-60px;bottom:-90px;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 70%)}
 .hr1{display:flex;justify-content:space-between;align-items:center;position:relative}
 .hr1 label{font-size:14px;font-weight:700;opacity:.9}
-.tag{font-size:12px;font-weight:700;background:rgba(255,255,255,.2);padding:3px 9px;border-radius:99px}
+.tag{min-height:32px;padding:0 10px;font-size:12px;font-weight:700;background:rgba(255,255,255,.2);color:#fff;border-radius:99px;gap:5px}
+.tag svg{width:14px;height:14px;stroke-width:2.5}
+.tag.ld svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tag .dot{width:7px;height:7px;border-radius:50%;background:#5cf2a6;box-shadow:0 0 0 3px rgba(92,242,166,.25)}
+.tag.off .dot{background:#ffd36b;box-shadow:0 0 0 3px rgba(255,211,107,.25)}
+.tag.er .dot{background:#ff8a7a;box-shadow:0 0 0 3px rgba(255,138,122,.25)}
+.swi{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background-color .2s;margin:0}
+.swi::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.swi:checked{background:var(--up)}.swi:checked::after{transform:translateX(20px)}
 .rin{display:flex;align-items:baseline;gap:4px;margin:4px 0 10px;position:relative}
 .rin .cur{font-size:30px;font-weight:800;opacity:.7}
 .rin input{flex:1;width:100%;background:transparent;border:0;padding:0;color:#fff;caret-color:#fff;font-size:clamp(44px,14vw,56px);line-height:1.1;font-weight:800;letter-spacing:-.02em}
@@ -91,7 +100,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 <header class="top"><div><p class="eye">Telegram Gifts · TON</p><h1 id="ttl">Покупки</h1></div><img class="appi" src="icon-192.png" alt=""></header>
 
 <section class="hero" data-show="hold">
-  <div class="hr1"><label for="rate">Курс TON зараз</label><span class="tag">1 TON = <span class="cs">$</span>?</span></div>
+  <div class="hr1"><label for="rate">Курс TON зараз</label><button type="button" class="tag" id="rtag" aria-label="Оновити курс TON"></button></div>
   <div class="rin"><span class="cur cs" aria-hidden="true">$</span><input id="rate" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0,00"></div>
   <button class="conf" id="conf" type="button"></button>
 </section>
@@ -232,6 +241,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <h2 class="sh" style="margin-top:4px">Розрахунок ціни</h2>
 <div class="grp card">
   <div class="row"><label for="tp">Хочу заробити<small>від собівартості</small></label><input class="inp" id="tp" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span class="sfx">%</span></div>
+  <div class="row"><label for="auto">Курс TON автоматично<small id="autoInfo">з CoinGecko, щохвилини</small></label><input class="swi" id="auto" type="checkbox" role="switch"></div>
   <div class="row"><label for="fee">Комісія маркету</label><input class="inp" id="fee" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span class="sfx">%</span></div>
   <div class="blk"><span class="rl">Хто платить комісію</span><div class="seg2" id="fmSeg" role="group" aria-label="Хто платить комісію"><button type="button" data-v="top">Покупець<br><small>зверху</small></button><button type="button" data-v="cut">Я<br><small>знімається з мене</small></button></div></div>
   <div class="blk"><span class="rl">Валюта курсу</span><div class="seg2" id="csSeg" role="group" aria-label="Валюта"><button type="button" data-v="$">$ долар</button><button type="button" data-v="₴">₴ гривня</button><button type="button" data-v="€">€ євро</button></div></div>
@@ -244,7 +254,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v8</p>
+<p class="ver">Подарунки · v9</p>
 </section>
 </main>
 
@@ -323,7 +333,7 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={rate:'',tp:20,fee:2,cs:'$',fm:'top',lm:'ton'},items=[],tab='hold',editId=null,sellId=null,db=null,col=null,setDoc=null,openS=null;
+let S={rate:'',tp:20,fee:2,cs:'$',fm:'top',lm:'ton',auto:true,rateAt:0,rateSrc:''},rateSt='',items=[],tab='hold',editId=null,sellId=null,db=null,col=null,setDoc=null,openS=null;
 const TABS=['hold','sold','stats','set'],TITLES={hold:'Покупки',sold:'Продажі',stats:'Статистика',set:'Налаштування'};
 const n=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
 const nf=(v,d=2)=>v.toLocaleString('uk-UA',{maximumFractionDigits:d});
@@ -441,7 +451,7 @@ function render(){
   $('c-hold').textContent=hold.length||'';$('c-sold').textContent=sold.length||'';
   $('conf').innerHTML=`<span><span>🎯 Ціль +${nf(n(S.tp))}%</span><span>💸 Комісія ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'}</span></span>${I.right}`;
   $('miniRate').textContent=n(S.rate)?S.cs+nf(n(S.rate),4):'—';
-  document.querySelector('.tag').innerHTML=n(S.rate)?'1 TON = '+esc(S.cs)+nf(n(S.rate),4):'TON / '+esc(S.cs);
+  renderTag();
   upMini();renderStats(hold,sold);calcOut();if(openS==='f')hint();if(openS==='sellSheet')sellPrev();
   const inv=hold.reduce((a,g)=>a+calc(g).cost,0),nowv=hold.reduce((a,g)=>a+calc(g).nowVal,0),prof=sold.reduce((a,g)=>a+calc(g).sold,0),scost=sold.reduce((a,g)=>a+calc(g).cost,0);
   $('sum').innerHTML=tab==='sold'
@@ -462,7 +472,28 @@ async function delItem(id){saveLocal();if(col){try{await col.doc(id).delete()}ca
 let sT=null;
 function saveSettings(){saveLocal();clearTimeout(sT);sT=setTimeout(async()=>{if(setDoc){try{await setDoc.set({...S})}catch(e){}}},800)}
 
-function loadSettingsUI(){$('rate').value=S.rate;$('tp').value=S.tp;$('fee').value=S.fee;
+/* ---- курс TON онлайн: CoinGecko (USD/UAH/EUR), запасний — Kraken (USD/EUR) ---- */
+const hm=t=>new Date(t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+const RI='<svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>';
+function renderTag(){const b=$('rtag');if(!b)return;
+  b.className='tag'+(rateSt==='ld'?' ld':!S.auto?' off':rateSt==='er'?' er':'');
+  b.innerHTML=rateSt==='ld'?RI+'Оновлюю…':!S.auto?'<i class="dot"></i>Вручну · '+RI:rateSt==='er'?'<i class="dot"></i>Немає зв\'язку '+RI:'<i class="dot"></i>Онлайн'+(S.rateAt?' · '+hm(S.rateAt):'')+' '+RI;
+  const ai=$('autoInfo');if(ai)ai.textContent=S.auto?(S.rateAt?'оновлено о '+hm(S.rateAt)+(S.rateSrc?' · '+S.rateSrc:''):'з CoinGecko, щохвилини'):'вимкнено — вписуєш курс сам'}
+let rateBusy=false;
+async function getJSON(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}}
+async function fetchRate(force){if(rateBusy||(!S.auto&&!force))return;rateBusy=true;rateSt='ld';renderTag();
+  const cur={'$':'usd','₴':'uah','€':'eur'}[S.cs]||'usd';let v=0,src='';
+  try{const j=await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies='+cur);v=+j['the-open-network'][cur];src='CoinGecko'}catch(e){}
+  if(!(v>0)&&cur!=='uah'){try{const j=await getJSON('https://api.kraken.com/0/public/Ticker?pair='+(cur==='eur'?'TONEUR':'TONUSD'));const k=Object.keys(j.result||{})[0];v=+j.result[k].c[0];src='Kraken'}catch(e){}}
+  rateBusy=false;
+  if(v>0){S.auto=true;S.rate=String(+v.toFixed(v<10?4:2)).replace('.',',');S.rateAt=Date.now();S.rateSrc=src;rateSt='';
+    if(document.activeElement!==$('rate'))$('rate').value=S.rate;if($('frate'))$('frate').value=S.rate;$('auto').checked=true;saveSettings();render();if(force)toast('Курс TON: '+S.cs+nf(v,4))}
+  else{rateSt='er';renderTag();if(force)toast('Не вдалося отримати курс — перевір інтернет')}}
+$('rtag').onclick=()=>fetchRate(true);
+setInterval(()=>{if(document.visibilityState==='visible')fetchRate()},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-S.rateAt>30000)fetchRate()});
+
+function loadSettingsUI(){$('rate').value=S.rate;$('tp').value=S.tp;$('fee').value=S.fee;$('auto').checked=!!S.auto;
   document.querySelectorAll('#fmSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===(S.fm||'top')));
   document.querySelectorAll('#csSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.cs))}
 
@@ -474,13 +505,14 @@ let heroVis=true;
 function upMini(){$('mini').classList.toggle('show',tab==='hold'&&!heroVis&&!openS)}
 function goTab(t){tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
 
-items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();
+items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();fetchRate();
 if('IntersectionObserver' in window)new IntersectionObserver(es=>{heroVis=es[0].isIntersecting;upMini()},{rootMargin:'-40px 0px 0px 0px'}).observe(document.querySelector('.hero'));
 
-['rate','tp','fee'].forEach(k=>{$(k).addEventListener('input',e=>{S[k]=e.target.value.replace(/[^\d.,]/g,'');if(S[k]!==e.target.value)e.target.value=S[k];saveSettings();render()});
+$('auto').addEventListener('change',e=>{S.auto=e.target.checked;rateSt='';saveSettings();renderTag();if(S.auto)fetchRate(true)});
+['rate','tp','fee'].forEach(k=>{$(k).addEventListener('input',e=>{if(k==='rate'){S.auto=false;rateSt='';$('auto').checked=false}S[k]=e.target.value.replace(/[^\d.,]/g,'');if(S[k]!==e.target.value)e.target.value=S[k];saveSettings();render()});
   $(k).addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()})});
 $('fmSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.fm=b.dataset.v;loadSettingsUI();saveSettings();render()});
-$('csSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cs=b.dataset.v;loadSettingsUI();saveSettings();render()});
+$('csSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cs=b.dataset.v;loadSettingsUI();saveSettings();render();if(S.auto)fetchRate(true)});
 document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;if(b.dataset.t===tab)window.scrollTo({top:0,behavior:'smooth'});else goTab(b.dataset.t)});
 $('conf').onclick=()=>goTab('set');
 $('miniR').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});$('rate').focus({preventScroll:true})};
@@ -498,7 +530,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 function openForm(g){editId=g?g.id:null;$('fh').textContent=g?'Змінити подарунок':'Новий подарунок';
   $('fn').value=g?g.name:'';$('fbt').value=g?g.buyTon:'';$('fd').value=g?(g.date||''):today();
   $('frw').hidden=!!(g&&n(g.buyRate))||!!n(S.rate);$('frate').value=S.rate;hint();openSheet('f')}
-$('frate').addEventListener('input',e=>{S.rate=e.target.value.replace(/[^\d.,]/g,'');$('rate').value=S.rate;saveSettings();render()});
+$('frate').addEventListener('input',e=>{S.auto=false;$('auto').checked=false;S.rate=e.target.value.replace(/[^\d.,]/g,'');$('rate').value=S.rate;saveSettings();render()});
 /* курс купівлі не вводиться: береться поточний курс зверху (при зміні — залишається той, що був) */
 const formRate=()=>{const g=editId&&items.find(x=>x.id===editId);return g&&n(g.buyRate)?n(g.buyRate):n(S.rate)};
 function hint(){const r=formRate(),c=n($('fbt').value)*r;$('fhint').classList.remove('err');$('fhint').textContent=!r?'Впиши курс TON зараз — він запишеться як курс купівлі.':(c?'Собівартість: '+fM(c)+' (курс '+S.cs+nf(r,4)+')':'Курс купівлі: '+S.cs+nf(r,4)+(editId?'':' — поточний, з синьої картки.'))}
