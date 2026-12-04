@@ -119,8 +119,25 @@ form.f.open{display:block}
 .lg i{font-style:normal;color:var(--up);font-weight:800;white-space:nowrap}
 .lg b{white-space:nowrap;color:var(--ton)}
 .lg small{display:block;font-size:12px;color:var(--mut);text-align:right}
+.lh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}.lh h4{margin:0}
+.seg{display:flex;flex:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg button{min-height:36px;padding:0 10px;font-size:14px;border-radius:8px;background:transparent;color:var(--mut)}
+.seg button.on{background:var(--ton);color:#fff}
+.bdx{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.bdx summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:600;color:var(--ton)}
+.bdx .rows{margin:0 0 10px}
+.rows .tot{color:var(--ton);font-weight:800;font-size:15px}
+.calc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px;margin-bottom:12px}
+.calc summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.calc .fl{margin-bottom:10px}
+.calc label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+.calc input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
+#kout{padding-bottom:12px}#kout p{margin:0;font-size:14px;color:var(--mut)}
 .empty{text-align:center;color:var(--mut);padding:30px 10px;border:2px dashed var(--line);border-radius:18px}
 </style>
+<details class="calc" data-show="hold"><summary>🧮 Калькулятор ціни (без додавання подарунка)</summary>
+<div class="fl"><div><label for="kt">Купив за, TON</label><input id="kt" type="number" inputmode="decimal" step="any"></div><div><label for="kr">Курс TON тоді, <span class="cs">$</span></label><input id="kr" type="number" inputmode="decimal" step="any"></div><div class="w"><label for="kp">Хочу заробити, %</label><input id="kp" type="number" inputmode="decimal" step="any"></div></div>
+<div id="kout"></div></details>
 <section class="list" id="list" data-show="hold sold"><div class="empty">Завантаження…</div></section>
 
 <style>
@@ -204,11 +221,20 @@ function calc(g){
   const cost=n(g.buyTon)*n(g.buyRate),r=n(S.rate),fee=n(S.fee)/100,tp=n(S.tp)/100;
   const nf=S.fm==='cut'?1-fee:1,net=r*nf;
   return {cost,
-    list:net>0?cost*(1+tp)/net:0,
+    list:net>0?Math.ceil(cost*(1+tp)/net*100)/100:0,
     be:net>0?cost/net:0,
     nowVal:n(g.buyTon)*net,nf,buyer:p=>S.fm==='cut'?p:p*(1+fee),
     sold:g.sold?n(g.sellTon)*sNf(g)*n(g.sellRate)-cost:0};
 }
+
+/* ціна = собівартість + % прибутку + комісія */
+function priceParts(cost,pct){const r=n(S.rate),fee=n(S.fee)/100,cut=S.fm==='cut',nf=cut?1-fee:1,net=r*nf;if(!(net>0)||!(cost>0))return null;
+  const P=Math.ceil(cost*(1+pct/100)/net*100)/100;
+  return {base:cost/r,prof:cost*pct/100/r,P,feeT:P*fee,buyer:cut?P:P*(1+fee),got:P*nf*r-cost}}
+function partsHTML(pp,pct){if(!pp)return '';const fee=n(S.fee);
+  return `<dl class="rows"><dt>Собівартість (за курсом зараз)</dt><dd>${fT(pp.base)}</dd><dt>+ прибуток ${n(pct)}%</dt><dd class="up">+${fT(pp.prof)}</dd>${S.fm==='cut'
+    ?`<dt>+ комісія ${fee}% (знімуть з тебе)</dt><dd>+${fT(pp.feeT)}</dd><dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd>`
+    :`<dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd><dt>+ комісія ${fee}% (платить покупець)</dt><dd>+${fT(pp.feeT)}</dd><dt>Покупець побачить</dt><dd>${fT(pp.buyer)}</dd>`}<dt>Чистими отримаєш</dt><dd class="up">${pm(pp.got)}</dd></dl>`}
 
 function renderStats(hold,sold){
   const hc=hold.map(calc),ss=sold.map(g=>({g,c:calc(g)}));
@@ -236,6 +262,14 @@ ${best?deal('Найкраща угода',best):''}${worst&&sold.length>1?deal('
 ${mk.length?`<h2 class="sh">По місяцях</h2><table class="mt"><thead><tr><th>Місяць</th><th>Угод</th><th>Прибуток</th></tr></thead><tbody>${mk.map(k=>`<tr><td>${esc(mName(k))}</td><td>${months[k].n}</td><td class="${cl(months[k].p)}">${pm(months[k].p)}</td></tr>`).join('')}</tbody></table>`:''}`;
 }
 
+function calcOut(){const t=n($('kt').value),r=n($('kr').value||S.rate),p=$('kp').value===''?n(S.tp):n($('kp').value);
+  $('kr').placeholder=S.rate||'';$('kp').placeholder=S.tp;
+  const o=$('kout');if(!n(S.rate)){o.innerHTML='<p>Спершу вкажи курс TON зараз (вгорі).</p>';return}
+  if(!t){o.innerHTML='<p>Введи, за скільки TON купив — і одразу побачиш, за скільки виставити.</p>';return}
+  const cost=t*r,pp=priceParts(cost,p),be=priceParts(cost,0);
+  o.innerHTML=`<div class="big"><span>Вписати в ціну</span><b>${fT(pp.P)}</b></div>${partsHTML(pp,p)}<dl class="rows"><dt>Без збитку (в нуль)</dt><dd>${fT(be.P)}</dd></dl>`}
+['kt','kr','kp'].forEach(k=>$(k).addEventListener('input',calcOut));
+
 function render(){
   document.querySelectorAll('.cs').forEach(e=>e.textContent=S.cs);
   document.querySelectorAll('[data-show]').forEach(e=>e.hidden=!e.dataset.show.split(' ').includes(tab));
@@ -243,7 +277,7 @@ function render(){
   const hold=items.filter(g=>!g.sold),sold=items.filter(g=>g.sold);
   $('c-hold').textContent=hold.length||'';$('c-sold').textContent=sold.length||'';
   $('conf').textContent='Ціль +'+n(S.tp)+'% · комісія '+n(S.fee)+'% '+(S.fm==='cut'?'з мене':'зверху')+' · змінити ›';
-  renderStats(hold,sold);
+  renderStats(hold,sold);calcOut();
   const inv=hold.reduce((a,g)=>a+calc(g).cost,0),nowv=hold.reduce((a,g)=>a+calc(g).nowVal,0),prof=sold.reduce((a,g)=>a+calc(g).sold,0),scost=sold.reduce((a,g)=>a+calc(g).cost,0);
   $('sum').innerHTML=tab==='sold'
     ?`<div><span>Заробив на продажах</span><b class="${cl(prof)}">${pm(prof)}</b></div><div><span>Продано</span><b>${sold.length}</b></div><div><span>Віддача</span><b class="${cl(prof)}">${scost?(prof>=0?'+':'')+(prof/scost*100).toFixed(1)+'%':'—'}</b></div>`
@@ -257,7 +291,9 @@ function render(){
     if(g.sold){const pct=c.cost?c.sold/c.cost*100:0;
       return `<article class="g">${head}<div class="big"><span>Прибуток</span><b class="${c.sold>=0?'up':'dn'}">${pm(c.sold)}</b></div><dl class="rows"><dt>Продав за</dt><dd>${fT(n(g.sellTon))}</dd><dt>Курс при продажу</dt><dd>${S.cs}${n(g.sellRate)}</dd>${g.sellDate?`<dt>Дата продажу</dt><dd>${esc(g.sellDate)}</dd>`:''}<dt>У відсотках</dt><dd class="${pct>=0?'up':'dn'}">${pct>=0?'+':''}${pct.toFixed(1)}%</dd><dt>Різниця в TON</dt><dd>${fT(n(g.sellTon)*sNf(g)-n(g.buyTon))}</dd></dl><div class="ga"><button data-a="unsell" data-id="${id}" type="button">Повернути в «Покупки»</button><button data-a="del" data-id="${id}" type="button">Видалити</button></div></article>`}
     const sb=sellId===g.id?`<div class="sellbox"><div><label for="ss">Ціна, яку вписав, TON</label><input id="ss" type="number" inputmode="decimal" step="any" value="${c.list?c.list.toFixed(2):''}"></div><div><label for="sr">Курс, ${S.cs}</label><input id="sr" type="number" inputmode="decimal" step="any" value="${esc(S.rate)}"></div><div class="w"><button class="sell" data-a="sellok" data-id="${id}" type="button" style="background:var(--up);color:#fff">Підтвердити продаж</button><button data-a="sellno" type="button">Скасувати</button></div></div>`:'';
-    return `<article class="g">${head}<div class="big"><span>Вписати в ціну${S.fm==='top'&&!noRate?'<br><small>покупець побачить '+fT(c.buyer(c.list))+'</small>':''}</span><b>${noRate?'вкажи курс':fT(c.list)}</b></div><dl class="rows"><dt>Без збитку (в нуль)</dt><dd>${noRate?'—':fT(c.be)}</dd><dt>Якщо продати за ті ж ${fT(n(g.buyTon))}</dt><dd class="${c.nowVal-c.cost>=0?'up':'dn'}">${noRate?'—':pm(c.nowVal-c.cost)}</dd><dt>Курс змінився</dt><dd class="${n(S.rate)>=n(g.buyRate)?'up':'dn'}">${noRate||!n(g.buyRate)?'—':((n(S.rate)/n(g.buyRate)-1)*100).toFixed(1)+'%'}</dd></dl>${noRate?'':`<div class="lad"><h4>Щоб вийти в плюс на N TON чистими — що вписати в поле «Ціна»</h4><div class="lg">${[1,2,3,4,5,6,7,8,9,10].map(k=>`<div><i>+${k}</i><span><b>${fT(Math.ceil((c.be+k/c.nf)*100)/100)}</b><small>${S.fm==='top'?'покупцю '+fT(c.buyer(Math.ceil((c.be+k/c.nf)*100)/100))+' · ':''}≈ +${fM(k*n(S.rate))}</small></span></div>`).join('')}</div></div>`}${sb||`<div class="ga"><button class="sell" data-a="sell" data-id="${id}" type="button">Продав</button><button data-a="edit" data-id="${id}" type="button">Змінити</button><button data-a="del" data-id="${id}" type="button">✕</button></div>`}</article>`}).join('');
+    return `<article class="g">${head}<div class="big"><span>Вписати в ціну${S.fm==='top'&&!noRate?'<br><small>покупець побачить '+fT(c.buyer(c.list))+'</small>':''}</span><b>${noRate?'вкажи курс':fT(c.list)}</b></div>${noRate?'':`<details class="bdx"><summary>Як порахована ціна</summary>${partsHTML(priceParts(c.cost,n(S.tp)),S.tp)}</details>`}<dl class="rows"><dt>Без збитку (в нуль)</dt><dd>${noRate?'—':fT(c.be)}</dd><dt>Якщо продати за ті ж ${fT(n(g.buyTon))}</dt><dd class="${c.nowVal-c.cost>=0?'up':'dn'}">${noRate?'—':pm(c.nowVal-c.cost)}</dd><dt>Курс змінився</dt><dd class="${n(S.rate)>=n(g.buyRate)?'up':'dn'}">${noRate||!n(g.buyRate)?'—':((n(S.rate)/n(g.buyRate)-1)*100).toFixed(1)+'%'}</dd></dl>${noRate?'':`<div class="lad"><div class="lh"><h4>${S.lm==='pct'?'Щоб заробити N% чистими':'Щоб вийти в плюс на N TON чистими'} — що вписати в поле «Ціна»</h4><div class="seg"><button type="button" data-a="lm" data-v="ton" class="${S.lm==='pct'?'':'on'}">+TON</button><button type="button" data-a="lm" data-v="pct" class="${S.lm==='pct'?'on':''}">+%</button></div></div><div class="lg">${S.lm==='pct'
+      ?[5,10,15,20,25,30,40,50,75,100].map(k=>{const pp=priceParts(c.cost,k);return `<div><i>+${k}%</i><span><b>${fT(pp.P)}</b><small>${S.fm==='top'?'покупцю '+fT(pp.buyer)+' · ':''}≈ ${pm(pp.got)}</small></span></div>`}).join('')
+      :[1,2,3,4,5,6,7,8,9,10].map(k=>`<div><i>+${k}</i><span><b>${fT(Math.ceil((c.be+k/c.nf)*100)/100)}</b><small>${S.fm==='top'?'покупцю '+fT(c.buyer(Math.ceil((c.be+k/c.nf)*100)/100))+' · ':''}≈ +${fM(k*n(S.rate))}</small></span></div>`).join('')}</div></div>`}${sb||`<div class="ga"><button class="sell" data-a="sell" data-id="${id}" type="button">Продав</button><button data-a="edit" data-id="${id}" type="button">Змінити</button><button data-a="del" data-id="${id}" type="button">✕</button></div>`}</article>`}).join('');
 }
 
 /* ---- storage: db (cloud, private) with localStorage fallback ---- */
@@ -296,6 +332,7 @@ $('f').addEventListener('submit',e=>{e.preventDefault();
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,g=items.find(x=>x.id===id);
   if(a==='edit'){openForm(g);window.scrollTo({top:$('f').offsetTop-10,behavior:'smooth'})}
   else if(a==='del'){if(b.dataset.c){items=items.filter(x=>x.id!==id);render();delItem(id)}else{b.dataset.c=1;b.textContent='Точно?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent=g&&g.sold?'Видалити':'✕'}},3000)}}
+  else if(a==='lm'){S.lm=b.dataset.v==='pct'?'pct':'ton';saveSettings();render()}
   else if(a==='sell'){sellId=id;render()}
   else if(a==='sellno'){sellId=null;render()}
   else if(a==='sellok'){const ng={...g,sold:true,sellTon:n($('ss').value),sellRate:n($('sr').value),sellFee:n(S.fee),sellMode:S.fm,sellDate:today()};items=items.map(x=>x.id===id?ng:x);sellId=null;render();putItem(ng)}
