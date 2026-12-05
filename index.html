@@ -240,10 +240,24 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .as{display:block;margin-top:10px;font-size:12px}
 .badd{width:100%;margin-top:12px;background:var(--card2);color:var(--ink);min-height:48px}
 .exs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bigp{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:68px;margin-top:6px;padding:6px 16px;border-radius:16px;background:var(--card);color:var(--ink);border:1.5px dashed rgba(0,152,234,.55);font-size:36px;font-weight:800;letter-spacing:-.02em}
+.bigp small{font-size:16px;font-weight:700;color:var(--mut)}
+.bigp svg{width:26px;height:26px;color:var(--ton)}
+.tap{display:block;margin-top:4px;font-size:12px}
+.ig{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.ig div{background:var(--card);border-radius:12px;padding:8px 10px}
+.ig .w{grid-column:1/-1}
+.ig span{display:block;font-size:11px;font-weight:600;color:var(--mut)}
+.ig b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alt{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.alt button{flex-direction:column;align-items:flex-start;gap:0;padding:8px 12px;min-height:64px;border-radius:14px;background:var(--card2);color:var(--ink);border:1px solid var(--line);text-align:left}
+.alt i{font-style:normal;font-size:12px;font-weight:700;color:var(--mut)}
+.alt b{font-size:19px;font-weight:800}
+.alt small{font-size:11px;color:var(--mut);font-weight:600}
 .exs button{min-height:36px;padding:0 12px;font-size:13px;border-radius:99px;background:var(--tonS);color:var(--ton)}
 </style>
 <section data-show="bot">
-<form class="bc card" id="bform" autocomplete="off"><input id="bin" type="text" inputmode="text" enterkeyhint="send" placeholder="ордер 12,5 флор 15" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Повідомлення боту"><button class="bsend" type="submit" aria-label="Надіслати"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+<form class="bc card" id="bform" autocomplete="off"><input id="bin" type="text" inputmode="text" enterkeyhint="send" placeholder="купив за 36,67 флор 39,66" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Повідомлення боту"><button class="bsend" type="submit" aria-label="Надіслати"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
 <div class="bset" id="bset"></div>
 <div class="blog" id="blog"></div>
 </section>
@@ -292,7 +306,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v10</p>
+<p class="ver">Подарунки · v11</p>
 </section>
 </main>
 
@@ -546,13 +560,44 @@ function parseMsg(t){
   let name='';const nm=t.match(/[A-Za-z][A-Za-z'’\- ]*[A-Za-z](?:\s*#\s*\d+)?/g);
   if(nm){const c=nm.map(s=>s.trim()).filter(s=>!/^(ton|tons|order|orders|floor|bid|min|fee)$/i.test(s));if(c.length)name=c.sort((a,b)=>b.length-a.length)[0]}
   const s=t.replace(/#\s*\d+/g,' ').replace(/[+]?\d+(?:[.,]\d+)?\s*(%|проц\w*|percent)/gi,' ');
-  const re=/\d+(?:[.,]\d+)?/g;let m,last=0,B=null,F=null,kw=false;const free=[];
+  const re=/\d+(?:[.,]\d+)?/g;let m,last=0,B=null,F=null,P=null,kw=false;const free=[];
   while((m=re.exec(s))){const ctx=s.slice(last,m.index).toLowerCase(),v=n(m[0]);last=m.index+m[0].length;
     if(/фло|floor|мін|min|лот|найдешев|дешев|продаж|ліст|подар/.test(ctx)){F=v;kw=true}
+    else if(/куп|bought|взя|брав|собівар|вартіст/.test(ctx)){P=v;kw=true}
     else if(/ордер|order|бід|bid|офер|offer|заявк/.test(ctx)){B=v;kw=true}
     else free.push(v)}
-  free.forEach(v=>{if(B===null)B=v;else if(F===null)F=v});
-  return {B,F,name,kw}}
+  free.forEach(v=>{if(P===null&&B===null&&F===null&&/куп|bought|взя/i.test(t))P=v;else if(P===null&&B===null)B=v;else if(F===null)F=v});
+  return {B,F,P,name,kw}}
+/* «купив за X флор Y»: за скільки виставити, щоб швидко продати в плюс */
+function flipCalc(P,F){const fee=n(S.fee)/100,cut=S.fm==='cut',k=cut?1-fee:1,tp=n(S.tp)/100;
+  const listFor=p=>cut?p:p/(1+fee),buyer=L=>cut?L:L*(1+fee);
+  const Lq=fl2(listFor(F-STEP)),Nq=Lq*k,Pq=Nq-P,Lt=ce2(P*(1+tp)/k),Lb=ce2(P/k);
+  return {fee,cut,tp,Lq,Bq:buyer(Lq),Nq,Pq,pct:P?Pq/P*100:0,Lt,Bt:buyer(Lt),Lb,Bb:buyer(Lb),abvT:(buyer(Lt)/F-1)*100,abvB:(buyer(Lb)/F-1)*100}}
+const bigp=(v,cap)=>`<button type="button" class="bigp" data-copy="${v}" aria-label="Скопіювати ${fTn(v)} TON"><span>${fTn(v)}<small> TON</small></span>${I.copy}</button><small class="tap">${cap||'натисни на ціну — скопіюється'}</small>`;
+function flipHTML(m){const c=flipCalc(m.P,m.F),r=n(S.rate),tpS=nf(c.tp*100),pos=c.Pq>=0;
+  const [vc,vt]=c.pct>=5?['up','✅ Фліп у плюс']:pos?['mid','👍 Невеликий плюс']:['dn','❌ Під флор — у мінус'];
+  const alt=[];
+  if(c.Lt>c.Lq)alt.push(`<button type="button" data-copy="${c.Lt}"><i>🎯 Ціль +${tpS}%</i><b>${fTn(c.Lt)}</b><small>${c.cut?'':'покупцю '+fTn(c.Bt)+' · '}+${nf(c.abvT,1)}% до флору</small></button>`);
+  alt.push(`<button type="button" data-copy="${c.Lb}"><i>🛟 В нуль</i><b>${fTn(c.Lb)}</b><small>${c.cut?'':'покупцю '+fTn(c.Bb)+' · '}${c.abvB>0?'+'+nf(c.abvB,1)+'% до флору':'нижче флору'}</small></button>`);
+  return `<div class="vd ${vc}">${vt}</div>
+${m.name?`<p><b>${esc(m.name)}</b></p>`:''}
+<div class="bx"><span>⚡ Для фліпу вистав за</span>${bigp(c.Lq)}
+<div class="ig">
+<div><span>Купив за</span><b>${fT(m.P)}</b></div>
+<div><span>${c.cut?'Покупець побачить':'Покупець побачить'}</span><b>${fT(c.Bq)}</b></div>
+<div><span>Флор зараз</span><b>${fT(m.F)}</b></div>
+<div><span>Отримаєш на руки</span><b>${fT(c.Nq)}</b></div>
+<div><span>Прибуток</span><b class="${cl(c.Pq)}">${pos?'+':''}${fT(c.Pq)}</b></div>
+<div><span>У відсотках</span><b class="${cl(c.Pq)}">${pc(c.pct)}</b></div>
+${r?`<div class="w"><span>У ${esc(S.cs)} за курсом зараз</span><b class="${cl(c.Pq)}">${pm(c.Pq*r)}</b></div>`:''}
+</div></div>
+<div class="bt">${pos
+  ?`<div><i>⚡</i><span>Твій лот буде найдешевшим (на ${nf(STEP)} TON нижче флору) — має продатися швидко.</span></div>`
+  :`<div><i>⚠️</i><span>Щоб бути дешевшим за флор, доведеться продати в мінус ${fT(-c.Pq)}. Краще почекати, поки флор підніметься, або вистав в нуль за ${fT(c.Lb)}.</span></div>`}
+</div>
+<div class="alt">${alt.join('')}</div>
+<small class="as">Флор — ціна для покупця, вже з комісією ${nf(c.fee*100)}%. ${c.cut?'Комісія знімається з тебе.':'Ти вписуєш ціну без комісії, маркет додає +'+nf(c.fee*100)+'% покупцю.'}</small>
+<button type="button" class="badd" data-botadd="${m.P}" data-bname="${esc(m.name||'')}">＋ Додати в покупки (купив за ${fT(m.P)})</button>`}
 function botCalc(B,F){const fee=n(S.fee)/100,cut=S.fm==='cut',k=cut?1-fee:1,tp=n(S.tp)/100;
   const listFor=p=>cut?p:p/(1+fee),buyer=L=>cut?L:L*(1+fee);
   const O=+(B+STEP).toFixed(2);                         /* перебиваємо найвищий ордер */
@@ -571,32 +616,38 @@ function calcHTML(m){const c=botCalc(m.B,m.F),[vc,vt]=verdict(c),r=n(S.rate),tpS
 ${m.name?`<p><b>${esc(m.name)}</b></p>`:''}
 <p>Ордери стоять по ${fT(m.B)}, флор ${fT(m.F)}.<br>Став ордер на <b>${fT(c.O)}</b> <small>(на ${nf(STEP)} вище)</small></p>
 <div class="bx"><span>⚡ Якщо спрацює — швидкий фліп</span>
-<div class="row2"><div><div class="big">${fTn(c.Lq)}<small> TON</small></div><small>${c.cut?'на руки '+fT(c.Nq)+' після комісії':'покупець побачить '+fT(c.Bq)+' — дешевше за флор'}</small></div><button type="button" class="cp" data-copy="${c.Lq}" aria-label="Скопіювати ціну">${I.copy}</button></div>
+${bigp(c.Lq,c.cut?'на руки '+fT(c.Nq)+' після комісії · натисни, щоб скопіювати':'покупець побачить '+fT(c.Bq)+' — дешевше за флор · натисни, щоб скопіювати')}
 <p style="margin-top:6px">Чистими: <b class="${cl(c.Pq)}">${c.Pq>=0?'+':''}${fT(c.Pq)}</b> <span class="${cl(c.Pq)}">(${pc(c.pct)})</span>${r?' ≈ '+pm(c.Pq*r):''}</p></div>
 <div class="bt">${slow}
 <div><i>🛟</i><span>В нуль: ${fT(c.Lb)}${c.cut?'':' (покупець побачить '+fT(c.Bb)+')'} — якщо довго не продається, нижче не опускай.</span></div>
 <div><i>📌</i><span>${c.O0>=c.O?`Ордер має сенс до <b>${fT(Math.max(c.Omax,0))}</b> (≥3% чистими), в нуль — до ${fT(c.O0)}.`:`При такому флорі ордер вигідний лише до <b>${fT(c.O0)}</b> — зараз ордери вже вищі.`}</span></div></div>
 <small class="as">Рахую так: за ордер платиш рівно ${fT(c.O)}; комісія маркету ${nf(c.fee*100)}% ${c.cut?'знімається з тебе':'платить покупець (зверху)'}; крок ціни ${nf(STEP)} TON.</small>
 <button type="button" class="badd" data-botadd="${c.O}" data-bname="${esc(m.name||'')}">✅ Ордер спрацював — додати в покупки</button>`}
-const helpHTML=()=>`<p>👋 Я рахую, чи вигідно ставити <b>ордер</b> на подарунок.</p><p>Напиши дві ціни в TON:<br>• по скільки <b>стоять ордери</b> (найвища заявка);<br>• <b>флор</b> — найдешевший такий подарунок, як його бачить покупець (вже з +${nf(n(S.fee))}% комісії).</p><p>Я скажу, чи вигідно, на скільки ставити ордер і за скільки потім виставити, щоб швидко продати в плюс.</p><div class="exs"><button type="button" data-ex="ордер 12,5 флор 15">ордер 12,5 флор 15</button><button type="button" data-ex="Plush Pepe ордер 41 флор 48">Plush Pepe ордер 41 флор 48</button></div><small class="as">«очистити» — стерти переписку.</small>`;
+const helpHTML=()=>`<p>👋 Я рахую ціни для фліпу подарунків. Пиши ціни в TON.</p><p><b>1. Вже купив</b> — скажу, за скільки виставити:<br><i>купив за 36,67 флор 39,66</i></p><p><b>2. Думаєш ставити ордер</b> — скажу, чи вигідно:<br><i>ордер 12,5 флор 15</i></p><p><b>Флор</b> — найдешевший такий подарунок, як його бачить покупець (вже з +${nf(n(S.fee))}% комісії). Можна додати назву: <i>Plush Pepe купив 41 флор 48</i>.</p><div class="exs"><button type="button" data-ex="купив за 36,67 флор 39,66">купив за 36,67 флор 39,66</button><button type="button" data-ex="ордер 12,5 флор 15">ордер 12,5 флор 15</button></div><small class="as">«очистити» — стерти переписку.</small>`;
 function renderBot(){
   $('bset').innerHTML=`<span>Комісія ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'} · ціль +${nf(n(S.tp))}%${n(S.rate)?' · TON '+S.cs+nf(n(S.rate),4):''}</span><button type="button" data-goset>змінити</button>`;
   const L=chat.slice().reverse();
-  $('blog').innerHTML=(pend?'':'')+(L.length?L.map(m=>`<div class="bp"><div class="bq">${esc(m.q)}</div><div class="ba">${m.t==='calc'?calcHTML(m):m.a}</div></div>`).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`)}
+  $('blog').innerHTML=(pend?'':'')+(L.length?L.map(m=>`<div class="bp"><div class="bq">${esc(m.q)}</div><div class="ba">${m.t==='calc'?calcHTML(m):m.t==='flip'?flipHTML(m):m.a}</div></div>`).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`)}
 function botSay(q){q=q.trim();if(!q)return;
   if(/^(очист|clear|\/clear)/i.test(q)){chat=[];pend=null;saveChat();renderBot();toast('Переписку очищено');return}
   if(/^(допом|help|\/start|\/help|\?)/i.test(q)){chat.push({q,t:'txt',a:helpHTML()})}
   else{let r=parseMsg(q);
-    if(pend&&(r.B===null)!==(r.F===null)){const v=r.B??r.F,slot=r.kw?(r.B!==null?'B':'F'):(pend.B==null?'B':'F');r={B:pend.B,F:pend.F,name:r.name||pend.name};r[slot]=v}
-    if(r.B!==null&&r.F!==null){if(r.B<=0||r.F<=0)chat.push({q,t:'txt',a:'<p>Ціни мають бути більші за нуль 🙂</p>'});else chat.push({q,t:'calc',B:r.B,F:r.F,name:r.name});pend=null}
+    const cnt=x=>[x.B,x.F,x.P].filter(v=>v!==null).length;
+    if(pend&&cnt(r)===1){const v=r.B??r.F??r.P,slot=r.kw?(r.P!==null?'P':r.F!==null?'F':'B'):(pend.F==null?'F':pend.P==null&&pend.B==null?'B':'F');
+      r={B:pend.B,F:pend.F,P:pend.P,name:r.name||pend.name};if(slot==='P')r.B=null;if(slot==='B')r.P=null;r[slot]=v}
+    const bad0=[r.B,r.F,r.P].some(v=>v!==null&&v<=0);
+    if(bad0){chat.push({q,t:'txt',a:'<p>Ціни мають бути більші за нуль 🙂</p>'});pend=null}
+    else if(r.P!==null&&r.F!==null){chat.push({q,t:'flip',P:r.P,F:r.F,name:r.name});pend=null}
+    else if(r.B!==null&&r.F!==null){chat.push({q,t:'calc',B:r.B,F:r.F,name:r.name});pend=null}
+    else if(r.P!==null){pend=r;chat.push({q,t:'txt',a:`<p>Купив за <b>${fT(r.P)}</b> — зрозумів.</p><p>Який зараз <b>флор</b>? (мінімальна ціна, вже з комісією)</p>`})}
     else if(r.B!==null){pend=r;chat.push({q,t:'txt',a:`<p>Ордери по <b>${fT(r.B)}</b> — зрозумів.</p><p>Який <b>флор</b>? (мінімальна ціна подарунка, вже з комісією)</p>`})}
-    else if(r.F!==null){pend=r;chat.push({q,t:'txt',a:`<p>Флор <b>${fT(r.F)}</b> — зрозумів.</p><p>По скільки <b>стоять ордери</b>?</p>`})}
-    else chat.push({q,t:'txt',a:'<p>Не бачу цифр 🤔</p><p>Напиши, наприклад: <b>ордер 12,5 флор 15</b></p>'})}
+    else if(r.F!==null){pend=r;chat.push({q,t:'txt',a:`<p>Флор <b>${fT(r.F)}</b> — зрозумів.</p><p>Напиши <b>за скільки купив</b> (напр. «купив 36,67») або <b>по скільки ордери</b> (напр. «ордер 35»).</p>`})}
+    else chat.push({q,t:'txt',a:'<p>Не бачу цифр 🤔</p><p>Напиши, наприклад: <b>купив за 36,67 флор 39,66</b> або <b>ордер 12,5 флор 15</b></p>'})}
   saveChat();renderBot();window.scrollTo({top:0,behavior:'smooth'})}
 $('bform').addEventListener('submit',e=>{e.preventDefault();const v=$('bin').value;$('bin').value='';$('bin').blur();botSay(v)});
 $('blog').addEventListener('click',e=>{const x=e.target.closest('[data-ex]');if(x){botSay(x.dataset.ex);return}
   const a=e.target.closest('[data-botadd]');if(!a)return;const r=n(S.rate);if(!r){toast('Спершу потрібен курс TON');goTab('hold');return}
-  const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false,name:a.dataset.bname||'Подарунок (ордер)',buyTon:n(a.dataset.botadd),buyRate:r,date:today()};
+  const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false,name:a.dataset.bname||'Подарунок',buyTon:n(a.dataset.botadd),buyRate:r,date:today()};
   items=[g,...items];goTab('hold');putItem(g);toast('Додано в покупки')});
 $('bset').addEventListener('click',e=>{if(e.target.closest('[data-goset]'))goTab('set')});
 
