@@ -254,6 +254,10 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .alt i{font-style:normal;font-size:12px;font-weight:700;color:var(--mut)}
 .alt b{font-size:19px;font-weight:800}
 .alt small{font-size:11px;color:var(--mut);font-weight:600}
+.fvt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--card2)}
+.fvt button{flex-direction:column;gap:1px;min-height:58px;padding:6px 2px;border-radius:12px;background:transparent;color:var(--mut);font-size:11.5px;white-space:nowrap;line-height:1.2;text-align:center}
+.fvt button b{font-size:15px;font-weight:800}
+.fvt button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .exs button{min-height:36px;padding:0 12px;font-size:13px;border-radius:99px;background:var(--tonS);color:var(--ton)}
 </style>
 <section data-show="bot">
@@ -306,7 +310,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v11</p>
+<p class="ver">Подарунки · v12</p>
 </section>
 </main>
 
@@ -569,33 +573,33 @@ function parseMsg(t){
   free.forEach(v=>{if(P===null&&B===null&&F===null&&/куп|bought|взя/i.test(t))P=v;else if(P===null&&B===null)B=v;else if(F===null)F=v});
   return {B,F,P,name,kw}}
 /* «купив за X флор Y»: за скільки виставити, щоб швидко продати в плюс */
-function flipCalc(P,F){const fee=n(S.fee)/100,cut=S.fm==='cut',k=cut?1-fee:1,tp=n(S.tp)/100;
+/* три варіанти: швидкий (на крок дешевше за флор), трохи вище флору (+3%), дорожче флору на 10% */
+const FV=[{k:'q',t:'⚡ Швидкий',up:null},{k:'a',t:'⏳ Вище флору',up:3},{k:'b',t:'🐢 +10% флору',up:10}];
+function flipCalc(P,F,v){const fee=n(S.fee)/100,cut=S.fm==='cut',k=cut?1-fee:1;
   const listFor=p=>cut?p:p/(1+fee),buyer=L=>cut?L:L*(1+fee);
-  const Lq=fl2(listFor(F-STEP)),Nq=Lq*k,Pq=Nq-P,Lt=ce2(P*(1+tp)/k),Lb=ce2(P/k);
-  return {fee,cut,tp,Lq,Bq:buyer(Lq),Nq,Pq,pct:P?Pq/P*100:0,Lt,Bt:buyer(Lt),Lb,Bb:buyer(Lb),abvT:(buyer(Lt)/F-1)*100,abvB:(buyer(Lb)/F-1)*100}}
+  const tgt=FV[v].up===null?F-STEP:F*(1+FV[v].up/100);
+  const L=fl2(listFor(tgt)),N=L*k,Pr=N-P,Lb=ce2(P/k);
+  return {fee,cut,L,B:buyer(L),N,Pr,pct:P?Pr/P*100:0,vsF:(buyer(L)/F-1)*100,Lb,Bb:buyer(Lb)}}
 const bigp=(v,cap)=>`<button type="button" class="bigp" data-copy="${v}" aria-label="Скопіювати ${fTn(v)} TON"><span>${fTn(v)}<small> TON</small></span>${I.copy}</button><small class="tap">${cap||'натисни на ціну — скопіюється'}</small>`;
-function flipHTML(m){const c=flipCalc(m.P,m.F),r=n(S.rate),tpS=nf(c.tp*100),pos=c.Pq>=0;
-  const [vc,vt]=c.pct>=5?['up','✅ Фліп у плюс']:pos?['mid','👍 Невеликий плюс']:['dn','❌ Під флор — у мінус'];
-  const alt=[];
-  if(c.Lt>c.Lq)alt.push(`<button type="button" data-copy="${c.Lt}"><i>🎯 Ціль +${tpS}%</i><b>${fTn(c.Lt)}</b><small>${c.cut?'':'покупцю '+fTn(c.Bt)+' · '}+${nf(c.abvT,1)}% до флору</small></button>`);
-  alt.push(`<button type="button" data-copy="${c.Lb}"><i>🛟 В нуль</i><b>${fTn(c.Lb)}</b><small>${c.cut?'':'покупцю '+fTn(c.Bb)+' · '}${c.abvB>0?'+'+nf(c.abvB,1)+'% до флору':'нижче флору'}</small></button>`);
-  return `<div class="vd ${vc}">${vt}</div>
-${m.name?`<p><b>${esc(m.name)}</b></p>`:''}
-<div class="bx"><span>⚡ Для фліпу вистав за</span>${bigp(c.Lq)}
+function flipHTML(m,idx){const v=[0,1,2].includes(m.v)?m.v:0,c=flipCalc(m.P,m.F,v),r=n(S.rate),pos=c.Pr>=0;
+  const tabs=FV.map((f,i)=>{const x=flipCalc(m.P,m.F,i);return `<button type="button" class="${i===v?'on':''}" data-fv="${i}" data-mi="${idx}"><span>${f.t}</span><b class="${cl(x.Pr)}">${x.Pr>=0?'+':''}${fTn(x.Pr)}</b></button>`}).join('');
+  const [vc,vt]=c.pct>=5?['up','✅ Фліп у плюс']:pos?['mid','👍 Невеликий плюс']:['dn','❌ У мінус'];
+  const note=v===0?(pos?`⚡ Твій лот буде найдешевшим (на ${nf(STEP)} TON нижче флору) — продасться найшвидше.`:`⚠️ Щоб бути найдешевшим, доведеться продати в мінус ${fT(-c.Pr)}. Подивись варіанти вище флору або почекай.`)
+    :v===1?`⏳ На ${nf(c.vsF,1)}% дорожче за флор — продасться, щойно флор викуплять. Зазвичай недовго.`
+    :`🐢 На ${nf(c.vsF,1)}% дорожче за флор — більше прибутку, але чекати довше.`;
+  return `${m.name?`<p><b>${esc(m.name)}</b></p>`:''}<div class="fvt" role="tablist">${tabs}</div>
+<div class="vd ${vc}" style="margin-top:12px">${vt}</div>
+<div class="bx"><span>Вистав за</span>${bigp(c.L)}
 <div class="ig">
 <div><span>Купив за</span><b>${fT(m.P)}</b></div>
-<div><span>${c.cut?'Покупець побачить':'Покупець побачить'}</span><b>${fT(c.Bq)}</b></div>
+<div><span>Покупець побачить</span><b>${fT(c.B)}</b></div>
 <div><span>Флор зараз</span><b>${fT(m.F)}</b></div>
-<div><span>Отримаєш на руки</span><b>${fT(c.Nq)}</b></div>
-<div><span>Прибуток</span><b class="${cl(c.Pq)}">${pos?'+':''}${fT(c.Pq)}</b></div>
-<div><span>У відсотках</span><b class="${cl(c.Pq)}">${pc(c.pct)}</b></div>
-${r?`<div class="w"><span>У ${esc(S.cs)} за курсом зараз</span><b class="${cl(c.Pq)}">${pm(c.Pq*r)}</b></div>`:''}
+<div><span>Отримаєш на руки</span><b>${fT(c.N)}</b></div>
+<div><span>Прибуток</span><b class="${cl(c.Pr)}">${pos?'+':''}${fT(c.Pr)}</b></div>
+<div><span>У відсотках</span><b class="${cl(c.Pr)}">${pc(c.pct)}</b></div>
+${r?`<div class="w"><span>У ${esc(S.cs)} за курсом зараз</span><b class="${cl(c.Pr)}">${pm(c.Pr*r)}</b></div>`:''}
 </div></div>
-<div class="bt">${pos
-  ?`<div><i>⚡</i><span>Твій лот буде найдешевшим (на ${nf(STEP)} TON нижче флору) — має продатися швидко.</span></div>`
-  :`<div><i>⚠️</i><span>Щоб бути дешевшим за флор, доведеться продати в мінус ${fT(-c.Pq)}. Краще почекати, поки флор підніметься, або вистав в нуль за ${fT(c.Lb)}.</span></div>`}
-</div>
-<div class="alt">${alt.join('')}</div>
+<div class="bt"><div><span>${note}</span></div><div><i>🛟</i><span>В нуль: <b>${fT(c.Lb)}</b>${c.cut?'':' (покупець побачить '+fT(c.Bb)+')'} — нижче не опускай.</span></div></div>
 <small class="as">Флор — ціна для покупця, вже з комісією ${nf(c.fee*100)}%. ${c.cut?'Комісія знімається з тебе.':'Ти вписуєш ціну без комісії, маркет додає +'+nf(c.fee*100)+'% покупцю.'}</small>
 <button type="button" class="badd" data-botadd="${m.P}" data-bname="${esc(m.name||'')}">＋ Додати в покупки (купив за ${fT(m.P)})</button>`}
 function botCalc(B,F){const fee=n(S.fee)/100,cut=S.fm==='cut',k=cut?1-fee:1,tp=n(S.tp)/100;
@@ -627,7 +631,7 @@ const helpHTML=()=>`<p>👋 Я рахую ціни для фліпу подар�
 function renderBot(){
   $('bset').innerHTML=`<span>Комісія ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'} · ціль +${nf(n(S.tp))}%${n(S.rate)?' · TON '+S.cs+nf(n(S.rate),4):''}</span><button type="button" data-goset>змінити</button>`;
   const L=chat.slice().reverse();
-  $('blog').innerHTML=(pend?'':'')+(L.length?L.map(m=>`<div class="bp"><div class="bq">${esc(m.q)}</div><div class="ba">${m.t==='calc'?calcHTML(m):m.t==='flip'?flipHTML(m):m.a}</div></div>`).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`)}
+  $('blog').innerHTML=(pend?'':'')+(L.length?L.map((m,j)=>`<div class="bp"><div class="bq">${esc(m.q)}</div><div class="ba">${m.t==='calc'?calcHTML(m):m.t==='flip'?flipHTML(m,chat.length-1-j):m.a}</div></div>`).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`)}
 function botSay(q){q=q.trim();if(!q)return;
   if(/^(очист|clear|\/clear)/i.test(q)){chat=[];pend=null;saveChat();renderBot();toast('Переписку очищено');return}
   if(/^(допом|help|\/start|\/help|\?)/i.test(q)){chat.push({q,t:'txt',a:helpHTML()})}
@@ -646,6 +650,7 @@ function botSay(q){q=q.trim();if(!q)return;
   saveChat();renderBot();window.scrollTo({top:0,behavior:'smooth'})}
 $('bform').addEventListener('submit',e=>{e.preventDefault();const v=$('bin').value;$('bin').value='';$('bin').blur();botSay(v)});
 $('blog').addEventListener('click',e=>{const x=e.target.closest('[data-ex]');if(x){botSay(x.dataset.ex);return}
+  const fv=e.target.closest('[data-fv]');if(fv){const mm=chat[+fv.dataset.mi];if(mm){mm.v=+fv.dataset.fv;saveChat();renderBot()}return}
   const a=e.target.closest('[data-botadd]');if(!a)return;const r=n(S.rate);if(!r){toast('Спершу потрібен курс TON');goTab('hold');return}
   const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false,name:a.dataset.bname||'Подарунок',buyTon:n(a.dataset.botadd),buyRate:r,date:today()};
   items=[g,...items];goTab('hold');putItem(g);toast('Додано в покупки')});
