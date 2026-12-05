@@ -127,7 +127,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
     <label for="alIn">Будильник спрацює, коли курс TON дійде до:</label>
     <div class="alr"><span class="cs">$</span><input id="alIn" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0,00"><button type="button" class="alok" id="alOk">Поставити</button></div>
     <p class="alh" id="alH"></p>
-    <div class="alr2"><button type="button" class="alx" id="alOff" hidden>Вимкнути будильник</button><button type="button" class="alx" id="alTest">🔊 Перевірити звук</button></div>
+    <div class="alr2"><button type="button" class="alx" id="alOff" hidden>Вимкнути будильник</button><button type="button" class="alx" id="alTest">🔊 Звук</button><button type="button" class="alx" id="alPush">📲 Тест сповіщення</button></div>
   </div>
 </section>
 <div class="alarm" id="alarm" hidden><div class="alc"><div class="ali">⏰</div><h2 id="alT"></h2><p id="alS"></p><button type="button" id="alStop">Вимкнути</button></div></div>
@@ -238,18 +238,40 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <section id="stats" data-show="stats"></section>
 
 <style>
-.bc{display:flex;gap:8px;align-items:center;padding:8px;border-radius:22px}
+.bhero{position:relative;overflow:hidden;border-radius:26px;padding:16px;color:#fff;background:linear-gradient(150deg,#2f3b8f 0%,#1f6fd1 55%,#19a7f0 100%);box-shadow:0 18px 40px -20px rgba(31,90,200,.85)}
+.bhero::before{content:"";position:absolute;width:200px;height:200px;right:-70px;top:-90px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 70%);pointer-events:none}
+.bh1{position:relative;display:flex;gap:12px;align-items:center}
+.bav{width:46px;height:46px;border-radius:15px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:26px;flex:none}
+.bh1 b{display:block;font-size:19px;line-height:1.2}.bh1 span{display:block;font-size:13px;opacity:.85;line-height:1.3}
+.bmode{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-top:14px;border-radius:15px;background:rgba(0,20,60,.28)}
+.bmode button{min-height:42px;border-radius:11px;background:transparent;color:rgba(255,255,255,.85);font-size:13.5px;font-weight:700}
+.bmode button.on{background:#fff;color:#1f4fb8;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.bqf{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.bqf label{display:block;background:rgba(255,255,255,.15);border-radius:15px;padding:9px 12px 6px;cursor:text}
+.bqf label span{display:block;font-size:11.5px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bqf input{width:100%;border:0;background:transparent;color:#fff;font-size:26px;font-weight:800;padding:0;caret-color:#fff;letter-spacing:-.01em}
+.bqf input::placeholder{color:rgba(255,255,255,.38)}
+.bqf input:focus{outline:0}
+.bqf label:focus-within{background:rgba(255,255,255,.25);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.bgo{grid-column:1/-1;min-height:54px;border-radius:16px;background:linear-gradient(180deg,#ffdc7e,#f6c443);color:#3b2a00;font-size:16.5px;font-weight:800;box-shadow:0 8px 18px -8px rgba(0,0,0,.4)}
+.bc{display:flex;gap:8px;align-items:center;padding:6px;border-radius:20px;margin-top:12px}
 .bc input{flex:1;min-height:48px;border:0;background:transparent;padding:0 10px;color:var(--ink);font-weight:600}
 .bc input:focus{outline:0}
 .bc input::placeholder{color:var(--mut);font-weight:500}
 .bsend{width:48px;height:48px;padding:0;border-radius:16px;background:var(--ton);color:#fff;flex:none}
-.bset{display:flex;flex-wrap:wrap;gap:6px;margin:10px 2px 14px;font-size:13px;font-weight:600;color:var(--mut)}
-.bset button{min-height:30px;padding:0 10px;font-size:12px;border-radius:99px;background:var(--card2);color:var(--mut)}
-.blog{display:grid;gap:18px}
-.bp{display:grid;gap:8px}
-.bq{justify-self:end;max-width:85%;background:var(--ton);color:#fff;padding:10px 14px;border-radius:20px 20px 6px 20px;font-weight:600;overflow-wrap:anywhere}
-.ba{justify-self:start;width:100%;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);padding:14px;border-radius:6px 22px 22px 22px;font-size:15px}
-@media (prefers-color-scheme:light){.ba{border-color:transparent}}
+.bset{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:12px;font-weight:700}
+.bset span{padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.15)}
+.bset button{min-height:28px;padding:0 11px;font-size:12px;border-radius:99px;background:rgba(255,255,255,.92);color:#1f4fb8}
+.bhh{display:flex;justify-content:space-between;align-items:center;margin:20px 4px 10px}
+.bhh b{font-size:18px}
+.bhh button{min-height:32px;padding:0 12px;font-size:12.5px;border-radius:99px;background:var(--card2);color:var(--mut)}
+.blog{display:grid;gap:12px}
+.bp{scroll-margin-top:70px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);border-radius:24px;padding:14px;font-size:15px;animation:in .3s ease both}
+@media (prefers-color-scheme:light){.bp{border-color:transparent}}
+.bq{display:flex;align-items:center;gap:8px;margin:-2px 0 12px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;color:var(--mut)}
+.bq .qi{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--tonS);flex:none;font-size:16px}
+.bq .qt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bq .qx{width:32px;height:32px;padding:0;border-radius:10px;background:var(--card2);color:var(--mut);font-size:18px;line-height:1;flex:none}
 .ba p{margin:8px 0 0}
 .ba p:first-child{margin-top:0}
 .ba small{color:var(--mut);font-weight:600}
@@ -294,8 +316,18 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .exs button{min-height:36px;padding:0 12px;font-size:13px;border-radius:99px;background:var(--tonS);color:var(--ton)}
 </style>
 <section data-show="bot">
-<form class="bc card" id="bform" autocomplete="off"><input id="bin" type="text" inputmode="text" enterkeyhint="send" placeholder="купив за 36,67 флор 39,66" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Повідомлення боту"><button class="bsend" type="submit" aria-label="Надіслати"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
-<div class="bset" id="bset"></div>
+<div class="bhero">
+  <div class="bh1"><div class="bav">🤖</div><div><b>Фліп-бот</b><span>Скажу, за скільки виставити і чи варто ставити ордер</span></div></div>
+  <div class="bmode" role="tablist"><button type="button" data-bm="flip">🎁 Вже купив</button><button type="button" data-bm="calc">📥 Ставлю ордер</button></div>
+  <form class="bqf" id="bqf" autocomplete="off">
+    <label><span id="bqL1">Купив за, TON</span><input id="bq1" type="text" inputmode="decimal" enterkeyhint="next" placeholder="36,67"></label>
+    <label><span id="bqL2">Флор, TON</span><input id="bq2" type="text" inputmode="decimal" enterkeyhint="go" placeholder="39,66"></label>
+    <button type="submit" class="bgo">Порахувати</button>
+  </form>
+  <div class="bset" id="bset"></div>
+</div>
+<form class="bc card" id="bform" autocomplete="off"><input id="bin" type="text" inputmode="text" enterkeyhint="send" placeholder="або напиши текстом…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Повідомлення боту"><button class="bsend" type="submit" aria-label="Надіслати"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+<div class="bhh" id="bhh"><b>Історія</b><button type="button" id="bclr">Очистити</button></div>
 <div class="blog" id="blog"></div>
 </section>
 
@@ -343,7 +375,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v14</p>
+<p class="ver">Подарунки · v15</p>
 </section>
 </main>
 
@@ -594,20 +626,41 @@ async function keepAwake(){try{if(AL&&'wakeLock' in navigator&&document.visibili
 function renderAL(){const b=$('alb');if(!b)return;const cs=AL?AL.cs:S.cs;
   b.className='alb'+(AL?' on':'');
   b.innerHTML=AL?`🔔 Будильник: ${AL.dir==='down'?'впаде до':'виросте до'} ${cs}${nf(AL.p,4)}`:'🔕 Будильник на курс TON';
+  if(AL)b.innerHTML+=AL.srv?' · 📲':AL.st==='ld'?' · ⏳':' · ⚠️';
   $('alOff').hidden=!AL;$('alp').querySelector('.cs').textContent=S.cs;
-  const r=n(S.rate);$('alH').textContent=(AL?'Зараз стоїть: '+(AL.dir==='down'?'≤ ':'≥ ')+cs+nf(AL.p,4)+'. ':'')+(r>0?'Курс зараз '+S.cs+nf(r,4)+'. ':'')+'Перевіряю щохвилини. Працює, поки додаток відкритий — екран не гасне сам, не закривай додаток і не вимикай беззвучний режим.'}
+  const r=n(S.rate),st=AL?(AL.srv?'📲 Сервер перевіряє курс щохвилини — сповіщення прийде, навіть коли додаток закритий або телефон заблокований. ':AL.st==='ld'?'⏳ Підключаю сповіщення… ':'⚠️ Сповіщення не підключились: '+(WHY[AL.st]||AL.st)+' Поки що будильник спрацює лише у відкритому додатку. '):'';
+  $('alH').textContent=(AL?'Стоїть: '+(AL.dir==='down'?'≤ ':'≥ ')+cs+nf(AL.p,4)+'. ':'')+(r>0?'Курс зараз '+S.cs+nf(r,4)+'. ':'')+(st||'Прийде сповіщення на телефон, навіть коли додаток закритий.')}
+var WHY={home:'відкрий додаток з іконки на головному екрані (у Safari сповіщення не працюють).',nosup:'цей браузер не підтримує сповіщення (потрібна iOS 16.4+).',denied:'сповіщення заборонені — увімкни: Параметри iPhone → Сповіщення → Подарунки.',perm:'дозволь сповіщення, коли iPhone спитає.'};
+/* сервер (Cloudflare Worker) перевіряє курс щохвилини і шле push, навіть коли додаток закритий */
+const PUSH='https://ton-alarm.krx-cosmetics.workers.dev',VPUB='BIrf1VBnymRD6p0gG4aEdSLOh27lvQjGHzWreLwDFgk2KOraXN7JfPN2OMSHcwlpo1ZZRcZFRVglJTeR5lhpnCs';
+const canPush=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+const askPerm=()=>{try{return 'Notification' in window?(Notification.permission==='default'?Promise.resolve(Notification.requestPermission()):Promise.resolve(Notification.permission)):Promise.resolve('none')}catch(e){return Promise.resolve('none')}};
+async function getSub(){const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(VPUB)})}
+async function srv(path,body){const r=await fetch(PUSH+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function pushWhy(perm){if(!canPush())return isIOS&&!standalone()?'home':'nosup';if(perm==='denied')return 'denied';if(perm!=='granted')return 'perm';return ''}
+async function pushReady(perm){const w=pushWhy(perm);if(w)throw new Error(w);return (await getSub()).toJSON()}
 function armAL(){const p=n($('alIn').value),r=n(S.rate);
   if(!(p>0)){$('alIn').focus();toast('Впиши ціну, наприклад 1,50');return}
+  const permP=askPerm();                                   /* дозвіл просимо одразу в натисканні — так вимагає iOS */
   unlockAudio();
-  AL={p,cs:S.cs,dir:r>0&&p>r?'up':'down',at:Date.now()};saveAL();
+  if(AL&&AL.srv)srvCancel();
+  AL={p,cs:S.cs,dir:r>0&&p>r?'up':'down',at:Date.now(),srv:false,st:'ld'};saveAL();
   if(!S.auto){S.auto=true;saveSettings()}
-  if('Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}
   $('alp').hidden=true;$('alIn').blur();renderAL();keepAwake();
-  toast('🔔 Розбуджу, коли TON '+(AL.dir==='down'?'впаде до ':'виросте до ')+S.cs+nf(p,4));
+  const me=AL;
+  permP.then(pushReady).then(sub=>srv('/alarm',{sub,p:me.p,cs:me.cs,dir:me.dir})).then(j=>{if(AL!==me)return;AL.srv=true;AL.id=j.id;AL.st='';saveAL();renderAL();
+      toast('📲 Сповіщення прийде, навіть коли додаток закритий')})
+    .catch(e=>{if(AL!==me)return;AL.st=String(e&&e.message||'err');saveAL();renderAL();
+      toast('🔔 Будильник стоїть, але лише поки додаток відкритий')});
   if(r>0)checkAL(r)}
-function checkAL(v){if(!AL||AL.cs!==S.cs||!(v>0))return;
+function srvCancel(){try{if(!canPush())return;navigator.serviceWorker.ready.then(g=>g.pushManager.getSubscription()).then(s=>s&&srv('/cancel',{sub:s.toJSON()})).catch(()=>{})}catch(e){}}
+var alSync=!(AL&&AL.srv);
+if(!alSync)srv('/alarm?id='+encodeURIComponent(AL.id||'')).then(j=>{if(!j.active&&AL&&AL.srv){AL=null;saveAL();renderAL();toast('⏰ Будильник уже спрацював')}}).catch(()=>{}).finally(()=>{alSync=true;const r=n(S.rate);if(r>0)checkAL(r)});
+function checkAL(v){if(!AL||!alSync||AL.cs!==S.cs||!(v>0))return;
   if(AL.dir==='down'?v<=AL.p:v>=AL.p)fireAL(v)}
-function fireAL(v){const a=AL;AL=null;saveAL();renderAL();keepAwake();
+function fireAL(v){const a=AL;AL=null;saveAL();renderAL();keepAwake();if(a.srv)srvCancel();
   $('alT').textContent='TON '+(a.dir==='down'?'впав':'виріс')+' до '+a.cs+nf(v,4);
   $('alS').textContent='Твій будильник: '+(a.dir==='down'?'≤ ':'≥ ')+a.cs+nf(a.p,4);
   $('alarm').hidden=false;beep();clearInterval(beepT);beepT=setInterval(beep,1100);
@@ -617,8 +670,10 @@ $('alStop').onclick=()=>{clearInterval(beepT);beepT=null;$('alarm').hidden=true}
 $('alb').onclick=()=>{unlockAudio();const h=!$('alp').hidden;$('alp').hidden=h;if(!h){$('alIn').value=AL?nf(AL.p,4):'';renderAL();setTimeout(()=>$('alIn').focus(),50)}};
 $('alOk').onclick=armAL;
 $('alIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();armAL()}});
-$('alOff').onclick=()=>{AL=null;saveAL();$('alp').hidden=true;renderAL();keepAwake();toast('Будильник вимкнено')};
+$('alOff').onclick=()=>{if(AL&&AL.srv)srvCancel();AL=null;saveAL();$('alp').hidden=true;renderAL();keepAwake();toast('Будильник вимкнено')};
 $('alTest').onclick=()=>{unlockAudio();setTimeout(beep,60)};
+$('alPush').onclick=()=>{const pp=askPerm();toast('Надсилаю тестове сповіщення…');
+  pp.then(pushReady).then(sub=>srv('/test',{sub})).then(j=>toast(j.ok?'📲 Надіслано — глянь сповіщення':'Сервер не зміг надіслати ('+j.st+')')).catch(e=>toast(WHY[e.message]||'Не вдалося: '+e.message))};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
 setInterval(()=>{if(document.visibilityState==='visible')fetchRate()},60000);
 setInterval(()=>{if(AL&&document.visibilityState==='visible'&&Date.now()-S.rateAt>25000)fetchRate()},30000);
@@ -715,10 +770,23 @@ ${bigp(c.Lq,c.cut?'на руки '+fT(c.Nq)+' після комісії · на�
 <small class="as">Рахую так: за ордер платиш рівно ${fT(c.O)}; комісія маркету ${nf(c.fee*100)}% ${c.cut?'знімається з тебе':'платить покупець (зверху)'}; крок ціни ${nf(STEP)} TON.</small>
 <button type="button" class="badd" data-botadd="${c.O}" data-bname="${esc(m.name||'')}">✅ Ордер спрацював — додати в покупки</button>`}
 const helpHTML=()=>`<p>👋 Я рахую ціни для фліпу подарунків. Пиши ціни в TON.</p><p><b>1. Вже купив</b> — скажу, за скільки виставити:<br><i>купив за 36,67 флор 39,66</i></p><p><b>2. Думаєш ставити ордер</b> — скажу, чи вигідно:<br><i>ордер 12,5 флор 15</i></p><p><b>Флор</b> — найдешевший такий подарунок, як його бачить покупець (вже з +${nf(n(S.fee))}% комісії). Можна додати назву: <i>Plush Pepe купив 41 флор 48</i>.</p><div class="exs"><button type="button" data-ex="купив за 36,67 флор 39,66">купив за 36,67 флор 39,66</button><button type="button" data-ex="ордер 12,5 флор 15">ордер 12,5 флор 15</button></div><small class="as">«очистити» — стерти переписку.</small>`;
+var bm=LS.get('gifts.bm','flip');if(bm!=='calc')bm='flip';
 function renderBot(){
-  $('bset').innerHTML=`<span>Комісія ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'} · ціль +${nf(n(S.tp))}%${n(S.rate)?' · TON '+S.cs+nf(n(S.rate),4):''}</span><button type="button" data-goset>змінити</button>`;
-  const L=chat.slice().reverse();
-  $('blog').innerHTML=(pend?'':'')+(L.length?L.map((m,j)=>`<div class="bp"><div class="bq">${esc(m.q)}</div><div class="ba">${m.t==='calc'?calcHTML(m):m.t==='flip'?flipHTML(m,chat.length-1-j):m.a}</div></div>`).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`)}
+  document.querySelectorAll('[data-bm]').forEach(b=>{const on=b.dataset.bm===bm;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  $('bqL1').textContent=bm==='flip'?'Купив за, TON':'Найвищий ордер, TON';$('bq1').placeholder=bm==='flip'?'36,67':'35,10';
+  $('bqL2').textContent='Флор (з +'+nf(n(S.fee))+'%), TON';
+  $('bset').innerHTML=`<span>💸 ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'}</span><span>🎯 +${nf(n(S.tp))}%</span>${n(S.rate)?`<span>💎 ${S.cs}${nf(n(S.rate),4)}</span>`:''}<button type="button" data-goset>змінити</button>`;
+  $('bhh').hidden=!chat.length;
+  const L=chat.slice().reverse(),ic={flip:'🎁',calc:'📥',txt:'💬'};
+  $('blog').innerHTML=L.length?L.map((m,j)=>{const i=chat.length-1-j;return `<div class="bp"><div class="bq"><span class="qi">${ic[m.t]||'💬'}</span><span class="qt">${esc(m.q)}</span><button type="button" class="qx" data-del="${i}" aria-label="Видалити">×</button></div><div class="ba">${m.t==='calc'?calcHTML(m):m.t==='flip'?flipHTML(m,i):m.a}</div></div>`}).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`}
+document.querySelectorAll('[data-bm]').forEach(b=>b.addEventListener('click',()=>{bm=b.dataset.bm;LS.set('gifts.bm',bm);renderBot()}));
+$('bq1').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('bq2').focus()}});
+$('bqf').addEventListener('submit',e=>{e.preventDefault();const a=n($('bq1').value),b=n($('bq2').value);
+  if(!(a>0)){$('bq1').focus();toast(bm==='flip'?'Впиши, за скільки купив':'Впиши ціну ордера');return}
+  if(!(b>0)){$('bq2').focus();toast('Впиши флор');return}
+  $('bq1').blur();$('bq2').blur();pend=null;
+  botSay((bm==='flip'?'купив за ':'ордер ')+$('bq1').value.trim()+' флор '+$('bq2').value.trim());$('bq1').value='';$('bq2').value=''});
+$('bclr').onclick=()=>{chat=[];pend=null;saveChat();renderBot();toast('Історію очищено')};
 function botSay(q){q=q.trim();if(!q)return;
   if(/^(очист|clear|\/clear)/i.test(q)){chat=[];pend=null;saveChat();renderBot();toast('Переписку очищено');return}
   if(/^(допом|help|\/start|\/help|\?)/i.test(q)){chat.push({q,t:'txt',a:helpHTML()})}
@@ -734,9 +802,10 @@ function botSay(q){q=q.trim();if(!q)return;
     else if(r.B!==null){pend=r;chat.push({q,t:'txt',a:`<p>Ордери по <b>${fT(r.B)}</b> — зрозумів.</p><p>Який <b>флор</b>? (мінімальна ціна подарунка, вже з комісією)</p>`})}
     else if(r.F!==null){pend=r;chat.push({q,t:'txt',a:`<p>Флор <b>${fT(r.F)}</b> — зрозумів.</p><p>Напиши <b>за скільки купив</b> (напр. «купив 36,67») або <b>по скільки ордери</b> (напр. «ордер 35»).</p>`})}
     else chat.push({q,t:'txt',a:'<p>Не бачу цифр 🤔</p><p>Напиши, наприклад: <b>купив за 36,67 флор 39,66</b> або <b>ордер 12,5 флор 15</b></p>'})}
-  saveChat();renderBot();window.scrollTo({top:0,behavior:'smooth'})}
+  saveChat();renderBot();const f=document.querySelector('#blog .bp');if(f)setTimeout(()=>f.scrollIntoView({behavior:'smooth',block:'start'}),60)}
 $('bform').addEventListener('submit',e=>{e.preventDefault();const v=$('bin').value;$('bin').value='';$('bin').blur();botSay(v)});
 $('blog').addEventListener('click',e=>{const x=e.target.closest('[data-ex]');if(x){botSay(x.dataset.ex);return}
+  const d=e.target.closest('[data-del]');if(d){chat.splice(+d.dataset.del,1);saveChat();renderBot();return}
   const fv=e.target.closest('[data-fv]');if(fv){const mm=chat[+fv.dataset.mi];if(mm){mm.v=+fv.dataset.fv;saveChat();renderBot()}return}
   const a=e.target.closest('[data-botadd]');if(!a)return;const r=n(S.rate);if(!r){toast('Спершу потрібен курс TON');goTab('hold');return}
   const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false,name:a.dataset.bname||'Подарунок',buyTon:n(a.dataset.botadd),buyRate:r,date:today()};
