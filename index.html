@@ -419,7 +419,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v30</p>
+<p class="ver">Подарунки · v31</p>
 </section>
 </main>
 
@@ -931,7 +931,7 @@ $('goal').addEventListener('click',()=>{goTab('set');setTimeout(()=>{const i=$('
 
 /* ---- Portals: список подарунків, флор (публічно) і 3 найвищі ордери (collection offers, потрібен ключ входу) ---- */
 var PAPI='https://portal-market.com/api/';
-var PM={cols:null,at:0,ld:false,err:'',ord:{},bad:false,edit:false},pmQ=[],pmRun=0,pmIO=null;
+var pmDw={},PM={cols:null,at:0,ld:false,err:'',ord:{},bad:false,edit:false},pmQ=[],pmRun=0,pmIO=null;
 var ptok=()=>LS.get('gifts.ptok','');
 function normTok(v){v=String(v||'').trim().replace(/^["'`]+|["'`]+$/g,'');
   const m=v.match(/tgWebAppData=([^&#\s]+)/);if(m){try{v=decodeURIComponent(m[1])}catch(e){}}
@@ -943,7 +943,7 @@ var snOf=sl=>String(sl||'').toLowerCase().replace(/-\d+$/,'');
 var PCODE=`copy(decodeURIComponent(document.querySelector('iframe[src*="tgWebAppData"]').src.split('tgWebAppData=')[1].split('&')[0]))`;
 
 async function pmLoad(force){
-  if(PM.ld)return;if(!force&&PM.cols&&Date.now()-PM.at<60000){renderMkt();return}
+  if(PM.ld)return;if(!force&&PM.cols&&Date.now()-PM.at<300000){renderMkt();return}
   PM.ld=true;PM.err='';if(!PM.cols)renderMkt();
   try{const r=await fetch(PAPI+'collections?limit=500',{cache:'no-store'});if(!r.ok)throw new Error('код '+r.status);
     const j=await r.json();
@@ -963,9 +963,9 @@ function pmTop(j){
     if(!(p>0))continue;const key=p.toFixed(2);by[key]=(by[key]||0)+1}
   return Object.keys(by).map(k=>({p:+k,c:by[k]})).sort((x,y)=>y.p-x.p).slice(0,3)}
 
-function pmOrd(id){if(!ptok()||PM.bad)return;const o=PM.ord[id];if(o&&(o.ld||o.at&&Date.now()-o.at<90000))return;
+function pmOrd(id){if(!ptok()||PM.bad)return;const o=PM.ord[id];if(o&&(o.ld||o.at&&Date.now()-o.at<300000))return;
   PM.ord[id]={...(o||{}),ld:true};pmQ.push(id);pmPump()}
-function pmPump(){while(pmRun<3&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>{pmRun--;pmPump()})}}
+function pmPump(){while(pmRun<1&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>setTimeout(()=>{pmRun--;pmPump()},1000))}}
 async function pmFetch(id){let st=0,v=null;
   try{const r=await fetch(PAPI+'collection-offers/'+id+'/all',{headers:{Authorization:'tma '+ptok()},cache:'no-store'});st=r.status;
     if(r.ok)v=pmTop(await r.json())}catch(e){st=-1}
@@ -1007,13 +1007,13 @@ function pmRows(){
   if(!A.length){L.innerHTML='<div class="pmsg">Нічого не знайшов</div>';return}
   L.innerHTML=A.map(c=>`<div class="pr" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn">${esc(c.name)}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf">${c.fl?fTn(c.fl):'—'}</div></div>`).join('');
   if(pmIO)pmIO.disconnect();
-  if(ptok()&&!PM.bad&&'IntersectionObserver' in window){pmIO=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting)pmOrd(x.target.dataset.pid)}),{rootMargin:'200px 0px'});L.querySelectorAll('.pr').forEach(r=>pmIO.observe(r))}}
+  if(ptok()&&!PM.bad&&'IntersectionObserver' in window){pmIO=new IntersectionObserver(es=>es.forEach(x=>{const id=x.target.dataset.pid;clearTimeout(pmDw[id]);if(x.isIntersecting)pmDw[id]=setTimeout(()=>pmOrd(id),600);else{const k=pmQ.indexOf(id);if(k>=0){pmQ.splice(k,1);if(PM.ord[id]){if(PM.ord[id].v)PM.ord[id].ld=false;else delete PM.ord[id]}const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id)}}}),{rootMargin:'0px'});L.querySelectorAll('.pr').forEach(r=>pmIO.observe(r))}}
 
 function renderMkt(){
   const a=$('pAuth'),keep=a.querySelector('#ptIn'),kv=keep?keep.value:'';
   a.innerHTML=pmAuthHTML();if(kv&&$('ptIn'))$('ptIn').value=kv;
   pmRows();
-  $('pft').textContent=PM.cols?`Portals · оновлено ${hm(PM.at)} · ціни в TON${ptok()&&!PM.bad?' · натисни рядок — бот порахує ордер і флор':''}`:'';
+  $('pft').textContent=PM.cols?`Portals · оновлено ${hm(PM.at)} · оновлення раз на 5 хв · ціни в TON${ptok()&&!PM.bad?' · натисни рядок — бот порахує ордер і флор':''}`:'';
   if(!PM.cols&&!PM.ld&&!PM.err)pmLoad()}
 
 function pmSave(v){const t=normTok(v);if(!t){toast('Це не схоже на ключ Portals');return}
@@ -1031,7 +1031,7 @@ $('plist').addEventListener('click',e=>{if(e.target.closest('a'))return;const r=
   const top=o&&o.v&&o.v[0];
   if(!top){toast(ptok()&&!PM.bad?'Для цього подарунка ще немає ордерів':'Спершу підключи Portals');return}
   goTab('bot');botSay(`ордер ${String(top.p).replace('.',',')} флор ${String(c.fl).replace('.',',')}`)});
-setInterval(()=>{if(tab==='mkt'&&!document.hidden&&PM.cols&&Date.now()-PM.at>=60000)pmLoad(true)},15000);
+setInterval(()=>{if(tab==='mkt'&&!document.hidden&&PM.cols&&Date.now()-PM.at>=300000)pmLoad(true)},30000);
 
 function goTab(t){tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
 
