@@ -420,7 +420,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v40</p>
+<p class="ver">Подарунки · v41</p>
 </section>
 </main>
 
@@ -979,14 +979,16 @@ function pmTop(j,fl){
     if(!(p>0)||fl>0&&p>=fl)continue;const m=parseInt(o.max_nfts)||0,c=parseInt(o.current_nfts)||0;if(m&&c>=m)continue;L.push({p,c,m})}
   return L.sort((x,y)=>y.p-x.p||(y.m-y.c)-(x.m-x.c)).slice(0,10)}
 
-function pmOrd(id){if(!ptok()||PM.bad)return;const o=PM.ord[id];if(o&&(o.ld||o.at&&Date.now()-o.at<180000))return;
-  PM.ord[id]={...(o||{}),ld:true};if(id===pmSid)pmQ.unshift(id);else pmQ.push(id);pmPump()}
-function pmPump(){while(pmRun<2&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>setTimeout(()=>{pmRun--;pmPump()},500+Math.random()*300))}}
+var pmSlow=0;
+function pmOrd(id){if(!ptok()||PM.bad)return;const o=PM.ord[id];if(o&&(o.ld||o.at&&Date.now()-o.at<180000||o.next&&Date.now()<o.next))return;
+  PM.ord[id]={...(o||{}),ld:true};const el=document.getElementById('po-'+id),bx=el&&el.getBoundingClientRect(),onS=bx&&bx.bottom>0&&bx.top<innerHeight;if(id===pmSid)pmQ.unshift(id);else if(onS){const k=pmQ.findIndex(q=>{const e=document.getElementById('po-'+q),r=e&&e.getBoundingClientRect();return !(r&&r.bottom>0&&r.top<innerHeight)&&q!==pmSid});if(k<0)pmQ.push(id);else pmQ.splice(k,0,id)}else pmQ.push(id);pmPump()}
+function pmPump(){const slow=Date.now()<pmSlow;while(pmRun<(slow?1:2)&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>setTimeout(()=>{pmRun--;pmPump()},Date.now()<pmSlow?1000+Math.random()*400:500+Math.random()*300))}}
 async function pmFetch(id){let st=0,v=null;
   try{const r=await fetch(PAPI+'collection-offers/'+id+'/all',{headers:{Authorization:'tma '+ptok()},cache:'no-store'});st=r.status;
     if(r.ok){const j=await r.json();v=pmTop(j,((PM.cols||[]).find(x=>x.id===id)||{}).fl||0);pmRaw[id]=pmDiag(j)}}catch(e){st=-1}
   const old=PM.ord[id]||{};
-  PM.ord[id]={ld:false,at:st===200?Date.now():0,v:v||old.v||null,st,saved:st===200?Date.now():old.saved||0};pmKeep();
+  const ok=st===200,fail=ok?0:(old.fail||0)+1;if(st===429)pmSlow=Date.now()+15000;
+  PM.ord[id]={ld:false,at:ok?Date.now():0,v:v||old.v||null,st,saved:ok?Date.now():old.saved||0,fail,next:ok?0:Date.now()+Math.min(8000,1200*fail)};pmKeep();
   if((st===401||st===403)&&!PM.bad){PM.bad=true;pmQ=[];for(const k in PM.ord)PM.ord[k].ld=false;if(tab==='mkt')renderMkt();return}
   const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);{const cc=(PM.cols||[]).find(x=>x.id===id),f=document.getElementById('pf-'+id);if(cc&&f)f.innerHTML=pmPfHTML(cc)}if(id===pmSid)pmSheetUpd()}
 
@@ -997,7 +999,7 @@ function pmOrdHTML(id){
   if(!ptok()||PM.bad)return '<span class="pz">—</span>';
   const o=PM.ord[id];
   if(!o||!o.v&&o.ld)return '<span class="pz">…</span>';
-  if(!o.v)return `<span class="pz">${o.st>0?'немає':'помилка'}</span>`;
+  if(!o.v)return `<span class="pz">${o.fail&&o.fail<10?'повтор…':'помилка'}</span>`;
   if(!o.v.length)return '<span class="pz">немає</span>';
   return o.v.slice(0,3).map((x,i)=>`<span class="${i?'':'p1'}">${fTn(x.p)}${x.m?`<small>${x.c}/${x.m}</small>`:''}</span>`).join('')}
 
@@ -1106,6 +1108,9 @@ $('pmsC').addEventListener('click',e=>{if(e.target.closest('#pmsHide')){const c=
   pmSid=null;closeSheet(false);goTab('bot');botSay(`ордер ${String(o.v[0].p).replace('.',',')} флор ${String(c.fl).replace('.',',')}`)});
 $('plist').addEventListener('click',e=>{if(e.target.closest('a'))return;if(e.target.closest('#phb')){pmShowHid=!pmShowHid;pmRows();window.scrollTo({top:0});return}const r=e.target.closest('.pr');if(!r)return;
   const id=r.dataset.pid;pmSid=id;{const k=pmQ.indexOf(id);if(k>0){pmQ.splice(k,1);pmQ.unshift(id)}}pmOrd(id);$('pmsC').innerHTML='';openSheet('pmSheet');pmSheetUpd()});
+setInterval(()=>{if(tab!=='mkt'||document.hidden||!PM.cols||!ptok()||PM.bad||openS)return;const vh=innerHeight+400;
+  document.querySelectorAll('#plist .pr').forEach(r=>{const b=r.getBoundingClientRect();if(b.bottom<0||b.top>vh)return;const id=r.dataset.pid,o=PM.ord[id];
+    if(pmQ.includes(id))return;if(!o||!o.ld&&(!o.at||Date.now()-o.at>=180000)&&(o.fail||0)<10)pmOrd(id)})},3000);
 setInterval(()=>{if((tab==='mkt'||tab==='hold'&&items.some(g=>!g.sold&&g.slug))&&!document.hidden&&PM.cols&&Date.now()-PM.at>=180000)pmLoad(true)},20000);
 
 function goTab(t){tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
