@@ -162,6 +162,15 @@ details[open]>summary .chev{transform:rotate(180deg)}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .gh{display:flex;align-items:center;gap:12px}
 .av{width:46px;height:46px;flex:none;border-radius:15px;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff;background:linear-gradient(140deg,hsl(var(--h) 85% 62%),hsl(calc(var(--h) + 35) 75% 44%));box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}
+.av{position:relative;overflow:hidden;text-decoration:none}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.av.pic{width:60px;height:60px;border-radius:17px;box-shadow:0 0 0 1px rgba(210,185,255,.25),0 6px 18px -8px rgba(140,90,255,.8)}
+.flr{display:flex;gap:8px;align-items:center}
+.flr img{width:52px;height:52px;border-radius:14px;object-fit:cover;flex:none;box-shadow:0 0 0 1px rgba(210,185,255,.3)}
+.flr .inp{flex:1}
+.pst{flex:none;min-height:52px;padding:0 12px;border-radius:14px;background:rgba(160,123,255,.18);color:var(--ton2);border:1px solid rgba(180,145,255,.3)}
+.fhl{margin:6px 2px 0;font-size:12.5px;font-weight:600;color:var(--mut)}
+.fhl.ok{color:var(--up)}.fhl.err{color:var(--dn)}
 .gi{flex:1}
 .gi h3{margin:0;font-size:17px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
 .gi h3 small{font-size:13px;color:var(--mut);font-weight:700}
@@ -375,7 +384,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v22</p>
+<p class="ver">Подарунки · v23</p>
 </section>
 </main>
 
@@ -428,6 +437,9 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
   <div class="shd"><h2 id="fh">Новий подарунок</h2><button class="x" type="button" id="fc" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="fg">
     <div id="frw" hidden><label class="lbl" for="frate">Курс TON зараз, <span class="cs">$</span></label><input class="inp" id="frate" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="напр. 3,2"></div>
+    <div><label class="lbl" for="fl">Посилання на подарунок</label>
+      <div class="flr"><img id="fimg" alt="" hidden><input class="inp" id="fl" type="url" inputmode="url" placeholder="t.me/nft/PlushPepe-1234" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><button type="button" class="pst" id="fpaste">Вставити</button></div>
+      <p class="fhl" id="flh"></p></div>
     <div><label class="lbl" for="fn">Назва / номер</label><input class="inp" id="fn" placeholder="Plush Pepe #1234" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next"></div>
     <div class="f2">
       <div><label class="lbl" for="fbt">Купив за, TON</label><input class="inp" id="fbt" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0"></div>
@@ -483,7 +495,13 @@ const I={
   gift:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M5 13v7h14v-7M12 8v12M12 8c-1.5-3-5-4-5.5-2S9 8 12 8c3 0 6-.5 5.5-2S13.5 5 12 8"/></svg>',
   tag:'<svg class="i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
   chart:'<svg class="i" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M12 17V5M18 17v-9"/></svg>'};
-const av=name=>`<div class="av" style="--h:${hue(name)}" aria-hidden="true">${esc(ini(name))}</div>`;
+const NFTIMG=s=>'https://nft.fragment.com/gift/'+s+'.medium.jpg';
+/* посилання на подарунок: https://t.me/nft/PlushPepe-1234 → картинка з Fragment */
+function parseGift(v){v=String(v||'').trim();const m=v.match(/t(?:elegram)?\.me\/nft\/([A-Za-z][A-Za-z0-9]*)-(\d+)/i)||v.match(/^([A-Za-z][A-Za-z0-9]*)-(\d+)$/);
+  if(!m)return null;const b=m[1],num=m[2];
+  return {slug:(b+'-'+num).toLowerCase(),link:'https://t.me/nft/'+b+'-'+num,name:b.replace(/([a-z])([A-Z0-9])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2')+' #'+num}}
+const av=(name,g)=>{const sl=g&&g.slug,u=g&&g.link,h=`${esc(ini(name))}${sl?`<img src="${NFTIMG(esc(sl))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}`;
+  return u?`<a class="av${sl?' pic':''}" style="--h:${hue(name)}" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Відкрити подарунок у Telegram">${h}</a>`:`<div class="av${sl?' pic':''}" style="--h:${hue(name)}" aria-hidden="true">${h}</div>`};
 const title=name=>{const [a,b]=split(name);return esc(a||name)+(b?` <small>${esc(b)}</small>`:'')};
 
 const sNf=g=>g.sellMode==='top'?1:1-n(g.sellFee??S.fee)/100;
@@ -518,7 +536,7 @@ function renderStats(hold,sold){
   const months={};ss.forEach(x=>{const k=String(x.g.sellDate||x.g.date||'').slice(0,7)||'—';(months[k]=months[k]||{n:0,p:0}).n++;months[k].p+=x.c.sold});
   const mk=Object.keys(months).sort().reverse(),mx=Math.max(1e-9,...mk.map(k=>Math.abs(months[k].p)));
   const mName=k=>{const [y,m]=k.split('-');if(!m)return k;const s=new Date(+y,+m-1,1).toLocaleDateString('uk-UA',{month:'long',year:'numeric'}).replace(' р.','');return s.charAt(0).toUpperCase()+s.slice(1)};
-  const deal=(t,x)=>`<div class="card w" style="display:flex;align-items:center;gap:12px">${av(x.g.name)}<div style="flex:1"><span>${t}</span><small style="color:var(--ink);font-size:15px;font-weight:700">${title(x.g.name)}</small></div><b class="${cl(x.c.sold)}" style="font-size:18px">${pm(x.c.sold)}</b></div>`;
+  const deal=(t,x)=>`<div class="card w" style="display:flex;align-items:center;gap:12px">${av(x.g.name,x.g)}<div style="flex:1"><span>${t}</span><small style="color:var(--ink);font-size:15px;font-weight:700">${title(x.g.name)}</small></div><b class="${cl(x.c.sold)}" style="font-size:18px">${pm(x.c.sold)}</b></div>`;
   $('stats').innerHTML=`<div class="shero${prof<0?' neg':''}"><span>Заробив на продажах</span><b>${pm(prof)}</b><p>${sold.length} ${pl(sold.length,'угода','угоди','угод')}${scost?' · віддача '+pc(prof/scost*100):''}</p></div>
 <h2 class="sh">Зараз на руках</h2>
 <div class="kp"><div class="card"><span>Подарунків</span><b>${hold.length}</b></div><div class="card"><span>Вкладено</span><b>${fM(inv)}</b></div>
@@ -549,7 +567,7 @@ function holdCard(g,noRate){const c=calc(g),id=esc(g.id),ch=noRate||!n(g.buyRate
       :[1,2,3,4,5,6,7,8,9,10].map(k=>{const P=Math.ceil((c.be+k/c.nf)*100)/100;return {k:'+'+k+' TON',P,b:c.buyer(P),g:k*n(S.rate)}});
     return `<div class="lad"><div class="lh"><span>Щоб заробити чистими — вписати</span><div class="seg" role="group" aria-label="Режим таблиці"><button type="button" data-a="lm" data-v="ton" class="${S.lm==='pct'?'':'on'}">+TON</button><button type="button" data-a="lm" data-v="pct" class="${S.lm==='pct'?'on':''}">+%</button></div></div><div class="chips">${arr.map(x=>`<button type="button" class="chip" data-copy="${+x.P.toFixed(2)}"><i>${x.k}</i><b>${fTn(x.P)}</b><small>${S.fm==='top'?'покупцю '+fTn(x.b)+' · ':''}${pm(x.g)}</small></button>`).join('')}</div></div>`})();
   return `<article class="g card">
-<div class="gh">${av(g.name)}<div class="gi"><h3>${title(g.name)}</h3><p>${fT(n(g.buyTon))} × ${fR(g.buyRate)}${g.date?' · '+fD(g.date):''}</p></div><div class="gc"><b>${fM(c.cost)}</b><span>собівартість</span></div></div>
+<div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>${fT(n(g.buyTon))} × ${fR(g.buyRate)}${g.date?' · '+fD(g.date):''}</p></div><div class="gc"><b>${fM(c.cost)}</b><span>собівартість</span></div></div>
 <div class="price"><div><span class="lbl">Вписати в ціну · +${nf(n(S.tp))}%</span><b class="pv">${noRate?'—':fTn(c.list)+'<small> TON</small>'}</b><span class="note">${noRate?'Вкажи курс TON зверху':S.fm==='top'?'покупець побачить '+fT(c.buyer(c.list)):'комісію вже враховано'}</span></div>${noRate?'':`<button type="button" class="cp" data-copy="${+c.list.toFixed(2)}" aria-label="Скопіювати ціну">${I.copy}</button>`}</div>
 <div class="mx"><div><span>В нуль</span><b>${noRate?'—':fT(c.be)}</b></div><div><span>За ті ж ${fTn(n(g.buyTon))} TON</span><b class="${noRate?'':cl(c.nowVal-c.cost)}">${noRate?'—':pm(c.nowVal-c.cost)}</b></div><div><span>Курс з купівлі</span><b class="${ch===null?'':cl(ch)}">${ch===null?'—':pc(ch)}</b></div></div>
 ${noRate?'':`<details class="bdx"><summary>Як порахована ціна ${I.chev}</summary>${partsHTML(priceParts(c.cost,n(S.tp)),S.tp)}</details>`}
@@ -559,7 +577,7 @@ ${lad}
 
 function soldCard(g){const c=calc(g),id=esc(g.id),pct=c.cost?c.sold/c.cost*100:0,tonD=n(g.sellTon)*sNf(g)-n(g.buyTon);
   return `<article class="g card">
-<div class="gh">${av(g.name)}<div class="gi"><h3>${title(g.name)}</h3><p>Продав${g.sellDate?' '+fD(g.sellDate):''} за ${fT(n(g.sellTon))}</p></div><div class="gc"><b class="${cl(c.sold)}">${pm(c.sold)}</b><span class="pct ${cl(pct)}">${pc(pct)}</span></div></div>
+<div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>Продав${g.sellDate?' '+fD(g.sellDate):''} за ${fT(n(g.sellTon))}</p></div><div class="gc"><b class="${cl(c.sold)}">${pm(c.sold)}</b><span class="pct ${cl(pct)}">${pc(pct)}</span></div></div>
 <div class="bdx" style="padding-top:12px;margin-top:12px"><dl class="rows" style="padding-bottom:12px"><dt>Купив</dt><dd>${fT(n(g.buyTon))} × ${fR(g.buyRate)}</dd><dt>Собівартість</dt><dd>${fM(c.cost)}</dd>${g.date?`<dt>Дата купівлі</dt><dd>${fD(g.date)}</dd>`:''}<dt>Продав</dt><dd>${fT(n(g.sellTon))} × ${fR(g.sellRate)}</dd><dt>Різниця в TON</dt><dd class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</dd></dl></div>
 <div class="ga"><button class="wide" data-a="unsell" data-id="${id}" type="button">${I.undo}Повернути в покупки</button><button class="ic" data-a="del" data-id="${id}" type="button" aria-label="Видалити">${I.trash}</button></div>
 </article>`}
@@ -843,7 +861,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
 /* ---- add / edit ---- */
 function openForm(g){editId=g?g.id:null;$('fh').textContent=g?'Змінити подарунок':'Новий подарунок';
-  $('fn').value=g?g.name:'';$('fbt').value=g?g.buyTon:'';$('fd').value=g?(g.date||''):today();
+  $('fn').value=g?g.name:'';$('fl').value=g&&g.link||'';flAuto='';flSync();$('fbt').value=g?g.buyTon:'';$('fd').value=g?(g.date||''):today();
   $('frw').hidden=!!(g&&n(g.buyRate))||!!n(S.rate);$('frate').value=S.rate;hint();openSheet('f')}
 $('frate').addEventListener('input',e=>{S.auto=false;$('auto').checked=false;S.rate=e.target.value.replace(/[^\d.,]/g,'');$('rate').value=S.rate;saveSettings();render()});
 /* курс купівлі не вводиться: береться поточний курс зверху (при зміні — залишається той, що був) */
@@ -851,13 +869,24 @@ const formRate=()=>{const g=editId&&items.find(x=>x.id===editId);return g&&n(g.b
 function hint(){const r=formRate(),c=n($('fbt').value)*r;$('fhint').classList.remove('err');$('fhint').textContent=!r?'Впиши курс TON зараз — він запишеться як курс купівлі.':(c?'Собівартість: '+fM(c)+' (курс '+S.cs+nf(r,4)+')':'Курс купівлі: '+S.cs+nf(r,4)+(editId?'':' — поточний, з верхньої картки.'))}
 $('fbt').addEventListener('input',hint);
 $('fn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('fbt').focus()}});
+var flAuto='';
+const FLH='Telegram: відкрий подарунок → ⋯ → «Копіювати посилання» → «Вставити».';
+function flSync(){const v=$('fl').value.trim(),gp=parseGift(v),im=$('fimg'),h=$('flh');
+  if(gp){im.onerror=()=>{im.hidden=true};im.src=NFTIMG(gp.slug);im.hidden=false;h.className='fhl ok';h.textContent='✅ '+gp.name;
+    const cur=$('fn').value.trim();if(!cur||cur===flAuto){$('fn').value=gp.name;flAuto=gp.name}}
+  else{im.hidden=true;im.removeAttribute('src');h.className='fhl'+(v?' err':'');h.textContent=v?'Не схоже на посилання на подарунок — має бути t.me/nft/Назва-123':FLH}}
+$('fl').addEventListener('input',flSync);
+$('fl').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('fn').focus()}});
+$('fn').addEventListener('input',()=>{const gp=parseGift($('fn').value);if(gp&&/\//.test($('fn').value)){$('fl').value=gp.link;$('fn').value='';flAuto='';flSync()}});
+$('fpaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)throw 0;$('fl').value=t.trim();flSync();if(!parseGift(t))toast('У буфері не посилання на подарунок')}catch(e){$('fl').focus();toast('Встав посилання вручну (утримуй поле → Вставити)')}};
 $('addb').onclick=()=>openForm(null);
 $('fc').onclick=closeSheet;
 $('f').addEventListener('submit',e=>{e.preventDefault();
   if(!formRate()){$('frw').hidden=false;return bad($('frate'),'Впиши курс TON зараз')}
   if(!n($('fbt').value))return bad($('fbt'),'Впиши, за скільки TON купив');
+  const gp=parseGift($('fl').value);if($('fl').value.trim()&&!gp)return bad($('fl'),'Посилання має бути t.me/nft/Назва-123');
   const base=editId?items.find(x=>x.id===editId):{id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false};
-  const g={...base,name:$('fn').value.trim()||'Подарунок',buyTon:n($('fbt').value),buyRate:formRate(),date:$('fd').value};
+  const g={...base,name:$('fn').value.trim()||(gp?gp.name:'Подарунок'),link:gp?gp.link:'',slug:gp?gp.slug:'',buyTon:n($('fbt').value),buyRate:formRate(),date:$('fd').value};
   const was=editId;items=was?items.map(x=>x.id===was?g:x):[g,...items];
   closeSheet(false);goTab('hold');putItem(g);toast(was?'Зміни збережено':'Подарунок додано')});
 
