@@ -407,7 +407,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v28</p>
+<p class="ver">Подарунки · v29</p>
 </section>
 </main>
 
@@ -761,22 +761,25 @@ const ownedBy=(slug,name)=>{const h=items.filter(g=>!g.sold);
   return h.find(g=>(g.name||'').toLowerCase().replace(/\s+/g,' ').trim()===q)||h.find(g=>(g.name||'').toLowerCase().startsWith(q))||null};
 const gHead=m=>m.slug||m.name?`<div class="gh2">${m.slug?`<img src="${NFTIMG(esc(m.slug))}" alt="" onerror="this.remove()">`:''}<b>${esc(m.name||'')}</b>${m.gid?'<small>у покупках</small>':''}</div>`:'';
 const addLink=(P,m,t)=>m.gid?'':`<button type="button" class="lk" data-botadd="${r2(P)}" data-bname="${esc(m.name||'')}" data-bslug="${esc(m.slug||'')}" data-blink="${esc(m.link||'')}">${t}</button>`;
-const row=(v,label,pr)=>`<div>${cp(v)}<span>${label}</span><b class="${pr===null?'':cl(pr)}">${pr===null?'':sg(pr)}</b></div>`;
+const bTxt=v=>CUT()?'':`покупець побачить ${fTn(buyerOf(v))}`;
+const row=(v,label,pr,sb)=>`<div>${cp(v)}<span>${label}${sb&&!CUT()?`<small>${bTxt(v)}</small>`:''}</span><b class="${pr===null?'':cl(pr)}">${pr===null?'':sg(pr)}</b></div>`;
 
 function flipHTML(m){const q=flipCalc(m.P,m.F,null),r=n(S.rate),feeTxt=CUT()?'':` · покупець бачить +${nf(n(S.fee))}%`;
-  const vs=[3,5,10].map(u=>row(flipCalc(m.P,m.F,u).L,`+${u}% до флору`,flipCalc(m.P,m.F,u).Pr)).join('');
+  const vs=[3,5,10].map(u=>row(flipCalc(m.P,m.F,u).L,`+${u}% до флору`,flipCalc(m.P,m.F,u).Pr,1)).join('');
   return `${gHead(m)}
 <div class="m1">${q.Pr>=0?'Вистав за':'Найдешевший лот — тільки в мінус:'} ${cp(q.L,'big')}</div>
-<div class="m2"><b class="${cl(q.Pr)}">${sg(q.Pr)} TON · ${pc(q.pct)}</b>${r?` · ${pm(q.Pr*r)}`:''} · продасться першим</div>
-<div class="vl">${vs}${row(q.Lb,'в нуль, нижче не опускай',null)}</div>
-<div class="ft">Купив ${fT(m.P)} · флор ${fT(m.F)}${feeTxt} ${addLink(m.P,m,'+ в покупки')}</div>`}
+<div class="m2">${CUT()?'':`покупець побачить <b>${fTn(q.B)}</b> (+${nf(n(S.fee))}%) · `}<b class="${cl(q.Pr)}">${sg(q.Pr)} TON · ${pc(q.pct)}</b>${r?` · ${pm(q.Pr*r)}`:''}</div>
+<div class="vl">${vs}${row(q.Lb,'в нуль, нижче не опускай',null,1)}</div>
+<div class="ft">Купив ${fT(m.P)} · флор ${fT(m.F)}${CUT()?'':` (з +${nf(n(S.fee))}%; без комісії ${fTn(listFor(m.F))})`}. Ціни зліва — що вписати, маркет додасть +${nf(n(S.fee))}% покупцю. ${addLink(m.P,m,'+ в покупки')}</div>`}
 function calcHTML(m){const c=botCalc(m.B,m.F),[vc,vt]=verdict(c),q=c.q,r=n(S.rate);
-  const vs=[3,5].map(u=>{const x=flipCalc(c.O,m.F,u);return row(x.L,`+${u}% до флору`,x.Pr)}).join('');
+  const vs=[3,5].map(u=>{const x=flipCalc(c.O,m.F,u);return row(x.L,`+${u}% до флору`,x.Pr,1)}).join('');
   return `${gHead(m)}<div class="vd ${vc}">${vt}</div>
 <div class="m1">Став ордер ${cp(c.O,'big')}</div>
-<div class="m2">Якщо спрацює — вистав ${cp(q.L)} <b class="${cl(q.Pr)}">${sg(q.Pr)} TON · ${pc(q.pct)}</b>${r?` · ${pm(q.Pr*r)}`:''}</div>
-<div class="vl">${vs}${row(q.Lb,'в нуль',null)}</div>
-<div class="ft">Ордери ${fT(m.B)}, флор ${fT(m.F)}. ${c.O0>=c.O?`Ордер має сенс до <b>${fT(Math.max(c.Omax,0))}</b> (≥3%), в нуль — до ${fT(c.O0)}.`:`Вигідно лише до <b>${fT(c.O0)}</b> — зараз ордери вищі.`} ${addLink(c.O,m,'Спрацював → в покупки')}</div>`}
+<div class="m2">платиш рівно ${fTn(c.O)} — ордер без комісії</div>
+<div class="m1" style="margin-top:12px">Спрацював — вистав ${cp(q.L,'big')}</div>
+<div class="m2">${CUT()?'':`покупець побачить <b>${fTn(q.B)}</b> (+${nf(n(S.fee))}%) · `}<b class="${cl(q.Pr)}">${sg(q.Pr)} TON · ${pc(q.pct)}</b>${r?` · ${pm(q.Pr*r)}`:''}</div>
+<div class="vl">${vs}${row(q.Lb,'в нуль',null,1)}</div>
+<div class="ft">Ордери ${fT(m.B)}, флор ${fT(m.F)}${CUT()?'':` (з +${nf(n(S.fee))}%; без комісії ${fTn(listFor(m.F))})`}. ${c.O0>=c.O?`Ордер має сенс до <b>${fT(Math.max(c.Omax,0))}</b> (≥3%), в нуль — до ${fT(c.O0)}.`:`Вигідно лише до <b>${fT(c.O0)}</b> — зараз ордери вищі.`} ${addLink(c.O,m,'Спрацював → в покупки')}</div>`}
 function holdHTML(){const h=items.filter(g=>!g.sold),r=n(S.rate);
   if(!h.length)return '<p>На руках поки нічого. Напиши «купив 36 флор 40» і натисни «+ в покупки», або додай у вкладці «Покупки».</p>';
   return `<p><b>На руках: ${h.length}</b>${r?' · вкладено '+fM(h.reduce((a,g)=>a+calc(g).cost,0)):''}</p>
@@ -1099,6 +1102,7 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .vl{display:grid;gap:6px;margin-top:10px}
 .vl>div{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.04)}
 .vl>div span{flex:1;font-size:13px;font-weight:600;color:var(--mut)}
+.vl>div span small{display:block;font-size:11.5px;font-weight:600;opacity:.8}
 .vl>div b{font-size:14px;font-weight:800;white-space:nowrap}
 .vl .cpx{min-width:76px}
 .ft{margin-top:10px;font-size:12.5px;font-weight:600;color:var(--mut);line-height:1.45}
