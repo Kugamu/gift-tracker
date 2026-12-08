@@ -420,7 +420,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v44</p>
+<p class="ver">Подарунки · v45</p>
 </section>
 </main>
 
@@ -939,8 +939,8 @@ $('goal').addEventListener('click',()=>{goTab('set');setTimeout(()=>{const i=$('
 /* ---- Portals: список подарунків, флор (публічно) і 3 найвищі ордери (collection offers, потрібен ключ входу) ---- */
 var PAPI='https://portal-market.com/api/';
 var pmDw={},PM={cols:null,at:0,ld:false,err:'',ord:{},bad:false,edit:false},pmQ=[],pmRun=0,pmIO=null,pmST=null;
-{try{localStorage.removeItem('gifts.pord');localStorage.removeItem('gifts.pord2');localStorage.removeItem('gifts.pord3');localStorage.removeItem('gifts.pord4')}catch(e){}const so=LS.get('gifts.pord5',{});for(const k in so)if(so[k]&&Array.isArray(so[k].v))PM.ord[k]={v:so[k].v,why:so[k].w||null,at:so[k].at||0,ld:false,st:200,saved:so[k].t||so[k].at||0}}
-function pmKeep(){clearTimeout(pmST);pmST=setTimeout(()=>{const o={};for(const k in PM.ord){const x=PM.ord[k];if(x&&x.v)o[k]={v:x.v,at:x.at||0,t:x.saved||0,w:x.why||null}}LS.set('gifts.pord5',o)},1500)}
+{try{localStorage.removeItem('gifts.pord');localStorage.removeItem('gifts.pord2');localStorage.removeItem('gifts.pord3');localStorage.removeItem('gifts.pord4');localStorage.removeItem('gifts.pord5')}catch(e){}const so=LS.get('gifts.pord6',{});for(const k in so)if(so[k]&&Array.isArray(so[k].v))PM.ord[k]={v:so[k].v,why:so[k].w||null,at:so[k].at||0,ld:false,st:200,saved:so[k].t||so[k].at||0}}
+function pmKeep(){clearTimeout(pmST);pmST=setTimeout(()=>{const o={};for(const k in PM.ord){const x=PM.ord[k];if(x&&x.v)o[k]={v:x.v,at:x.at||0,t:x.saved||0,w:x.why||null}}LS.set('gifts.pord6',o)},1500)}
 var ptok=()=>LS.get('gifts.ptok','');
 function normTok(v){v=String(v||'').trim().replace(/^["'`]+|["'`]+$/g,'');
   const m=v.match(/tgWebAppData=([^&#\s]+)/);if(m){try{v=decodeURIComponent(m[1])}catch(e){}}
@@ -961,13 +961,14 @@ async function pmLoad(force){
   catch(e){PM.err='Не вдалося завантажити Portals: '+(e&&e.message||e)}
   PM.ld=false;if(tab==='hold')render();else renderMkt()}
 
-var ATTRK=/^(model|models|backdrop|backdrops|symbol|symbols|attribute|attributes|attrs|filter|filters|traits|model_name|backdrop_name|symbol_name|pattern|patterns)$/i;
+var ATTRK=/^(models?|backdrops?|symbols?|model_names?|backdrop_names?|symbol_names?|model_ids?|backdrop_ids?|symbol_ids?|patterns?)$/i,ATTRT=/^(model|backdrop|symbol|pattern)s?$/i;
 function pmHas(v,d){if(v==null||v===false||v===0||v==='')return false;if(typeof v==='string')return !/^(all|any|\*|none|null|collection|-)$/i.test(v.trim());if(typeof v==='number'||typeof v==='boolean')return false;if((d||0)>3)return false;if(Array.isArray(v))return v.some(x=>pmHas(x,(d||0)+1));if(typeof v==='object')return Object.values(v).some(x=>pmHas(x,(d||0)+1));return false}
-function pmAttr(o){for(const k in o){const v=o[k];
-  if(ATTRK.test(k)&&pmHas(v))return true;
-  if(/^scope(_kind|_type)?$/i.test(k)&&typeof v==='string'&&/model|backdrop|symbol|attr|trait|pattern/i.test(v))return true;
-  if(/^scope$/i.test(k)&&v&&typeof v==='object'&&!Array.isArray(v)){for(const q in v)if(ATTRK.test(q)&&pmHas(v[q]))return true}}
-  return false}
+function pmAttrPath(v,d,p){if(!v||typeof v!=='object'||d>4)return '';
+  if(Array.isArray(v)){for(const x of v){const r=pmAttrPath(x,d+1,p);if(r)return r}return ''}
+  const t=v.type||v.trait_type||v.kind||v.name_type;if(typeof t==='string'&&ATTRT.test(t)&&pmHas(v.value!==undefined?v.value:v.values!==undefined?v.values:v.name))return p+'['+t+']';
+  for(const k in v){if(PSENS0.test(k))continue;const w=v[k];if(ATTRK.test(k)&&pmHas(w))return p+k;if(w&&typeof w==='object'){const r=pmAttrPath(w,d+1,p+k+'.');if(r)return r}}return ''}
+var PSENS0=/^(collection|collection_id|collection_name|id|nft|nfts)$/i;
+function pmAttr(o){return !!pmAttrPath(o,0,'')}
 function pmTop(j,fl){
   let a=Array.isArray(j)?j:null;
   if(!a)for(const k of ['offers','collection_offers','orders','items','data','results'])if(Array.isArray(j&&j[k])){a=j[k];break}
@@ -1073,19 +1074,19 @@ function renderMkt(){
   if(!PM.cols&&!PM.ld&&!PM.err)pmLoad()}
 
 function pmSave(v){const t=normTok(v);if(!t){toast('Це не схоже на ключ Portals');return}
-  LS.set('gifts.ptok',t);PM.bad=false;PM.edit=false;PM.ord={};localStorage.removeItem('gifts.pord5');pmQ=[];renderMkt();toast('Ключ збережено')}
+  LS.set('gifts.ptok',t);PM.bad=false;PM.edit=false;PM.ord={};localStorage.removeItem('gifts.pord6');pmQ=[];renderMkt();toast('Ключ збережено')}
 $('pAuth').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='ptOk')pmSave($('ptIn').value);
   else if(b.id==='ptPaste'){if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(v=>{$('ptIn').value=v;pmSave(v)},()=>toast('Не вдалося — встав вручну'));else toast('Встав вручну')}
   else if(b.id==='ptChg'){PM.edit=true;renderMkt()}
-  else if(b.id==='ptDel'){localStorage.removeItem('gifts.ptok');PM.bad=false;PM.edit=false;PM.ord={};localStorage.removeItem('gifts.pord5');pmQ=[];renderMkt();toast('Ключ видалено')}
+  else if(b.id==='ptDel'){localStorage.removeItem('gifts.ptok');PM.bad=false;PM.edit=false;PM.ord={};localStorage.removeItem('gifts.pord6');pmQ=[];renderMkt();toast('Ключ видалено')}
   else if(b.id==='ptCode'){(navigator.clipboard?navigator.clipboard.writeText(PCODE):Promise.reject()).then(()=>toast('Рядок скопійовано'),()=>toast('Не вдалося скопіювати'))}});
 $('pq').addEventListener('input',pmRows);
 $('prf').onclick=()=>{$('prf').classList.add('spin');setTimeout(()=>$('prf').classList.remove('spin'),700);pmLoad(true)};
 var pmSid=null,pmRaw={};
 var PSENS=/sender|user|owner|wallet|address|tg_id|telegram|username|first_name|last_name|photo|hash|token|auth/i;
 function pmClean(v,d){if(v==null||typeof v!=='object')return v;if(d>3)return '{…}';if(Array.isArray(v))return v.slice(0,3).map(x=>pmClean(x,d+1)).concat(v.length>3?['…ще '+(v.length-3)]:[]);const r={};for(const k in v){if(PSENS.test(k))continue;r[k]=pmClean(v[k],d+1)}return r}
-function pmWhy(o){for(const k in o){const v=o[k];if(ATTRK.test(k)&&pmHas(v))return k;if(/^scope(_kind|_type)?$/i.test(k)&&typeof v==='string'&&/model|backdrop|symbol|attr|trait|pattern/i.test(v))return k;if(/^scope$/i.test(k)&&v&&typeof v==='object'&&!Array.isArray(v)){for(const q in v)if(ATTRK.test(q)&&pmHas(v[q]))return k+'.'+q}}return ''}
+function pmWhy(o){return pmAttrPath(o,0,'')}
 function pmDiag(j,fl){const a=Array.isArray(j)?j:(j&&typeof j==='object'?(Object.values(j).find(Array.isArray)||[]):[]);
   const top=Array.isArray(j)?'список':'обʼєкт: '+Object.keys(j||{}).join(', ');
   const pr=o=>+(o&&(o.amount||o.price))||0;
