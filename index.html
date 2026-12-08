@@ -414,6 +414,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
   <div class="row"><label for="goalIn">Хочу заробити за місяць<small>прогрес видно на головній; порожньо — сховати</small></label><input class="inp" id="goalIn" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="300"><span class="sfx cs">$</span></div>
 </div>
 <h2 class="sh">Дані</h2>
+<section class="xls card"><b>Таблиця для Excel</b><p>Усі покупки й продажі одним файлом «подарунки.csv». Надішли його собі в Telegram і на ноуті збережи в папку «Подарунки» — таблиця сама підтягне дані.</p><div class="xb"><button class="pri" id="xx" type="button">Експорт у таблицю</button></div></section>
 <details class="xfer card"><summary><span class="ib" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--tonS);color:var(--ton)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span>Резервна копія і перенесення<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
 <p>«Скопіювати» — і збережи текст у Нотатки. Щоб відновити, встав текст у поле і натисни «Додати». Однакові подарунки не задвояться.</p>
 <div class="xb"><button class="pri" id="xc" type="button">Скопіювати мої дані</button></div>
@@ -421,7 +422,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v49</p>
+<p class="ver">Подарунки · v50</p>
 </section>
 </main>
 
@@ -547,6 +548,9 @@ const av=(name,g)=>{const sl=g&&g.slug,u=g&&g.link,h=`${esc(ini(name))}${sl?`<im
 const title=name=>{const [a,b]=split(name);return esc(a||name)+(b?` <small>${esc(b)}</small>`:'')};
 
 const sNf=g=>g.sellMode==='top'?1:1-n(g.sellFee??S.fee)/100;
+const dOf=s=>{const p=String(s||'').split('-').map(Number);return p.length===3&&p[2]?Date.UTC(p[0],p[1]-1,p[2]):NaN};
+const daysOf=g=>{const a=dOf(g.date),b=g.sold?dOf(g.sellDate):dOf(today());return isNaN(a)||isNaN(b)?null:Math.max(0,Math.round((b-a)/864e5))};
+const dWord=k=>{const m=k%10,c=k%100;return m===1&&c!==11?'день':m>=2&&m<=4&&(c<12||c>14)?'дні':'днів'};
 function calc(g){
   const cost=n(g.buyTon)*n(g.buyRate),r=n(S.rate),fee=n(S.fee)/100,tp=n(S.tp)/100;
   const nfc=S.fm==='cut'?1-fee:1,net=r*nfc;
@@ -574,8 +578,10 @@ function renderRep(){const e=$('mrep');if(!items.length){e.innerHTML='';e.style.
   const spent=bought.reduce((a,g)=>a+calc(g).cost,0),spentT=bought.reduce((a,g)=>a+n(g.buyTon),0);
   const prof=sold.reduce((a,g)=>a+calc(g).sold,0),profT=sold.reduce((a,g)=>a+n(g.sellTon)*sNf(g)-n(g.buyTon),0),cost=sold.reduce((a,g)=>a+calc(g).cost,0);
   const top=sold.slice().sort((a,b)=>calc(b).sold-calc(a).sold).slice(0,3);
+  const dd=sold.filter(g=>g.date&&g.sellDate).map(daysOf).filter(x=>x!==null),avgD=dd.length?dd.reduce((a,x)=>a+x,0)/dd.length:null;
   e.innerHTML=`<div class="rh"><button type="button" class="rnav" data-rm="-1" aria-label="Попередній місяць">‹</button><b>Звіт · ${MNOM[m-1]} ${y}</b><button type="button" class="rnav" data-rm="1" aria-label="Наступний місяць" ${repM>=cur?'disabled':''}>›</button></div>
 <div class="rg"><div><span>Куплено</span><b>${bought.length}</b><small>${fTn(spentT)} TON · ${fM(spent)}</small></div><div><span>Продано</span><b>${sold.length}</b><small>${sold.length?fTn(sold.reduce((a,g)=>a+n(g.sellTon),0))+' TON':'—'}</small></div><div><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b><small>${(profT>=0?'+':'−')+fTn(Math.abs(profT))} TON${cost?' · '+pc(prof/cost*100):''}</small></div></div>
+${avgD!==null?`<p class="rd">Середньо від купівлі до продажу: <b>${nf(Math.round(avgD*10)/10)} ${dWord(Math.round(avgD))}</b></p>`:''}
 ${top.length?`<div class="rt"><span>Найвигідніші угоди</span>${top.map((g,i)=>`<div class="rti"><i>${i+1}</i><em>${esc(g.name)}</em><b class="${cl(calc(g).sold)}">${pm(calc(g).sold)}</b></div>`).join('')}</div>`:'<p class="rn">У цьому місяці продажів немає</p>'}`}
 $('mrep').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;const [y,m]=repM.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.rm),1);repM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderRep()});
 function renderStats(hold,sold){renderRep();
@@ -621,7 +627,7 @@ function holdCard(g,noRate){const c=calc(g),id=esc(g.id),ch=noRate||!n(g.buyRate
       :[1,2,3,4,5,6,7,8,9,10].map(k=>{const P=Math.ceil((c.be+k/c.nf)*100)/100;return {k:'+'+k+' TON',P,b:c.buyer(P),g:k*n(S.rate)}});
     return `<div class="lad"><div class="lh"><span>Щоб заробити чистими — вписати</span><div class="seg" role="group" aria-label="Режим таблиці"><button type="button" data-a="lm" data-v="ton" class="${S.lm==='pct'?'':'on'}">+TON</button><button type="button" data-a="lm" data-v="pct" class="${S.lm==='pct'?'on':''}">+%</button></div></div><div class="chips">${arr.map(x=>`<button type="button" class="chip" data-copy="${+x.P.toFixed(2)}"><i>${x.k}</i><b>${fTn(x.P)}</b><small>${S.fm==='top'?'покупцю '+fTn(x.b)+' · ':''}${pm(x.g)}</small></button>`).join('')}</div></div>`})();
   return `<article class="g card">
-<div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>${fT(n(g.buyTon))} × ${fR(g.buyRate)}${g.date?' · '+fD(g.date):''}</p></div><div class="gc"><b>${fM(c.cost)}</b><span>собівартість</span></div></div>
+<div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>${fT(n(g.buyTon))} × ${fR(g.buyRate)}${g.date?' · '+fD(g.date):''}</p>${daysOf(g)!==null?`<span class="hd">${daysOf(g)} ${dWord(daysOf(g))} на руках</span>`:''}</div><div class="gc"><b>${fM(c.cost)}</b><span>собівартість</span></div></div>
 <div class="price"><div><span class="lbl">Вписати в ціну · +${nf(n(S.tp))}%</span><b class="pv">${noRate?'—':fTn(c.list)+'<small> TON</small>'}</b><span class="note">${noRate?'Вкажи курс TON зверху':S.fm==='top'?'покупець побачить '+fT(c.buyer(c.list)):'комісію вже враховано'}</span></div>${noRate?'':`<button type="button" class="cp" data-copy="${+c.list.toFixed(2)}" aria-label="Скопіювати ціну">${I.copy}</button>`}</div>
 ${pmHoldHTML(g,c)}
 <div class="mx"><div><span>В нуль</span><b>${noRate?'—':fT(c.be)}</b></div><div><span>За ті ж ${fTn(n(g.buyTon))} TON</span><b class="${noRate?'':cl(c.nowVal-c.cost)}">${noRate?'—':pm(c.nowVal-c.cost)}</b></div><div><span>Курс з купівлі</span><b class="${ch===null?'':cl(ch)}">${ch===null?'—':pc(ch)}</b></div></div>
@@ -633,7 +639,7 @@ ${lad}
 function soldCard(g){const c=calc(g),id=esc(g.id),pct=c.cost?c.sold/c.cost*100:0,tonD=n(g.sellTon)*sNf(g)-n(g.buyTon);
   return `<article class="g card">
 <div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>Продав${g.sellDate?' '+fD(g.sellDate):''} за ${fT(n(g.sellTon))}</p></div><div class="gc"><b class="${cl(c.sold)}">${pm(c.sold)}</b><span class="pct ${cl(pct)}">${pc(pct)}</span></div></div>
-<div class="bdx" style="padding-top:12px;margin-top:12px"><dl class="rows" style="padding-bottom:12px"><dt>Купив</dt><dd>${fT(n(g.buyTon))} × ${fR(g.buyRate)}</dd><dt>Собівартість</dt><dd>${fM(c.cost)}</dd>${g.date?`<dt>Дата купівлі</dt><dd>${fD(g.date)}</dd>`:''}<dt>Продав</dt><dd>${fT(n(g.sellTon))} × ${fR(g.sellRate)}</dd><dt>Різниця в TON</dt><dd class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</dd></dl></div>
+<div class="bdx" style="padding-top:12px;margin-top:12px"><dl class="rows" style="padding-bottom:12px"><dt>Купив</dt><dd>${fT(n(g.buyTon))} × ${fR(g.buyRate)}</dd><dt>Собівартість</dt><dd>${fM(c.cost)}</dd>${g.date?`<dt>Дата купівлі</dt><dd>${fD(g.date)}</dd>`:''}<dt>Продав</dt><dd>${fT(n(g.sellTon))} × ${fR(g.sellRate)}</dd>${daysOf(g)!==null&&g.date&&g.sellDate?`<dt>Тримав</dt><dd>${daysOf(g)} ${dWord(daysOf(g))}</dd>`:''}<dt>Різниця в TON</dt><dd class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</dd></dl></div>
 <div class="ga"><button class="wide" data-a="unsell" data-id="${id}" type="button">${I.undo}Повернути в покупки</button><button class="ic" data-a="del" data-id="${id}" type="button" aria-label="Видалити">${I.trash}</button></div>
 </article>`}
 
@@ -1223,6 +1229,16 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]'
 });
 
 /* ---- export / import ---- */
+function csvOut(){const q=v=>{v=v==null?'':String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},r2=x=>Number.isFinite(x)?String(Math.round(x*100)/100):'',r4=x=>Number.isFinite(x)?String(Math.round(x*1e4)/1e4):'';
+  const H=['Статус','Назва','Посилання','Дата купівлі','Купив, TON','Курс купівлі','Собівартість, '+S.cs,'Дата продажу','Продав, TON','Курс продажу','Комісія, %','Отримав, '+S.cs,'Прибуток, '+S.cs,'Прибуток, %','Днів'];
+  const L=items.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(g=>{const c=calc(g),d=daysOf(g),sd=g.sold;
+    const lk=g.link||(g.slug?'https://t.me/nft/'+g.slug:'');
+    return [sd?'Продано':'На руках',g.name,lk,g.date||'',r2(n(g.buyTon)),r4(n(g.buyRate)),r2(c.cost),sd?g.sellDate||'':'',sd?r2(n(g.sellTon)):'',sd?r4(n(g.sellRate)):'',sd?(g.sellMode==='top'?'0':r2(n(g.sellFee??S.fee))):'',sd?r2(n(g.sellTon)*sNf(g)*n(g.sellRate)):'',sd?r2(c.sold):'',sd&&c.cost?r2(c.sold/c.cost*100):'',d===null?'':String(d)].map(q).join(';')});
+  return '\ufeff'+[H.map(q).join(';'),...L].join('\r\n')+'\r\n'}
+$('xx').onclick=async()=>{if(!items.length){toast('Поки немає жодного подарунка');return}
+  const name='подарунки.csv',blob=new Blob([csvOut()],{type:'text/csv'});
+  try{const file=new File([blob],name,{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Подарунки'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Файл збережено: '+name)};
 $('xc').onclick=async()=>{const t=JSON.stringify({v:1,S,items});$('xt').value=t;
   try{await navigator.clipboard.writeText(t);$('xm').textContent='Скопійовано: '+items.length+' '+pl(items.length,'подарунок','подарунки','подарунків')+'. Встав у Нотатки.'}catch(e){$('xt').select();$('xm').textContent='Текст у полі нижче — виділи й скопіюй вручну.'}};
 $('xi').onclick=()=>{try{const d=JSON.parse($('xt').value);if(!d||!Array.isArray(d.items))throw 0;
@@ -1509,6 +1525,11 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .rti em{flex:1;min-width:0;font-style:normal;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rti b{font-weight:800}
 .rn{margin:12px 0 0;font-size:13px;color:var(--mut)}
+</style>
+<style id="v50">
+.hd{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--mut);font-size:11px;font-weight:700}
+.rd{margin:12px 0 0;font-size:13px;color:var(--mut)}.rd b{color:var(--ink)}
+.xls{padding:14px 16px;margin-bottom:14px}.xls>b{font-size:15px;font-weight:800}.xls p{margin:6px 0 10px;font-size:13px;color:var(--mut)}
 </style>
 <style id="polish">
 /* ---- загальне полірування ---- */
