@@ -245,6 +245,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--card2);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:99px;background:var(--up)}.bar i.dn{background:var(--dn)}
 </style>
+<section class="mrep card" id="mrep" data-show="stats"></section>
 <section id="stats" data-show="stats"></section>
 
 <style>
@@ -420,7 +421,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v48</p>
+<p class="ver">Подарунки · v49</p>
 </section>
 </main>
 
@@ -541,7 +542,7 @@ const NFTIMG=s=>'https://nft.fragment.com/gift/'+s+'.medium.jpg';
 function parseGift(v){v=String(v||'').trim();const m=v.match(/t(?:elegram)?\.me\/nft\/([A-Za-z][A-Za-z0-9]*)-(\d+)/i)||v.match(/^([A-Za-z][A-Za-z0-9]*)-(\d+)$/);
   if(!m)return null;const b=m[1],num=m[2];
   return {slug:(b+'-'+num).toLowerCase(),link:'https://t.me/nft/'+b+'-'+num,name:b.replace(/([a-z])([A-Z0-9])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2')+' #'+num}}
-const av=(name,g)=>{const sl=g&&g.slug,u=g&&g.link,h=`${esc(ini(name))}${sl?`<img src="${NFTIMG(esc(sl))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}`;
+const av=(name,g)=>{const sl=g&&g.slug,u=g&&g.link,h=`${esc(ini(name))}${sl?`<img src="${NFTIMG(esc(sl))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:g&&g.col?`<img src="https://nft.fragment.com/gift/${esc(g.col)}-1.small.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}`;
   return u?`<a class="av${sl?' pic':''}" style="--h:${hue(name)}" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Відкрити подарунок у Telegram">${h}</a>`:`<div class="av${sl?' pic':''}" style="--h:${hue(name)}" aria-hidden="true">${h}</div>`};
 const title=name=>{const [a,b]=split(name);return esc(a||name)+(b?` <small>${esc(b)}</small>`:'')};
 
@@ -565,7 +566,19 @@ function partsHTML(pp,pct){if(!pp)return '';const fee=n(S.fee);
     ?`<dt>+ комісія ${nf(fee)}% (знімуть з тебе)</dt><dd>+${fT(pp.feeT)}</dd><dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd>`
     :`<dt class="tot">= Вписати в ціну</dt><dd class="tot">${fT(pp.P)}</dd><dt>+ комісія ${nf(fee)}% (платить покупець)</dt><dd>+${fT(pp.feeT)}</dd><dt>Покупець побачить</dt><dd>${fT(pp.buyer)}</dd>`}<dt>Чистими отримаєш</dt><dd class="up">${pm(pp.got)}</dd></dl>`}
 
-function renderStats(hold,sold){
+var repM=today().slice(0,7);
+const MNOM=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+function renderRep(){const e=$('mrep');if(!items.length){e.innerHTML='';e.style.display='none';return}e.style.display='';
+  const [y,m]=repM.split('-').map(Number),cur=today().slice(0,7);
+  const bought=items.filter(g=>String(g.date||'').slice(0,7)===repM),sold=items.filter(g=>g.sold&&String(g.sellDate||'').slice(0,7)===repM);
+  const spent=bought.reduce((a,g)=>a+calc(g).cost,0),spentT=bought.reduce((a,g)=>a+n(g.buyTon),0);
+  const prof=sold.reduce((a,g)=>a+calc(g).sold,0),profT=sold.reduce((a,g)=>a+n(g.sellTon)*sNf(g)-n(g.buyTon),0),cost=sold.reduce((a,g)=>a+calc(g).cost,0);
+  const top=sold.slice().sort((a,b)=>calc(b).sold-calc(a).sold).slice(0,3);
+  e.innerHTML=`<div class="rh"><button type="button" class="rnav" data-rm="-1" aria-label="Попередній місяць">‹</button><b>Звіт · ${MNOM[m-1]} ${y}</b><button type="button" class="rnav" data-rm="1" aria-label="Наступний місяць" ${repM>=cur?'disabled':''}>›</button></div>
+<div class="rg"><div><span>Куплено</span><b>${bought.length}</b><small>${fTn(spentT)} TON · ${fM(spent)}</small></div><div><span>Продано</span><b>${sold.length}</b><small>${sold.length?fTn(sold.reduce((a,g)=>a+n(g.sellTon),0))+' TON':'—'}</small></div><div><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b><small>${(profT>=0?'+':'−')+fTn(Math.abs(profT))} TON${cost?' · '+pc(prof/cost*100):''}</small></div></div>
+${top.length?`<div class="rt"><span>Найвигідніші угоди</span>${top.map((g,i)=>`<div class="rti"><i>${i+1}</i><em>${esc(g.name)}</em><b class="${cl(calc(g).sold)}">${pm(calc(g).sold)}</b></div>`).join('')}</div>`:'<p class="rn">У цьому місяці продажів немає</p>'}`}
+$('mrep').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;const [y,m]=repM.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.rm),1);repM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderRep()});
+function renderStats(hold,sold){renderRep();
   if(!items.length){$('stats').innerHTML=`<div class="empty card"><div class="eic">${I.chart}</div><h3>Поки немає даних</h3><p>Додай перший подарунок — тут з'явиться статистика.</p></div>`;return}
   const hc=hold.map(calc),ss=sold.map(g=>({g,c:calc(g)}));
   const inv=hc.reduce((a,c)=>a+c.cost,0),nowv=hc.reduce((a,c)=>a+c.nowVal,0);
@@ -640,7 +653,7 @@ function render(){
     ?`<div class="card"><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b></div><div class="card"><span>Продано</span><b>${sold.length}</b></div><div class="card"><span>Віддача</span><b class="${scost?cl(prof):''}">${scost?pc(prof/scost*100):'—'}</b></div>`
     :`<div class="card"><span>Вкладено</span><b>${fM(inv)}</b></div><div class="card"><span>Зміна курсу</span><b class="${n(S.rate)?cl(nowv-inv):''}">${n(S.rate)?pm(nowv-inv):'—'}</b></div><div class="card"><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b></div>`;
   renderGoal(sold);
-  if(tab==='hold'&&typeof PM!=='undefined'&&!PM.cols&&!PM.ld&&!PM.err&&hold.some(g=>g.slug))pmLoad();
+  if(tab==='hold'&&typeof PM!=='undefined'&&!PM.cols&&!PM.ld&&!PM.err&&hold.some(g=>g.slug||g.col))pmLoad();
   if(tab==='bot')renderBot();
   if(tab==='mkt')renderMkt();
   if(tab!=='hold'&&tab!=='sold')return;
@@ -1025,7 +1038,7 @@ function pmAuthHTML(){const t=ptok();
 
 var SUP=LS.get('gifts.sup',{});fetch('supply.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.total){SUP=j.total;LS.set('gifts.sup',SUP);if(tab==='mkt')pmRows();if(openS==='pmSheet')pmSheetUpd()}}).catch(()=>{});
 var PSO=LS.get('gifts.pso',{s:'vol',p:false}),pmHide=LS.get('gifts.phide',[]),pmShowHid=false,PH=LS.get('gifts.ph',{});
-function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&g.slug){const k=snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
+function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&(g.slug||g.col)){const k=g.col||snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
 function pmSoUI(){$('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'?'':'on'}">Популярні</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Найвигідніші</button></div><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button>`}
 function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${SUP[c.sn]?`<em class="psup">${SUP[c.sn].toLocaleString('uk-UA')} шт.</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
 function pmRows(){
@@ -1064,7 +1077,7 @@ function pmChart(c){const x=PH[c.sn],H=x&&x.h||[];
 <svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none"><path d="${d}L${W},${HH}L0,${HH}Z" fill="${col}" opacity=".12"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
 <div class="pchf"><span>мін ${fTn(mn)}</span><span>макс ${fTn(mx)}</span></div></div>`}
 /* флор Portals у картці покупки */
-function pmHoldHTML(g,c){if(typeof PM==='undefined'||!PM||!PM.cols||!g.slug)return '';const cc=PM.cols.find(x=>x.sn===snOf(g.slug));if(!cc||!cc.fl)return '';
+function pmHoldHTML(g,c){if(typeof PM==='undefined'||!PM||!PM.cols||!g.slug&&!g.col)return '';const cc=PM.cols.find(x=>x.sn===(g.col||snOf(g.slug)));if(!cc||!cc.fl)return '';
   const L=fl2(listFor(cc.fl-STEP)),N=L*KN(),pt=N-n(g.buyTon),r=n(S.rate);
   return `<div class="phold"><div><span>Флор Portals</span><b>${fTn(cc.fl)}${pmArrow(cc)}</b></div><div><span>Вистав під флор</span><button type="button" class="cpx" data-copy="${L}">${fTn(L)}</button></div><div><span>Заробиш</span><b class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))} TON</b>${r?`<small>${pm(N*r-c.cost)}</small>`:''}</div></div>`}
 $('pso').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ps)PSO.s=b.dataset.ps;else if(b.dataset.pp)PSO.p=!PSO.p;LS.set('gifts.pso',PSO);pmRows();window.scrollTo({top:0})});
@@ -1097,7 +1110,7 @@ function pmDiag(j,fl){const a=Array.isArray(j)?j:(j&&typeof j==='object'?(Object
   const it=s.map(o=>{const w=pmWhy(o);return {'[фільтр]':w?'атрибут через поле «'+w+'»':'на колекцію',...pmClean(o,0)}});
   return 'Відповідь: '+top+', ордерів: '+a.length+(fl?', флор '+fl:'')+'\n'+JSON.stringify(it,null,1)}
 function pmSheetHTML(){const c=(PM.cols||[]).find(x=>x.id===pmSid);if(!c)return '';const o=PM.ord[c.id],v=o&&o.v;
-  const own=items.filter(g=>!g.sold&&g.slug&&snOf(g.slug)===c.sn).length;
+  const own=items.filter(g=>!g.sold&&(g.col===c.sn||g.slug&&snOf(g.slug)===c.sn)).length;
   const head=`<div class="psh"><div class="pshc"><span class="pav big">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><div><b>${esc(c.name)}</b><small>Колекція${SUP[c.sn]?' · '+SUP[c.sn].toLocaleString('uk-UA')+' шт.':''}</small></div></div><div class="pshc"><span class="psi"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><div><b>${c.fl?fTn(c.fl):'—'}</b><small>Флор, TON</small></div></div></div>
 ${pmChart(c)}<div class="psub">${own?`У тебе ${own} ${plu(own,['подарунок','подарунки','подарунків'])} цієї колекції`:'У тебе немає цієї колекції'}</div>`;
   let body;
@@ -1108,12 +1121,16 @@ ${pmChart(c)}<div class="psub">${own?`У тебе ${own} ${plu(own,['подар�
   body=`<div class="ptb"><div class="pth"><span>Ціна ордера</span><span>Кількість</span></div>${v.map((x,i)=>{const w=x.m?Math.max(0,Math.min(100,x.c/x.m*100)):0;
     return `<div class="ptr${i?'':' top'}"><b>${fTn(x.p)} <small>TON</small></b><span class="pq"><i>${x.m?x.c+'/'+x.m:'—'}</i><em><u style="width:${w}%"></u></em></span></div>`}).join('')}</div>
 ${r?`<div class="pfl ${r.q.Pr>0?'up':'dn'}"><div><span>Став ордер</span><b>${fTn(r.O)}</b></div><div><span>Вистав за</span><b>${fTn(r.q.L)}</b><small>покупець побачить ${fTn(r.q.B)}</small></div><div><span>Заробиш</span><b>${r.q.Pr>0?'+'+fTn(r.q.Pr):'−'+fTn(Math.abs(r.q.Pr))}</b><small>${r.q.Pr>0?'з +'+nf(n(S.fee))+'% маркету':'в мінус'}</small></div></div>`:''}
+${r?`<button type="button" class="sbtn green" id="pmsGot">Ордер спрацював — у покупки за ${fTn(r.O)} TON</button>`:''}
 <button type="button" class="sbtn" id="pmsBot">Порахувати в боті: ордер ${fTn(v[0].p)}, флор ${c.fl?fTn(c.fl):'—'}</button>`;}
   body+=`<button type="button" class="phide" id="pmsHide">${pmHide.includes(c.sn)?'Повернути в список':'Приховати колекцію'}</button>`;
   return head+body+(pmRaw[c.id]?`<details class="pdg"><summary>Що прислав Portals</summary><pre>${esc(pmRaw[c.id])}</pre></details>`:'')+(o&&o.saved?`<p class="pft">оновлено ${new Date(o.saved).toDateString()===new Date().toDateString()?hm(o.saved):new Date(o.saved).toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'})+' '+hm(o.saved)}</p>`:'')}
 function pmSheetUpd(){if(openS==='pmSheet')$('pmsC').innerHTML=pmSheetHTML()}
 $('pmsX').onclick=()=>{pmSid=null;closeSheet()};
 $('pmsC').addEventListener('click',e=>{if(e.target.closest('#pmsHide')){const c=(PM.cols||[]).find(x=>x.id===pmSid);if(!c)return;const was=pmHide.includes(c.sn);pmHide=was?pmHide.filter(x=>x!==c.sn):[...pmHide,c.sn];LS.set('gifts.phide',pmHide);if(!pmHide.length)pmShowHid=false;pmSid=null;closeSheet();pmRows();toast(was?'Повернув у список':'Приховав '+c.name);return}
+  if(e.target.closest('#pmsGot')){const c=(PM.cols||[]).find(x=>x.id===pmSid),r=c&&pmFlip(c);if(!r)return;const rt=n(S.rate);if(!rt){toast('Спершу потрібен курс TON');return}
+    const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false,name:c.name,col:c.sn,buyTon:r.O,buyRate:rt,date:today()};
+    items=[g,...items];putItem(g);pmSid=null;closeSheet(false);goTab('hold');toast('Додано: '+c.name+' за '+fTn(r.O)+' TON — номер можна дописати');return}
   if(!e.target.closest('#pmsBot'))return;const c=(PM.cols||[]).find(x=>x.id===pmSid),o=c&&PM.ord[c.id];if(!o||!o.v||!o.v[0])return;
   pmSid=null;closeSheet(false);goTab('bot');botSay(`ордер ${String(o.v[0].p).replace('.',',')} флор ${String(c.fl).replace('.',',')}`)});
 $('plist').addEventListener('click',e=>{if(e.target.closest('a'))return;if(e.target.closest('#phb')){pmShowHid=!pmShowHid;pmRows();window.scrollTo({top:0});return}const r=e.target.closest('.pr');if(!r)return;
@@ -1121,7 +1138,7 @@ $('plist').addEventListener('click',e=>{if(e.target.closest('a'))return;if(e.tar
 setInterval(()=>{if(tab!=='mkt'||document.hidden||!PM.cols||!ptok()||PM.bad||openS)return;const vh=innerHeight+400;
   document.querySelectorAll('#plist .pr').forEach(r=>{const b=r.getBoundingClientRect();if(b.bottom<0||b.top>vh)return;const id=r.dataset.pid,o=PM.ord[id];
     if(pmQ.includes(id))return;if(!o||!o.ld&&(!o.at||Date.now()-o.at>=180000)&&(o.fail||0)<10)pmOrd(id)})},3000);
-setInterval(()=>{if((tab==='mkt'||tab==='hold'&&items.some(g=>!g.sold&&g.slug))&&!document.hidden&&PM.cols&&Date.now()-PM.at>=180000)pmLoad(true)},20000);
+setInterval(()=>{if((tab==='mkt'||tab==='hold'&&items.some(g=>!g.sold&&(g.slug||g.col)))&&!document.hidden&&PM.cols&&Date.now()-PM.at>=180000)pmLoad(true)},20000);
 
 function goTab(t){tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
 
@@ -1472,6 +1489,26 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .phold b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
 .phold small{display:block;font-size:11px;font-weight:700;color:var(--mut)}
 .phold .cpx{font-size:14px}
+</style>
+<style id="v49">
+.sbtn.green{margin-top:10px}
+.mrep{padding:14px 16px;margin-bottom:14px}
+.rh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rh b{font-size:16px;font-weight:800}
+.rnav{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:var(--card2);color:var(--ink);font-size:20px;font-weight:800;line-height:1}
+.rnav:disabled{opacity:.3}
+.rg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.rg div{min-width:0;padding:10px;border-radius:14px;background:var(--card2)}
+.rg span{display:block;font-size:11px;font-weight:700;color:var(--mut)}
+.rg b{display:block;font-size:18px;font-weight:800;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg small{display:block;font-size:11px;font-weight:600;color:var(--mut);margin-top:2px}
+.rt{margin-top:12px}
+.rt>span{display:block;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.rti{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.rti i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(160,123,255,.18);color:var(--ton);font-size:12px;font-weight:800}
+.rti em{flex:1;min-width:0;font-style:normal;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rti b{font-weight:800}
+.rn{margin:12px 0 0;font-size:13px;color:var(--mut)}
 </style>
 <style id="polish">
 /* ---- загальне полірування ---- */
