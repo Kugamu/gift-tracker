@@ -419,7 +419,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v32</p>
+<p class="ver">Подарунки · v33</p>
 </section>
 </main>
 
@@ -956,12 +956,12 @@ function pmTop(j){
   let a=Array.isArray(j)?j:null;
   if(!a)for(const k of ['offers','collection_offers','orders','items','data','results'])if(Array.isArray(j&&j[k])){a=j[k];break}
   if(!a&&j&&typeof j==='object')a=Object.values(j).find(Array.isArray)||[];
-  const by={};
+  const L=[];
   for(const o of a||[]){if(!o||typeof o!=='object')continue;
     if(o.status&&/cancel|expir|fill|complet|closed|inactive/i.test(o.status))continue;
     let p=0;for(const k of ['amount','price','offer_price','max_price','value'])if(+o[k]>0){p=+o[k];break}
-    if(!(p>0))continue;const key=p.toFixed(2);by[key]=(by[key]||0)+1}
-  return Object.keys(by).map(k=>({p:+k,c:by[k]})).sort((x,y)=>y.p-x.p).slice(0,3)}
+    if(!(p>0))continue;const m=parseInt(o.max_nfts)||0,c=parseInt(o.current_nfts)||0;if(m&&c>=m)continue;L.push({p,c,m})}
+  return L.sort((x,y)=>y.p-x.p||(y.m-y.c)-(x.m-x.c)).slice(0,3)}
 
 function pmOrd(id){if(!ptok()||PM.bad)return;const o=PM.ord[id];if(o&&(o.ld||o.at&&Date.now()-o.at<300000))return;
   PM.ord[id]={...(o||{}),ld:true};pmQ.push(id);pmPump()}
@@ -980,7 +980,7 @@ function pmOrdHTML(id){
   if(!o||!o.v&&o.ld)return '<span class="pz">…</span>';
   if(!o.v)return `<span class="pz">${o.st>0?'немає':'помилка'}</span>`;
   if(!o.v.length)return '<span class="pz">немає</span>';
-  return o.v.map((x,i)=>`<span class="${i?'':'p1'}">${fTn(x.p)}${x.c>1?`<small>×${x.c}</small>`:''}</span>`).join('')}
+  return o.v.map((x,i)=>`<span class="${i?'':'p1'}">${fTn(x.p)}${x.m?`<small>${x.c}/${x.m}</small>`:''}</span>`).join('')}
 
 function pmAuthHTML(){const t=ptok();
   if(t&&!PM.bad&&!PM.edit){const d=tokDate(t);
@@ -1295,7 +1295,7 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .prf{flex:none;width:46px;height:46px;min-height:46px;padding:0;border-radius:14px;background:var(--card2);color:var(--ink)}
 .prf.spin svg{animation:pspin .7s linear}
 @keyframes pspin{to{transform:rotate(360deg)}}
-.phd,.pr{display:grid;grid-template-columns:minmax(0,1fr) 84px 66px;gap:8px;align-items:center}
+.phd,.pr{display:grid;grid-template-columns:minmax(0,1fr) 112px 62px;gap:8px;align-items:center}
 .phd{padding:0 14px 6px;font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
 .phd span:nth-child(n+2){text-align:right}
 .plist{padding:4px 0;overflow:hidden}
