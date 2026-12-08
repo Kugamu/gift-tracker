@@ -419,7 +419,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v34</p>
+<p class="ver">Подарунки · v35</p>
 </section>
 </main>
 
@@ -976,8 +976,11 @@ async function pmFetch(id){let st=0,v=null;
   const old=PM.ord[id]||{};
   PM.ord[id]={ld:false,at:st===200?Date.now():0,v:v||old.v||null,st};
   if((st===401||st===403)&&!PM.bad){PM.bad=true;pmQ=[];for(const k in PM.ord)PM.ord[k].ld=false;if(tab==='mkt')renderMkt();return}
-  const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);if(id===pmSid)pmSheetUpd()}
+  const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);{const cc=(PM.cols||[]).find(x=>x.id===id),f=document.getElementById('pf-'+id);if(cc&&f)f.innerHTML=pmPfHTML(cc)}if(id===pmSid)pmSheetUpd()}
 
+function pmFlip(c){const o=PM.ord[c.id];if(!c.fl||!o||!o.v||!o.v.length)return null;return botCalc(o.v[0].p,c.fl)}
+function pmPfHTML(c){const f=c.fl?fTn(c.fl):'—',r=pmFlip(c);
+  return f+(r?`<small class="pp ${r.q.Pr>0?'up':'dn'}">${r.q.Pr>0?'+'+fTn(r.q.Pr):'−'}</small>`:'')}
 function pmOrdHTML(id){
   if(!ptok()||PM.bad)return '<span class="pz">—</span>';
   const o=PM.ord[id];
@@ -1009,9 +1012,9 @@ function pmRows(){
   let A=PM.cols.filter(c=>!q||c.name.toLowerCase().includes(q)||c.sn.includes(q.replace(/[\s’'-]/g,'')));
   A=A.slice().sort((a,b)=>(own[b.sn]?1:0)-(own[a.sn]?1:0)||b.vol-a.vol);
   if(!A.length){L.innerHTML='<div class="pmsg">Нічого не знайшов</div>';return}
-  L.innerHTML=A.map(c=>`<div class="pr" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn">${esc(c.name)}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf">${c.fl?fTn(c.fl):'—'}</div></div>`).join('');
+  L.innerHTML=A.map(c=>`<div class="pr" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn">${esc(c.name)}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`).join('');
   if(pmIO)pmIO.disconnect();
-  if(ptok()&&!PM.bad&&'IntersectionObserver' in window){pmIO=new IntersectionObserver(es=>es.forEach(x=>{const id=x.target.dataset.pid;clearTimeout(pmDw[id]);if(x.isIntersecting)pmDw[id]=setTimeout(()=>pmOrd(id),600);else if(id!==pmSid){const k=pmQ.indexOf(id);if(k>=0){pmQ.splice(k,1);if(PM.ord[id]){if(PM.ord[id].v)PM.ord[id].ld=false;else delete PM.ord[id]}const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);if(id===pmSid)pmSheetUpd()}}}),{rootMargin:'0px'});L.querySelectorAll('.pr').forEach(r=>pmIO.observe(r))}}
+  if(ptok()&&!PM.bad&&'IntersectionObserver' in window){pmIO=new IntersectionObserver(es=>es.forEach(x=>{const id=x.target.dataset.pid;clearTimeout(pmDw[id]);if(x.isIntersecting)pmDw[id]=setTimeout(()=>pmOrd(id),600);else if(id!==pmSid){const k=pmQ.indexOf(id);if(k>=0){pmQ.splice(k,1);if(PM.ord[id]){if(PM.ord[id].v)PM.ord[id].ld=false;else delete PM.ord[id]}const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);{const cc=(PM.cols||[]).find(x=>x.id===id),f=document.getElementById('pf-'+id);if(cc&&f)f.innerHTML=pmPfHTML(cc)}if(id===pmSid)pmSheetUpd()}}}),{rootMargin:'0px'});L.querySelectorAll('.pr').forEach(r=>pmIO.observe(r))}}
 
 function renderMkt(){
   const a=$('pAuth'),keep=a.querySelector('#ptIn'),kv=keep?keep.value:'';
@@ -1039,9 +1042,11 @@ function pmSheetHTML(){const c=(PM.cols||[]).find(x=>x.id===pmSid);if(!c)return 
   if(!ptok()||PM.bad)body='<div class="pmsg">Підключи Portals у вкладці, щоб бачити ордери</div>';
   else if(!v)body=`<div class="pmsg">${o&&o.ld?'Завантажую ордери…':o&&o.st?'Не вдалося завантажити':'Завантажую ордери…'}</div>`;
   else if(!v.length)body='<div class="pmsg">Ордерів на цю колекцію немає</div>';
-  else body=`<div class="ptb"><div class="pth"><span>Ціна</span><span>Різниця</span><span>Кількість</span></div>${v.map((x,i)=>{const d=c.fl?(x.p-c.fl)/c.fl*100:null,w=x.m?Math.max(0,Math.min(100,x.c/x.m*100)):0;
-    return `<div class="ptr${i?'':' top'}"><b>${fTn(x.p)} <small>TON</small></b><span class="pdf ${d===null?'':d>=0?'up':'dn'}">${d===null?'—':(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(1).replace('.',',')+'%'}</span><span class="pq"><i>${x.m?x.c+'/'+x.m:'—'}</i><em><u style="width:${w}%"></u></em></span></div>`}).join('')}</div>
-<button type="button" class="sbtn" id="pmsBot">Порахувати в боті: ордер ${fTn(v[0].p)}, флор ${c.fl?fTn(c.fl):'—'}</button>`;
+  else{const r=pmFlip(c);
+  body=`<div class="ptb"><div class="pth"><span>Ціна ордера</span><span>Кількість</span></div>${v.map((x,i)=>{const w=x.m?Math.max(0,Math.min(100,x.c/x.m*100)):0;
+    return `<div class="ptr${i?'':' top'}"><b>${fTn(x.p)} <small>TON</small></b><span class="pq"><i>${x.m?x.c+'/'+x.m:'—'}</i><em><u style="width:${w}%"></u></em></span></div>`}).join('')}</div>
+${r?`<div class="pfl ${r.q.Pr>0?'up':'dn'}"><div><span>Став ордер</span><b>${fTn(r.O)}</b></div><div><span>Вистав за</span><b>${fTn(r.q.L)}</b><small>покупець побачить ${fTn(r.q.B)}</small></div><div><span>Заробиш</span><b>${r.q.Pr>0?'+'+fTn(r.q.Pr):'−'+fTn(Math.abs(r.q.Pr))}</b><small>${r.q.Pr>0?'з +'+nf(n(S.fee))+'% маркету':'в мінус'}</small></div></div>`:''}
+<button type="button" class="sbtn" id="pmsBot">Порахувати в боті: ордер ${fTn(v[0].p)}, флор ${c.fl?fTn(c.fl):'—'}</button>`;}
   return head+body+(o&&o.at?`<p class="pft">оновлено ${hm(o.at)}</p>`:'')}
 function pmSheetUpd(){if(openS==='pmSheet')$('pmsC').innerHTML=pmSheetHTML()}
 $('pmsX').onclick=()=>{pmSid=null;closeSheet()};
@@ -1345,7 +1350,7 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .psi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .psub{margin:10px 4px 12px;font-size:13px;font-weight:600;color:var(--mut)}
 .ptb{border-radius:20px;background:var(--card2);padding:4px 0;overflow:hidden}
-.pth,.ptr{display:grid;grid-template-columns:minmax(0,1.2fr) 74px 96px;gap:8px;align-items:center;padding:0 14px}
+.pth,.ptr{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;padding:0 14px}
 .pth{padding-top:8px;padding-bottom:6px;font-size:12px;font-weight:700;color:var(--mut)}
 .pth span:nth-child(n+2){text-align:right}
 .ptr{min-height:54px;border-top:1px solid var(--line)}
@@ -1359,6 +1364,16 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .pq em{display:block;width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
 .pq u{display:block;height:100%;border-radius:inherit;background:#ffc94d}
 #pmSheet .sbtn{font-size:15px}
+.pf{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.pp{font-size:12px;font-weight:800;padding:1px 7px;border-radius:99px}
+.pp.up{color:var(--up);background:rgba(47,191,113,.14)}
+.pp.dn{color:var(--dn);background:rgba(255,90,90,.12)}
+.pfl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;padding:12px;border-radius:20px;background:var(--card2)}
+.pfl div{min-width:0}
+.pfl span{display:block;font-size:11px;font-weight:700;color:var(--mut)}
+.pfl b{display:block;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.pfl small{display:block;font-size:10.5px;color:var(--mut);font-weight:600;line-height:1.25}
+.pfl.up div:last-child b{color:var(--up)}.pfl.dn div:last-child b{color:var(--dn)}
 </style>
 <style id="polish">
 /* ---- загальне полірування ---- */
