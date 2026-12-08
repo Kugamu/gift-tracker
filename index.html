@@ -407,7 +407,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v27</p>
+<p class="ver">Подарунки · v28</p>
 </section>
 </main>
 
@@ -619,7 +619,7 @@ function render(){
   const inv=hold.reduce((a,g)=>a+calc(g).cost,0),nowv=hold.reduce((a,g)=>a+calc(g).nowVal,0),prof=sold.reduce((a,g)=>a+calc(g).sold,0),scost=sold.reduce((a,g)=>a+calc(g).cost,0);
   $('sum').innerHTML=tab==='sold'
     ?`<div class="card"><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b></div><div class="card"><span>Продано</span><b>${sold.length}</b></div><div class="card"><span>Віддача</span><b class="${scost?cl(prof):''}">${scost?pc(prof/scost*100):'—'}</b></div>`
-    :`<div class="card"><span>Вкладено</span><b>${fM(inv)}</b></div><div class="card"><span>Якщо продати по ціні купівлі</span><b class="${n(S.rate)?cl(nowv-inv):''}">${n(S.rate)?pm(nowv-inv):'—'}</b></div><div class="card"><span>Заробив на продажах</span><b class="${cl(prof)}">${pm(prof)}</b></div>`;
+    :`<div class="card"><span>Вкладено</span><b>${fM(inv)}</b></div><div class="card"><span>Зміна курсу</span><b class="${n(S.rate)?cl(nowv-inv):''}">${n(S.rate)?pm(nowv-inv):'—'}</b></div><div class="card"><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b></div>`;
   if(tab==='bot')renderBot();
   if(tab!=='hold'&&tab!=='sold')return;
   const L=tab==='hold'?hold.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))):sold.slice().sort((a,b)=>String(b.sellDate||b.date||'').localeCompare(String(a.sellDate||a.date||'')));
@@ -1110,6 +1110,56 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .hn{flex:1;min-width:0}.hn b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hn small{font-size:12px;color:var(--mut);font-weight:600}
 .hp p{margin:6px 0 0;font-size:14px}.hp i{font-style:normal;font-weight:700;color:var(--ton2);background:rgba(160,123,255,.12);padding:1px 6px;border-radius:6px}
 .ali svg{width:64px;height:64px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 12px rgba(200,160,255,.9))}
+</style>
+<style id="polish">
+/* ---- загальне полірування ---- */
+body{letter-spacing:-.006em}
+.wrap>section+section,.wrap>details+section{margin-top:12px}
+.top{margin-bottom:16px}
+.top h1{font-size:30px}
+.eye{opacity:.9}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+main [data-show]:not([hidden]){animation:fadeUp .28s ease both}
+/* картки: м'якше скло, тонші рамки */
+.card,.bp,.sheet,.calc{border-color:rgba(205,180,255,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -28px rgba(0,0,0,.9)}
+/* внутрішні блоки без рамок — менше «коробок у коробках» */
+.mx div,.ig div,.vl>div,.prev,.alt button{border:0!important;background:rgba(255,255,255,.045)!important}
+.bdx{border:0!important;background:transparent!important;padding:0 4px!important}
+.bdx summary{font-size:13px;color:var(--mut)!important}
+.price,.bx{border:1px solid rgba(180,145,255,.2)!important}
+.chip{border:1px solid rgba(205,180,255,.12)!important;background:rgba(255,255,255,.045)!important;box-shadow:none!important}
+/* курс: тихіші рядки під числом */
+.hero .conf,.hero .alb{min-height:38px;border:0!important;background:rgba(255,255,255,.07)!important;font-size:12.5px}
+.hero .alb.on{background:linear-gradient(180deg,#a982ff,#7a4cf5)!important}
+
+/* підсумок — одна картка з трьома колонками */
+.sum{gap:0!important;margin:12px 0!important;border-radius:20px;background:var(--glass);border:1px solid rgba(205,180,255,.14);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);overflow:hidden}
+.sum>div{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:0!important;padding:12px 12px!important}
+.sum>div+div{border-left:1px solid rgba(205,180,255,.12)!important}
+.sum span{min-height:0!important;font-size:12px!important;margin-bottom:4px}
+.sum b{font-size:17px}
+/* кнопки */
+.add{min-height:52px!important;font-size:16px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 30px -16px rgba(140,90,255,.95)!important}
+.ga .sell{background:rgba(94,230,168,.13)!important;color:#8ff3c6!important;border:1px solid rgba(94,230,168,.32)!important;box-shadow:none!important}
+.ga .ic{border:0!important;background:rgba(255,255,255,.06)!important}
+.cp{border-radius:14px!important}
+/* копіювання — суцільні м'які плашки замість пунктиру */
+.cpx,.cpb,.bigp{border:1px solid rgba(180,145,255,.3)!important;background:rgba(160,123,255,.1)!important}
+.cpx.big{background:rgba(160,123,255,.18)!important}
+/* аватарки без картинки — у фіолетовій гамі */
+.av{background:linear-gradient(140deg,hsl(calc(255 + var(--h) / 8) 75% 68%),hsl(calc(270 + var(--h) / 8) 65% 42%))!important}
+/* бот */
+.qk{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible!important}
+.qk button{padding:0 4px!important;font-size:13px!important;border:0!important;background:rgba(255,255,255,.06)!important}
+.bc{border-radius:18px!important}
+.bln{text-align:center}
+.vd{font-size:13.5px!important;padding:4px 10px!important}
+/* навігація */
+.nav button{transition:color .2s}
+.nav button.on .ii{background:rgba(160,123,255,.16);border-radius:12px}
+/* поля */
+.inp{border-radius:14px}
+.lbl{font-weight:700}
 </style>
 </body>
 </html>
