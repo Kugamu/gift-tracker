@@ -271,6 +271,19 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .bset{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:12px;font-weight:700}
 .bset span{padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.15)}
 .bset button{min-height:28px;padding:0 11px;font-size:12px;border-radius:99px;background:rgba(255,255,255,.92);color:#1f4fb8}
+.fcc{margin-top:12px;padding:14px}
+.fch{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fch b{font-size:16px}.fch b span{color:var(--ton2)}.fch small{font-size:12px;color:var(--mut);font-weight:600}
+.fcr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:10px}
+.fcr label{display:block;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:8px 12px 6px;cursor:text}
+.fcr label span{display:block;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcr input{width:100%;border:0;background:transparent;color:var(--ink);font-size:24px;font-weight:800;padding:0}
+.fcr input:focus{outline:0}
+.fcr label:focus-within{border-color:var(--ton);box-shadow:0 0 0 3px rgba(160,123,255,.15)}
+.fca{color:var(--ton2);font-weight:800;font-size:18px}
+.fcx{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.fcx button{min-height:38px;padding:0 12px;font-size:14px;border-radius:99px;background:rgba(160,123,255,.16);color:var(--ton2);border:1px solid rgba(180,145,255,.25)}
+.fcu{font-size:12.5px;color:var(--mut);font-weight:600}
 .bhh{display:flex;justify-content:space-between;align-items:center;margin:20px 4px 10px}
 .bhh b{font-size:18px}
 .bhh button{min-height:32px;padding:0 12px;font-size:12.5px;border-radius:99px;background:var(--card2);color:var(--mut)}
@@ -336,6 +349,15 @@ details[open]>summary .chev{transform:rotate(180deg)}
   <div class="bset" id="bset"></div>
 </div>
 <form class="bc card" id="bform" autocomplete="off"><input id="bin" type="text" inputmode="text" enterkeyhint="send" placeholder="або напиши текстом…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Повідомлення боту"><button class="bsend" type="submit" aria-label="Надіслати"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+<div class="fcc card" id="feeCalc">
+  <div class="fch"><b>🧮 Калькулятор <span id="fcF">+2%</span></b><small>впиши будь-яке поле</small></div>
+  <div class="fcr">
+    <label><span>Вписати в ціну</span><input id="fcL" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="49,22"></label>
+    <div class="fca">⇄</div>
+    <label><span id="fcBl">Покупець побачить</span><input id="fcB" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="50,2"></label>
+  </div>
+  <div class="fcx" id="fcX"></div>
+</div>
 <div class="bhh" id="bhh"><b>Історія</b><button type="button" id="bclr">Очистити</button></div>
 <div class="blog" id="blog"></div>
 </section>
@@ -384,7 +406,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v23</p>
+<p class="ver">Подарунки · v24</p>
 </section>
 </main>
 
@@ -788,13 +810,22 @@ ${bigp(c.Lq,c.cut?'на руки '+fT(c.Nq)+' після комісії · на�
 <small class="as">Рахую так: за ордер платиш рівно ${fT(c.O)}; комісія маркету ${nf(c.fee*100)}% ${c.cut?'знімається з тебе':'платить покупець (зверху)'}; крок ціни ${nf(STEP)} TON.</small>
 <button type="button" class="badd" data-botadd="${c.O}" data-bname="${esc(m.name||'')}">✅ Ордер спрацював — додати в покупки</button>`}
 const helpHTML=()=>`<p>👋 Я рахую ціни для фліпу подарунків. Пиши ціни в TON.</p><p><b>1. Вже купив</b> — скажу, за скільки виставити:<br><i>купив за 36,67 флор 39,66</i></p><p><b>2. Думаєш ставити ордер</b> — скажу, чи вигідно:<br><i>ордер 12,5 флор 15</i></p><p><b>Флор</b> — найдешевший такий подарунок, як його бачить покупець (вже з +${nf(n(S.fee))}% комісії). Можна додати назву: <i>Plush Pepe купив 41 флор 48</i>.</p><div class="exs"><button type="button" data-ex="купив за 36,67 флор 39,66">купив за 36,67 флор 39,66</button><button type="button" data-ex="ордер 12,5 флор 15">ордер 12,5 флор 15</button></div><small class="as">«очистити» — стерти переписку.</small>`;
+/* калькулятор комісії: вписати ⇄ покупець побачить (або «на руки», якщо комісія з мене) */
+function fcUpd(src){const fee=n(S.fee)/100,cut=S.fm==='cut',r2=v=>Math.round(v*100)/100;
+  $('fcF').textContent=(cut?'−':'+')+nf(n(S.fee))+'%';$('fcBl').textContent=cut?'Отримаєш на руки':'Покупець побачить';
+  let L,B;
+  if(src==='B'){B=n($('fcB').value);L=B>0?r2(cut?B/(1-fee):B/(1+fee)):0;$('fcL').value=L?nf(L):''}
+  else{L=n($('fcL').value);B=L>0?r2(cut?L*(1-fee):L*(1+fee)):0;if(src==='L')$('fcB').value=B?nf(B):''}
+  const r=n(S.rate);
+  $('fcX').innerHTML=L>0&&B>0?`<button type="button" data-copy="${L}">📋 ${fTn(L)}</button><button type="button" data-copy="${B}">📋 ${fTn(B)}</button>${r?`<span class="fcu">≈ ${S.cs}${nf(L*r)}</span>`:''}`:`<span class="fcu">напр. 49,22 → ${fTn(r2(cut?49.22*(1-fee):49.22*(1+fee)))} · натисни на число — скопіюється</span>`}
+$('fcL').addEventListener('input',()=>fcUpd('L'));$('fcB').addEventListener('input',()=>fcUpd('B'));
 var bm=LS.get('gifts.bm','flip');if(bm!=='calc')bm='flip';
 function renderBot(){
   document.querySelectorAll('[data-bm]').forEach(b=>{const on=b.dataset.bm===bm;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   $('bqL1').textContent=bm==='flip'?'Купив за, TON':'Найвищий ордер, TON';$('bq1').placeholder=bm==='flip'?'36,67':'35,10';
   $('bqL2').textContent='Флор (з +'+nf(n(S.fee))+'%), TON';
   $('bset').innerHTML=`<span>💸 ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'}</span><span>🎯 +${nf(n(S.tp))}%</span>${n(S.rate)?`<span>💎 ${S.cs}${nf(n(S.rate),4)}</span>`:''}<button type="button" data-goset>змінити</button>`;
-  $('bhh').hidden=!chat.length;
+  $('bhh').hidden=!chat.length;fcUpd();
   const L=chat.slice().reverse(),ic={flip:'🎁',calc:'📥',txt:'💬'};
   $('blog').innerHTML=L.length?L.map((m,j)=>{const i=chat.length-1-j;return `<div class="bp"><div class="bq"><span class="qi">${ic[m.t]||'💬'}</span><span class="qt">${esc(m.q)}</span><button type="button" class="qx" data-del="${i}" aria-label="Видалити">×</button></div><div class="ba">${m.t==='calc'?calcHTML(m):m.t==='flip'?flipHTML(m,i):m.a}</div></div>`}).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`}
 document.querySelectorAll('[data-bm]').forEach(b=>b.addEventListener('click',()=>{bm=b.dataset.bm;LS.set('gifts.bm',bm);renderBot()}));
