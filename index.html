@@ -420,7 +420,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v47</p>
+<p class="ver">Подарунки · v48</p>
 </section>
 </main>
 
@@ -1023,10 +1023,11 @@ function pmAuthHTML(){const t=ptok();
 </ol><p class="pw">Нікому не показуй ключ: з ним можна діяти у твоєму акаунті Portals.</p></details>
 </div>`}
 
+var SUP=LS.get('gifts.sup',{});fetch('supply.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.total){SUP=j.total;LS.set('gifts.sup',SUP);if(tab==='mkt')pmRows();if(openS==='pmSheet')pmSheetUpd()}}).catch(()=>{});
 var PSO=LS.get('gifts.pso',{s:'vol',p:false}),pmHide=LS.get('gifts.phide',[]),pmShowHid=false,PH=LS.get('gifts.ph',{});
 function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&g.slug){const k=snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
 function pmSoUI(){$('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'?'':'on'}">Популярні</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Найвигідніші</button></div><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button>`}
-function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${c.sup?`<em class="psup">${c.sup.toLocaleString('uk-UA')}</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
+function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${SUP[c.sn]?`<em class="psup">${SUP[c.sn].toLocaleString('uk-UA')} шт.</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
 function pmRows(){
   const L=$('plist'),q=$('pq').value.trim().toLowerCase();
   pmSoUI();
@@ -1097,7 +1098,7 @@ function pmDiag(j,fl){const a=Array.isArray(j)?j:(j&&typeof j==='object'?(Object
   return 'Відповідь: '+top+', ордерів: '+a.length+(fl?', флор '+fl:'')+'\n'+JSON.stringify(it,null,1)}
 function pmSheetHTML(){const c=(PM.cols||[]).find(x=>x.id===pmSid);if(!c)return '';const o=PM.ord[c.id],v=o&&o.v;
   const own=items.filter(g=>!g.sold&&g.slug&&snOf(g.slug)===c.sn).length;
-  const head=`<div class="psh"><div class="pshc"><span class="pav big">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><div><b>${esc(c.name)}</b><small>Колекція${c.sup?' · '+c.sup.toLocaleString('uk-UA')+' шт.':''}</small></div></div><div class="pshc"><span class="psi"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><div><b>${c.fl?fTn(c.fl):'—'}</b><small>Флор, TON</small></div></div></div>
+  const head=`<div class="psh"><div class="pshc"><span class="pav big">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><div><b>${esc(c.name)}</b><small>Колекція${SUP[c.sn]?' · '+SUP[c.sn].toLocaleString('uk-UA')+' шт.':''}</small></div></div><div class="pshc"><span class="psi"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><div><b>${c.fl?fTn(c.fl):'—'}</b><small>Флор, TON</small></div></div></div>
 ${pmChart(c)}<div class="psub">${own?`У тебе ${own} ${plu(own,['подарунок','подарунки','подарунків'])} цієї колекції`:'У тебе немає цієї колекції'}</div>`;
   let body;
   if(!ptok()||PM.bad)body='<div class="pmsg">Підключи Portals у вкладці, щоб бачити ордери</div>';

@@ -1,0 +1,25 @@
+name: Оновити кількість подарунків
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # щопонеділка о 06:00 UTC
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  supply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tools/supply.mjs
+      - name: Зберегти зміни
+        run: |
+          if git diff --quiet -- supply.json; then echo "без змін"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supply.json
+          git commit -m "Оновлено кількість подарунків"
+          git push
