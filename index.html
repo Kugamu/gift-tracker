@@ -419,7 +419,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v38</p>
+<p class="ver">Подарунки · v39</p>
 </section>
 </main>
 
@@ -978,7 +978,7 @@ function pmTop(j,fl){
 
 function pmOrd(id){if(!ptok()||PM.bad)return;const o=PM.ord[id];if(o&&(o.ld||o.at&&Date.now()-o.at<180000))return;
   PM.ord[id]={...(o||{}),ld:true};if(id===pmSid)pmQ.unshift(id);else pmQ.push(id);pmPump()}
-function pmPump(){while(pmRun<1&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>setTimeout(()=>{pmRun--;pmPump()},1200+Math.random()*800))}}
+function pmPump(){while(pmRun<2&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>setTimeout(()=>{pmRun--;pmPump()},500+Math.random()*300))}}
 async function pmFetch(id){let st=0,v=null;
   try{const r=await fetch(PAPI+'collection-offers/'+id+'/all',{headers:{Authorization:'tma '+ptok()},cache:'no-store'});st=r.status;
     if(r.ok){const j=await r.json();v=pmTop(j,((PM.cols||[]).find(x=>x.id===id)||{}).fl||0);pmRaw[id]=pmDiag(j)}}catch(e){st=-1}
@@ -1023,7 +1023,7 @@ function pmRows(){
   if(!A.length){L.innerHTML='<div class="pmsg">Нічого не знайшов</div>';return}
   L.innerHTML=A.map(c=>`<div class="pr" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn">${esc(c.name)}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`).join('');
   if(pmIO)pmIO.disconnect();
-  if(ptok()&&!PM.bad&&'IntersectionObserver' in window){pmIO=new IntersectionObserver(es=>es.forEach(x=>{const id=x.target.dataset.pid;clearTimeout(pmDw[id]);if(x.isIntersecting)pmDw[id]=setTimeout(()=>pmOrd(id),300);else if(id!==pmSid){const k=pmQ.indexOf(id);if(k>=0){pmQ.splice(k,1);if(PM.ord[id]){if(PM.ord[id].v)PM.ord[id].ld=false;else delete PM.ord[id]}const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);{const cc=(PM.cols||[]).find(x=>x.id===id),f=document.getElementById('pf-'+id);if(cc&&f)f.innerHTML=pmPfHTML(cc)}if(id===pmSid)pmSheetUpd()}}}),{rootMargin:'0px'});L.querySelectorAll('.pr').forEach(r=>pmIO.observe(r))}}
+  if(ptok()&&!PM.bad&&'IntersectionObserver' in window){pmIO=new IntersectionObserver(es=>es.forEach(x=>{const id=x.target.dataset.pid;clearTimeout(pmDw[id]);if(x.isIntersecting)pmDw[id]=setTimeout(()=>pmOrd(id),120);else if(id!==pmSid){const k=pmQ.indexOf(id);if(k>=0){pmQ.splice(k,1);if(PM.ord[id]){if(PM.ord[id].v)PM.ord[id].ld=false;else delete PM.ord[id]}const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);{const cc=(PM.cols||[]).find(x=>x.id===id),f=document.getElementById('pf-'+id);if(cc&&f)f.innerHTML=pmPfHTML(cc)}if(id===pmSid)pmSheetUpd()}}}),{rootMargin:'0px 0px 400px 0px'});L.querySelectorAll('.pr').forEach(r=>pmIO.observe(r))}}
 
 function renderMkt(){
   const a=$('pAuth'),keep=a.querySelector('#ptIn'),kv=keep?keep.value:'';
