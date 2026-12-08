@@ -419,7 +419,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v31</p>
+<p class="ver">Подарунки · v32</p>
 </section>
 </main>
 
@@ -965,7 +965,7 @@ function pmTop(j){
 
 function pmOrd(id){if(!ptok()||PM.bad)return;const o=PM.ord[id];if(o&&(o.ld||o.at&&Date.now()-o.at<300000))return;
   PM.ord[id]={...(o||{}),ld:true};pmQ.push(id);pmPump()}
-function pmPump(){while(pmRun<1&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>setTimeout(()=>{pmRun--;pmPump()},1000))}}
+function pmPump(){while(pmRun<1&&pmQ.length){const id=pmQ.shift();pmRun++;pmFetch(id).finally(()=>setTimeout(()=>{pmRun--;pmPump()},3000+Math.random()*2000))}}
 async function pmFetch(id){let st=0,v=null;
   try{const r=await fetch(PAPI+'collection-offers/'+id+'/all',{headers:{Authorization:'tma '+ptok()},cache:'no-store'});st=r.status;
     if(r.ok)v=pmTop(await r.json())}catch(e){st=-1}
