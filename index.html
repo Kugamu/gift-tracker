@@ -274,6 +274,14 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .fcc{margin-top:12px;padding:14px}
 .fch{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .fch b{font-size:16px}.fch b span{color:var(--ton2)}.fch small{font-size:12px;color:var(--mut);font-weight:600}
+.fch .seg{display:flex}
+.fch .seg button{min-height:32px;padding:0 12px;font-size:12.5px;border-radius:9px;background:transparent;color:var(--mut)}
+.fcm{display:flex;align-items:center;gap:10px;margin-top:10px}
+.fcm label{flex:1;display:block;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:8px 12px 6px;cursor:text}
+.fcm label span{display:block;font-size:11.5px;font-weight:700;color:var(--mut)}
+.fcm input{width:100%;border:0;background:transparent;color:var(--ink);font-size:24px;font-weight:800;padding:0}
+.fcm input:focus{outline:0}.fcm label:focus-within{border-color:var(--ton);box-shadow:0 0 0 3px rgba(160,123,255,.15)}
+.fcres{flex:1;display:flex;align-items:center;gap:8px;font-weight:700;color:var(--mut);white-space:nowrap}
 .fcr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:10px}
 .fcr label{display:block;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:8px 12px 6px;cursor:text}
 .fcr label span{display:block;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -342,8 +350,9 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="qk" id="qk"><button type="button" data-q="мої">📦 Мої</button><button type="button" data-q="статистика">📊 Підсумок</button><button type="button" data-q="курс">💎 Курс</button><button type="button" data-q="допомога">❓ Що вмію</button></div>
 <p class="bln" id="bset"></p>
 <div class="fcc card" id="feeCalc">
-  <div class="fch"><b>🧮 Калькулятор <span id="fcF">+2%</span></b><small>впиши будь-яке поле</small></div>
-  <div class="fcr">
+  <div class="fch"><b>🧮 Калькулятор <span id="fcF">+2%</span></b><div class="seg" id="fcSeg"><button type="button" data-fm="man">Ручний</button><button type="button" data-fm="auto">Авто</button></div></div>
+  <div class="fcm" id="fcM"><label><span>Ціна, TON</span><input id="fcP" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="49,22"></label><div class="fcres" id="fcR"></div></div>
+  <div class="fcr" id="fcA">
     <label><span>Вписати в ціну</span><input id="fcL" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="49,22"></label>
     <div class="fca">⇄</div>
     <label><span id="fcBl">Покупець побачить</span><input id="fcB" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="50,2"></label>
@@ -398,7 +407,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v25</p>
+<p class="ver">Подарунки · v26</p>
 </section>
 </main>
 
@@ -850,11 +859,18 @@ function fcUpd(src){const fee=FEE(),cut=CUT();
   else{L=n($('fcL').value);B=L>0?r2(cut?L*(1-fee):L*(1+fee)):0;if(src==='L')$('fcB').value=B?nf(B):''}
   const r=n(S.rate);
   $('fcX').innerHTML=L>0&&B>0?`<button type="button" data-copy="${L}">📋 ${fTn(L)}</button><button type="button" data-copy="${B}">📋 ${fTn(B)}</button>${r?`<span class="fcu">≈ ${S.cs}${nf(L*r)}</span>`:''}`:`<span class="fcu">напр. 49,22 → ${fTn(r2(cut?49.22*(1-fee):49.22*(1+fee)))} · натисни на число — скопіюється</span>`}
+var fcMode=LS.get('gifts.fcm','man')==='auto'?'auto':'man';
+function fcMan(){const v=n($('fcP').value),pf=n(S.fee),res=r2(v*(1+pf/100));
+  $('fcR').innerHTML=v>0?`<span>+${nf(pf)}% =</span>${cp(res,'big')}`:`<span>+${nf(pf)}% = …</span>`}
+function fcModeUI(){$('fcM').hidden=fcMode!=='man';$('fcA').hidden=fcMode==='man';$('fcX').hidden=fcMode==='man';
+  document.querySelectorAll('[data-fm]').forEach(b=>b.classList.toggle('on',b.dataset.fm===fcMode));fcMan()}
+$('fcSeg').addEventListener('click',e=>{const b=e.target.closest('[data-fm]');if(!b)return;fcMode=b.dataset.fm;LS.set('gifts.fcm',fcMode);fcModeUI()});
+$('fcP').addEventListener('input',fcMan);
 $('fcL').addEventListener('input',()=>fcUpd('L'));$('fcB').addEventListener('input',()=>fcUpd('B'));
 
 function renderBot(){
   $('bset').innerHTML=`Комісія ${nf(n(S.fee))}% ${S.fm==='cut'?'з мене':'зверху'} · ціль +${nf(n(S.tp))}%${n(S.rate)?' · TON '+S.cs+nf(n(S.rate),4):''} · <button type="button" class="lk" data-goset>змінити</button>`;
-  $('bhh').hidden=!chat.length;fcUpd();
+  $('bhh').hidden=!chat.length;fcUpd();fcModeUI();
   const L=chat.slice().reverse();
   $('blog').innerHTML=L.length?L.map(m=>`<div class="bp"><div class="bq">${esc(m.q)}</div><div class="ba">${m.t==='calc'?calcHTML(m):m.t==='flip'?flipHTML(m):m.a}</div></div>`).join(''):`<div class="bp"><div class="ba">${helpHTML()}</div></div>`}
 function botSay(q){q=q.trim();if(!q)return;
