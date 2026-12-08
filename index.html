@@ -420,7 +420,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v46</p>
+<p class="ver">Подарунки · v47</p>
 </section>
 </main>
 
@@ -956,7 +956,7 @@ async function pmLoad(force){
   PM.ld=true;PM.err='';if(!PM.cols)renderMkt();
   try{const r=await fetch(PAPI+'collections?limit=500',{cache:'no-store'});if(!r.ok)throw new Error('код '+r.status);
     const j=await r.json();
-    PM.cols=(j.collections||[]).filter(c=>c&&c.id&&!c.is_premarket).map(c=>({id:c.id,name:c.name||c.short_name,sn:String(c.short_name||'').toLowerCase(),fl:+c.floor_price||0,vol:+c.day_volume||0,ph:c.photo_url||''}));
+    PM.cols=(j.collections||[]).filter(c=>c&&c.id&&!c.is_premarket).map(c=>({id:c.id,name:c.name||c.short_name,sn:String(c.short_name||'').toLowerCase(),fl:+c.floor_price||0,vol:+c.day_volume||0,sup:+c.supply||0,ph:c.photo_url||''}));
     PM.at=Date.now();for(const k in PM.ord)PM.ord[k].at=0;try{pmTrack()}catch(e){}}
   catch(e){PM.err='Не вдалося завантажити Portals: '+(e&&e.message||e)}
   PM.ld=false;if(tab==='hold')render();else renderMkt()}
@@ -1026,7 +1026,7 @@ function pmAuthHTML(){const t=ptok();
 var PSO=LS.get('gifts.pso',{s:'vol',p:false}),pmHide=LS.get('gifts.phide',[]),pmShowHid=false,PH=LS.get('gifts.ph',{});
 function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&g.slug){const k=snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
 function pmSoUI(){$('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'?'':'on'}">Популярні</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Найвигідніші</button></div><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button>`}
-function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn">${esc(c.name)}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
+function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${c.sup?`<em class="psup">${c.sup.toLocaleString('uk-UA')}</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
 function pmRows(){
   const L=$('plist'),q=$('pq').value.trim().toLowerCase();
   pmSoUI();
@@ -1097,7 +1097,7 @@ function pmDiag(j,fl){const a=Array.isArray(j)?j:(j&&typeof j==='object'?(Object
   return 'Відповідь: '+top+', ордерів: '+a.length+(fl?', флор '+fl:'')+'\n'+JSON.stringify(it,null,1)}
 function pmSheetHTML(){const c=(PM.cols||[]).find(x=>x.id===pmSid);if(!c)return '';const o=PM.ord[c.id],v=o&&o.v;
   const own=items.filter(g=>!g.sold&&g.slug&&snOf(g.slug)===c.sn).length;
-  const head=`<div class="psh"><div class="pshc"><span class="pav big">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><div><b>${esc(c.name)}</b><small>Колекція</small></div></div><div class="pshc"><span class="psi"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><div><b>${c.fl?fTn(c.fl):'—'}</b><small>Флор, TON</small></div></div></div>
+  const head=`<div class="psh"><div class="pshc"><span class="pav big">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><div><b>${esc(c.name)}</b><small>Колекція${c.sup?' · '+c.sup.toLocaleString('uk-UA')+' шт.':''}</small></div></div><div class="pshc"><span class="psi"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><div><b>${c.fl?fTn(c.fl):'—'}</b><small>Флор, TON</small></div></div></div>
 ${pmChart(c)}<div class="psub">${own?`У тебе ${own} ${plu(own,['подарунок','подарунки','подарунків'])} цієї колекції`:'У тебе немає цієї колекції'}</div>`;
   let body;
   if(!ptok()||PM.bad)body='<div class="pmsg">Підключи Portals у вкладці, щоб бачити ордери</div>';
@@ -1430,6 +1430,9 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .pq em{display:block;width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
 .pq u{display:block;height:100%;border-radius:inherit;background:#ffc94d}
 #pmSheet .sbtn{font-size:15px}
+.psup{display:block;font-style:normal;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.pr .pn{display:flex;flex-direction:column;-webkit-line-clamp:unset}
+.pnm{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pdg{margin-top:12px;font-size:12px;color:var(--mut)}.pdg summary{cursor:pointer;font-weight:700}.pdg pre{white-space:pre-wrap;word-break:break-all;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,.3);padding:8px;border-radius:10px;max-height:320px;overflow:auto}
 .pf{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .pp{font-size:12px;font-weight:800;padding:1px 7px;border-radius:99px}
