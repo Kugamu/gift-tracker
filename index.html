@@ -422,7 +422,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v50</p>
+<p class="ver">Подарунки · v51</p>
 </section>
 </main>
 
@@ -503,6 +503,10 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
 <div class="sheet" id="pmSheet" hidden role="dialog" aria-labelledby="pmsH">
   <div class="shd"><h2 id="pmsH">Топ 10 ордерів</h2><button class="x" type="button" id="pmsX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="pmsC"></div>
+</div>
+<div class="sheet gsh" id="gSheet" hidden role="dialog" aria-labelledby="gsH">
+  <div class="shd"><h2 id="gsH">Подарунок</h2><button class="x" type="button" id="gsX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="gsC"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -636,6 +640,11 @@ ${lad}
 <div class="ga"><button class="sell" data-a="sell" data-id="${id}" type="button">${I.check}Продав</button><button class="ic" data-a="edit" data-id="${id}" type="button" aria-label="Змінити">${I.edit}</button><button class="ic" data-a="del" data-id="${id}" type="button" aria-label="Видалити">${I.trash}</button></div>
 </article>`}
 
+function pmPt(g){if(typeof PM==='undefined'||!PM||!PM.cols||!g.slug&&!g.col)return null;const cc=PM.cols.find(x=>x.sn===(g.col||snOf(g.slug)));if(!cc||!cc.fl)return null;return fl2(listFor(cc.fl-STEP))*KN()-n(g.buyTon)}
+function tileHTML(g){const [nm,no]=split(g.name),img=g.slug?NFTIMG(g.slug):g.col?'https://nft.fragment.com/gift/'+g.col+'-1.medium.jpg':'',d=daysOf(g),pt=pmPt(g);
+  return `<button type="button" class="tile" data-g="${esc(g.id)}" aria-label="${esc(g.name)}"><div class="tim"><span class="tini">${esc(ini(g.name))}</span>${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}${no?`<i class="tno">${esc(no)}</i>`:''}${d!==null?`<i class="tdy">${d} дн.</i>`:''}</div><div class="tin"><b>${esc(nm||g.name)}</b><span><em>${fTn(n(g.buyTon))} TON</em>${pt!==null?`<em class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))}</em>`:''}</span></div></button>`}
+var gSid=null;
+function gsUpd(){const g=items.find(x=>x.id===gSid);if(!g||g.sold){gSid=null;if(openS==='gSheet')closeSheet(false);return}$('gsH').innerHTML=title(g.name);$('gsC').innerHTML=holdCard(g,!n(S.rate))}
 function soldCard(g){const c=calc(g),id=esc(g.id),pct=c.cost?c.sold/c.cost*100:0,tonD=n(g.sellTon)*sNf(g)-n(g.buyTon);
   return `<article class="g card">
 <div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>Продав${g.sellDate?' '+fD(g.sellDate):''} за ${fT(n(g.sellTon))}</p></div><div class="gc"><b class="${cl(c.sold)}">${pm(c.sold)}</b><span class="pct ${cl(pct)}">${pc(pct)}</span></div></div>
@@ -662,11 +671,12 @@ function render(){
   if(tab==='hold'&&typeof PM!=='undefined'&&!PM.cols&&!PM.ld&&!PM.err&&hold.some(g=>g.slug||g.col))pmLoad();
   if(tab==='bot')renderBot();
   if(tab==='mkt')renderMkt();
+  if(openS==='gSheet')gsUpd();
   if(tab!=='hold'&&tab!=='sold')return;
   const L=tab==='hold'?hold.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))):sold.slice().sort((a,b)=>String(b.sellDate||b.date||'').localeCompare(String(a.sellDate||a.date||'')));
   if(!L.length){$('list').innerHTML=emptyHTML();return}
   const noRate=!n(S.rate);
-  $('list').innerHTML=L.map(g=>g.sold?soldCard(g):holdCard(g,noRate)).join('');
+  $('list').innerHTML=tab==='hold'?'<div class="inv">'+L.map(tileHTML).join('')+'</div>':L.map(g=>g.sold?soldCard(g):holdCard(g,noRate)).join('');
 }
 
 /* ---- storage: db (cloud, private) with localStorage fallback ---- */
@@ -1219,14 +1229,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if
   (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Скопійовано: '+v+' TON'),()=>toast('Ціна: '+v+' TON'))});
 
 /* ---- card actions ---- */
-$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,g=items.find(x=>x.id===id);
+function cardAct(e){const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,g=items.find(x=>x.id===id);
   if(a==='edit'&&g)openForm(g);
   else if(a==='del'){if(b.dataset.c){items=items.filter(x=>x.id!==id);render();delItem(id);toast('Видалено')}
     else{b.dataset.c=1;const h=b.innerHTML;b.classList.add('confirm');b.textContent='Видалити?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.classList.remove('confirm');b.innerHTML=h}},3000)}}
   else if(a==='lm'){S.lm=b.dataset.v==='pct'?'pct':'ton';saveSettings();render()}
   else if(a==='sell'&&g)openSell(g);
   else if(a==='unsell'&&g){const ng={...g,sold:false};delete ng.sellTon;delete ng.sellRate;delete ng.sellFee;delete ng.sellMode;delete ng.sellDate;items=items.map(x=>x.id===id?ng:x);render();putItem(ng);toast('Повернуто в покупки')}
-});
+}
+$('list').addEventListener('click',cardAct);$('gsC').addEventListener('click',cardAct);
+$('list').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;gSid=t.dataset.g;gsUpd();if(gSid)openSheet('gSheet')});
+$('gsX').onclick=()=>{gSid=null;closeSheet()};
 
 /* ---- export / import ---- */
 function csvOut(){const q=v=>{v=v==null?'':String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},r2=x=>Number.isFinite(x)?String(Math.round(x*100)/100):'',r4=x=>Number.isFinite(x)?String(Math.round(x*1e4)/1e4):'';
@@ -1530,6 +1543,24 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .hd{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--mut);font-size:11px;font-weight:700}
 .rd{margin:12px 0 0;font-size:13px;color:var(--mut)}.rd b{color:var(--ink)}
 .xls{padding:14px 16px;margin-bottom:14px}.xls>b{font-size:15px;font-weight:800}.xls p{margin:6px 0 10px;font-size:13px;color:var(--mut)}
+</style>
+<style id="v51">
+.inv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:560px){.inv{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){.inv{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{display:block;width:100%;min-height:0;padding:0;margin:0;text-align:left;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;box-shadow:none;transition:transform .12s}
+.tile:active{transform:scale(.97)}
+.tim{position:relative;aspect-ratio:1;display:grid;place-items:center;background:var(--card2)}
+.tim img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tini{font-size:30px;font-weight:800;color:var(--mut)}
+.tno,.tdy{position:absolute;top:8px;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-style:normal;font-size:11px;font-weight:700;line-height:1.2;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tno{left:8px}.tdy{right:8px}
+.tin{padding:8px 10px 10px}
+.tin b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tin span{display:flex;justify-content:space-between;gap:6px;margin-top:3px;font-size:12px;font-weight:700}
+.tin em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tin em:first-child{color:var(--mut)}
+.gsh #gsC .card{margin:0}
 </style>
 <style id="polish">
 /* ---- загальне полірування ---- */
