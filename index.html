@@ -395,7 +395,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 </style>
 <section data-show="mkt">
 <div id="pAuth"></div>
-<div class="pstick"><div class="ptl"><input class="inp" id="pq" type="search" placeholder="Пошук подарунка" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="prf" id="prf" aria-label="Оновити"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button></div>
+<div class="pstick"><div class="ptl"><input class="inp" id="pq" type="search" placeholder="Пошук подарунка" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="prf psrt" id="psrt" aria-label="Сортувати за флором"><svg class="i" viewBox="0 0 24 24"><g class="au"><path d="M8 19V5M4 9l4-4 4 4"/></g><g class="ad"><path d="M16 5v14M12 15l4 4 4-4"/></g></svg></button><button type="button" class="prf" id="prf" aria-label="Оновити"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button></div>
 <div class="pso" id="pso"></div>
 <div class="phd"><span>Подарунок</span><span>Ордери</span><span>Флор</span></div></div>
 <div class="plist card" id="plist"></div>
@@ -423,7 +423,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v55</p>
+<p class="ver">Подарунки · v56</p>
 </section>
 </main>
 
@@ -1092,6 +1092,8 @@ function pmRows(){
     if(PSO.s==='pr')K.sort((a,b)=>b.p-a.p);else K.sort((a,b)=>(own[b.c.sn]?1:0)-(own[a.c.sn]?1:0)||b.c.vol-a.c.vol);
     main=K.map(x=>x.c);rest=U.sort((a,b)=>b.vol-a.vol)}
   else main=A.slice().sort((a,b)=>(own[b.sn]?1:0)-(own[a.sn]?1:0)||b.vol-a.vol);
+  if(PSO.f){const k=PSO.f==='asc'?1:-1,fs=(a,b)=>!a.fl?1:!b.fl?-1:(a.fl-b.fl)*k;main=main.slice().sort(fs);rest.sort(fs)}
+  {const b=$('psrt');b.classList.toggle('on',!!PSO.f);b.dataset.f=PSO.f||''}
   const hb=pmHide.length?`<button type="button" class="phb" id="phb">${pmShowHid?'Назад до списку':'Приховані: '+pmHide.length+' — показати'}</button>`:'';
   if(!main.length&&!rest.length){L.innerHTML=`<div class="pmsg">${pmShowHid?'Прихованих немає':PSO.p&&!q?'Поки немає подарунків з плюсом':'Нічого не знайшов'}</div>`+hb;return}
   L.innerHTML=(main.length?main.map(c=>pmRowHTML(c,own)).join(''):`<div class="pmsg">Поки немає подарунків з плюсом</div>`)
@@ -1137,6 +1139,7 @@ $('pAuth').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   else if(b.id==='ptDel'){localStorage.removeItem('gifts.ptok');PM.bad=false;PM.edit=false;PM.ord={};localStorage.removeItem('gifts.pord10');pmQ=[];renderMkt();toast('Ключ видалено')}
   else if(b.id==='ptCode'){(navigator.clipboard?navigator.clipboard.writeText(PCODE):Promise.reject()).then(()=>toast('Рядок скопійовано'),()=>toast('Не вдалося скопіювати'))}});
 $('pq').addEventListener('input',pmRows);
+$('psrt').onclick=()=>{PSO.f=!PSO.f?'asc':PSO.f==='asc'?'desc':'';LS.set('gifts.pso',PSO);pmRows();window.scrollTo({top:0});toast(PSO.f==='asc'?'Флор: спершу дешеві':PSO.f==='desc'?'Флор: спершу дорогі':'Сортування за флором вимкнено')};
 $('prf').onclick=()=>{$('prf').classList.add('spin');setTimeout(()=>$('prf').classList.remove('spin'),700);pmLoad(true)};
 var pmSid=null,pmRaw={};
 var PSENS=/sender|user|owner|wallet|address|tg_id|telegram|username|first_name|last_name|photo|hash|token|auth/i;
@@ -1604,6 +1607,12 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .rbar i{display:block;width:60%;border-radius:6px 6px 3px 3px;background:var(--up)}
 .rbar i.neg{background:var(--dn)}
 .rbar small{font-size:11px;font-weight:700;color:var(--mut)}
+</style>
+<style id="v56">
+.psrt{border-radius:50%}
+.psrt.on{background:rgba(160,123,255,.22);color:var(--ink)}
+.psrt.on[data-f="asc"] .ad,.psrt.on[data-f="desc"] .au{opacity:.35}
+.psrt.on[data-f="asc"] .au,.psrt.on[data-f="desc"] .ad{color:var(--ton);stroke:var(--ton)}
 </style>
 <style id="polish">
 /* ---- загальне полірування ---- */
