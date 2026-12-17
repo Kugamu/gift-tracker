@@ -426,7 +426,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v65</p>
+<p class="ver">Подарунки · v66</p>
 </section>
 </main>
 
@@ -1383,7 +1383,7 @@ function pmKeep(){clearTimeout(pmST);pmST=setTimeout(()=>{const o={};for(const k
 var ptok=()=>LS.get('gifts.ptok','');
 /* ---- Gift Satellite: постійний ключ, ордери Portals+MRKT і флори всіх маркетів ---- */
 var gstok=()=>LS.get('gifts.gst','');
-const GSAPI='https://gift-satellite.dev/api/',GSM=['portals','mrkt','tonnel','telegram'],MKS={portals:'P',mrkt:'M',tonnel:'TN',telegram:'TG'},MKN={portals:'Portals',mrkt:'MRKT',tonnel:'Tonnel',telegram:'Telegram'};
+const GSAPI='https://gift-satellite.dev/api/',GSM=['portals','mrkt','tonnel'],MKS={portals:'P',mrkt:'M',tonnel:'TN',telegram:'TG'},MKN={portals:'Portals',mrkt:'MRKT',tonnel:'Tonnel',telegram:'Telegram'};
 const nk=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 var GS=Object.assign({f:{},o:{},nm:{},at:0},LS.get('gifts.gsc',{}),{ld:false,bad:false,a401:0});
 var ordOn=()=>gstok()&&!GS.bad||!!ptok()&&!PM.bad;
