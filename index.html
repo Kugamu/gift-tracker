@@ -426,7 +426,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v64</p>
+<p class="ver">Подарунки · v65</p>
 </section>
 </main>
 
@@ -1014,6 +1014,9 @@ const RU_P=[
 ["Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.","Ставь ордер чуть выше лучшего, а потом выставляй под флор. Справа — сколько заработаешь."],
 ["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
 ["Купити","Купить"],
+["Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш, комісію 2% уже враховано.","Покупаешь на маркете, где флор ниже всего, и сразу продаёшь в самый дорогой ордер. Справа — сколько заработаешь, комиссия 2% уже учтена."],
+["Де купити → продати","Где купить → продать"],
+["Продати","Продать"],
 ["Для «Різниці» встав ключ Gift Satellite","Для «Разницы» вставь ключ Gift Satellite"],
 ["Заробіток по днях","Заработок по дням"],
 ["Днів з продажами","Дней с продажами"],
@@ -1500,16 +1503,17 @@ async function pmFetch(id){if(gstok()&&!GS.bad)return gsFetch(id);let st=0,v=nul
   const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);{const cc=(PM.cols||[]).find(x=>x.id===id),f=document.getElementById('pf-'+id);if(cc&&f)f.innerHTML=pmPfHTML(cc)}if(id===pmSid)pmSheetUpd()}
 
 function pmFlip(c){const o=PM.ord[c.id];if(!c.fl||!o||!o.v||!o.v.length)return null;return botCalc(o.v[0].p,c.fl)}
-function pmPfHTML(c){if(PSO.s==='df'&&gstok()){const a=gsArb(c);if(a)return `<span class="pfv"><small class="mk">${MKS[a.fb.m]}</small>${fTn(a.fb.p)}</span><small class="pp ${a.pr>0?'up':'dn'}">${a.pr>0?'+':'−'}${fTn(Math.abs(a.pr))}</small>`}
+function pmPfHTML(c){if(PSO.s==='df'&&gstok()){const a=gsArb(c);if(a)return `<b class="arbp ${a.pr>0?'up':'dn'}">${a.pr>0?'+':'−'}${fTn(Math.abs(a.pr))}</b><small class="arbt">TON</small>`}
   const f=c.fl?fTn(c.fl):'—',r=pmFlip(c);
   return '<span class="pfv">'+f+pmArrow(c)+'</span>'+(r?`<small class="pp ${r.q.Pr>0?'up':'dn'}">${r.q.Pr>0?'+'+fTn(r.q.Pr):'−'}</small>`:'')}
 function pmOrdHTML(id){
+  if(PSO.s==='df'&&gstok()){const c=(PM.cols||[]).find(x=>x.id===id),a=c&&gsArb(c);if(a)return `<span class="arb"><em>Купити</em><i>${MKN[a.fb.m]}</i><b>${fTn(a.fb.p)}</b></span><span class="arb s"><em>Продати</em><i>${MKN[a.ob.m]||a.ob.m}</i><b>${fTn(a.ob.p)}</b></span>`}
   if(!ordOn()&&!(PM.ord[id]&&PM.ord[id].v))return '<span class="pz">—</span>';
   const o=PM.ord[id];
   if(!o||!o.v&&o.ld)return '<span class="pz">…</span>';
   if(!o.v)return `<span class="pz">${o.fail&&o.fail<10?'повтор…':'помилка'}</span>`;
   if(!o.v.length){const w=o.why;return `<span class="pz">${w&&w.raw&&w.above?'лише вище флору':'немає'}</span>`}
-  return o.v.slice(0,3).map((x,i)=>`<span class="${i?'':'p1'}">${fTn(x.p)}${x.m?`<small>${x.c}/${x.m}</small>`:x.mk?`<small class="mk">${MKS[x.mk]||x.mk}</small>`:''}</span>`).join('')}
+  return o.v.slice(0,3).map((x,i)=>`<span class="${i?'':'p1'}">${fTn(x.p)}${x.m?`<small>${x.c}/${x.m}</small>`:x.mk?`<small class="mk">${MKN[x.mk]||x.mk}</small>`:''}</span>`).join('')}
 
 function pmAuthHTML(){const t=ptok(),g=gstok();
   if(PM.edit==='gs')return gsFormHTML();
@@ -1534,8 +1538,8 @@ function pmAuthHTML(){const t=ptok(),g=gstok();
 var SUP=LS.get('gifts.sup',{});fetch('supply.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.total){SUP=j.total;LS.set('gifts.sup',SUP);if(tab==='mkt')pmRows();if(openS==='pmSheet')pmSheetUpd()}}).catch(()=>{});
 var PSO=LS.get('gifts.pso',{s:'vol',p:false}),pmHide=LS.get('gifts.phide',[]),pmShowHid=false,PH=LS.get('gifts.ph',{});
 function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&(g.slug||g.col)){const k=g.col||snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
-function pmSoUI(){const DF=PSO.s==='df'&&!!gstok(),PR=PSO.s==='pr';{const ph=document.querySelector('.phd span:last-child');if(ph){const t=DF?'Купити':'Флор';if(ph.dataset.t!==t){ph.dataset.t=t;ph.textContent=t}}}
-  const hint=!ordOn()?'Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.':DF?'Купи там, де дешевше, і продай у найдорожчий ордер. Справа — де купити і скільки заробиш, комісію вже враховано. P Portals · M MRKT · TN Tonnel · TG Telegram':PR?'Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.':'Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.';
+function pmSoUI(){const DF=PSO.s==='df'&&!!gstok(),PR=PSO.s==='pr';{const hd=document.querySelector('.phd');if(hd){hd.classList.toggle('df',DF);$('plist').classList.toggle('df',DF);[[hd.children[1],DF?'Де купити → продати':'Ордери'],[hd.children[2],DF?'Заробиш':'Флор']].forEach(([el,t])=>{if(el&&el.dataset.t!==t){el.dataset.t=t;el.textContent=t}})}}
+  const hint=!ordOn()?'Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.':DF?'Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш, комісію 2% уже враховано.':PR?'Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.':'Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.';
   $('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'||PSO.s==='df'&&gstok()?'':'on'}">Топ</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Вигідні</button><button type="button" data-ps="df" class="${DF?'on':''}">Різниця</button></div><div class="pchips"><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button><button type="button" class="pchip${PSO.m?' on':''}" data-pm="1">Мої</button></div>${hint?`<p class="phint">${hint}</p>`:''}`}
 function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${SUP[c.sn]?`<em class="psup">${SUP[c.sn].toLocaleString(LOC)} шт.</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
 function pmRows(){
@@ -2264,6 +2268,12 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 .dbars.dlab{height:auto;margin-top:3px}.dlab small{font-size:9px;color:var(--mut);text-align:center;overflow:visible;white-space:nowrap}
 .dsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 6px;font-size:12px;color:var(--mut)}.dsum b{color:var(--ink)}
 .dl>div{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.dl>div>span{font-weight:700}.dl small{color:var(--mut)}
+.phd.df{grid-template-columns:minmax(0,1fr) auto}.phd.df span:nth-child(2){display:none}
+#plist.df .pr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"g f" "o o";row-gap:8px}#plist.df .pg{grid-area:g}#plist.df .pf{grid-area:f;flex-direction:row;align-items:baseline;gap:4px}#plist.df .po{grid-area:o;flex-direction:row;align-items:stretch;gap:6px}
+#plist.df .po:not(:has(.arb)){display:none}
+.arb{flex:1;display:flex;align-items:baseline;gap:5px;min-width:0;padding:6px 8px;border-radius:8px;background:var(--card2);font-size:12.5px;line-height:1.3;color:var(--ink)}
+.arb em{font-style:normal;font-weight:600;color:var(--mut)}.arb i{font-style:normal;font-weight:700;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.arb b{font-weight:800}.arb.s b{color:var(--up)}.arb b{margin-left:auto}
+.arbp{font-size:15px;font-weight:800}.arbp.up{color:var(--up)}.arbp.dn{color:var(--dn)}.arbt{font-size:10px;color:var(--mut)}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
 .gsf .ptr{padding:7px 12px!important;min-height:0!important}.gsf .ptr b{font-size:15px!important}.ptr .pq em:empty,.ptr .pq em:has(u[style="width:0%"]){display:none}
 .pok button{flex:none;min-height:34px!important;padding:0 12px!important;font-size:13px!important;white-space:nowrap}
