@@ -9,8 +9,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let D = {};
 try { D = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {}
-D = Object.assign({ v: 1, last: {}, cols: [], mods: [], s: [], h: {}, ton: [] }, D);
+D = Object.assign({ v: 1, last: {}, cols: [], mods: [], bds: [], s: [], h: {}, ton: [] }, D);
 const ci = name => { let i = D.cols.indexOf(name); if (i < 0) { D.cols.push(name); i = D.cols.length - 1; } return i; };
+const bi = name => { let i = D.bds.indexOf(name); if (i < 0) { D.bds.push(name); i = D.bds.length - 1; } return i; };
 const mi = name => { let i = D.mods.indexOf(name); if (i < 0) { D.mods.push(name); i = D.mods.length - 1; } return i; };
 
 const strip = s => s.replace(/<br\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#33;/g, '!').replace(/&amp;/g, '&')
@@ -20,8 +21,8 @@ const parsePage = h => [...h.matchAll(/data-post="[^\/]+\/(\d+)"[\s\S]*?tgme_wid
 const parseSale = s => {
   const nm = s.match(/Gift Sold\s*\n*\s*([^\n#]+?)\s*#(\d+)/), pr = s.match(/Price:\s*([\d.,]+)/);
   if (!nm || !pr) return null;
-  const mo = s.match(/Model:\s*([^(\n]+?)\s*\(/);
-  return { c: nm[1].trim(), mo: mo ? mo[1].trim() : '', p: +pr[1].replace(',', '') };
+  const mo = s.match(/Model:\s*([^(\n]+?)\s*\(/), bd = s.match(/Backdrop:\s*([^(\n]+?)\s*\(/);
+  return { c: nm[1].trim(), mo: mo ? mo[1].trim() : '', bd: bd ? bd[1].trim() : '', p: +pr[1].replace(',', '') };
 };
 
 async function page(ch, before) {
@@ -58,7 +59,7 @@ for (const [k, ch] of Object.entries(CH)) {
     const tm = Math.floor(new Date(x.t).getTime() / 6e4), c = ci(s.c), hk = x.t.slice(0, 13);
     const hh = D.h[hk] || (D.h[hk] = {}), a = hh[c] || (hh[c] = [0, 0, 0, 0, 0, 0]), o = k === 'm' ? 0 : 3;
     a[o]++; a[o + 1] = +(a[o + 1] + s.p).toFixed(2); a[o + 2] = a[o + 2] ? Math.min(a[o + 2], s.p) : s.p;
-    if (s.p >= RAW_MIN && s.p <= RAW_MAX) { D.s.push([tm, k === 'm' ? 0 : 1, c, mi(s.mo), s.p]); added++; }
+    if (s.p >= RAW_MIN && s.p <= RAW_MAX) { D.s.push([tm, k === 'm' ? 0 : 1, c, mi(s.mo), s.p, bi(s.bd)]); added++; }
   }
   if (msgs.length) D.last[k] = msgs[msgs.length - 1].id;
   console.log(ch, 'нових повідомлень', msgs.length);
@@ -122,12 +123,17 @@ console.log('додано детальних продажів', added, '· вс�
     if (v.length < 2) continue; const [c, m] = k.split('|').map(Number), p = v.map(x => x[4]), last = v.reduce((a, x) => x[0] > a[0] ? x : a);
     M.push([D.cols[c], D.mods[m], v.length, r2(med(p)), r2(Math.min(...p)), r2(last[4])]);
   }
+  // модель + фон за 7 днів (фон сильно впливає на ціну)
+  const mb = {};
+  for (const x of D.s) if (x[5] != null) { const k = x[2] + '|' + x[3] + '|' + x[5]; (mb[k] || (mb[k] = [])).push(x[4]); }
+  const MB = [];
+  for (const [k, p] of Object.entries(mb)) if (p.length >= 2) { const [c, m, b] = k.split('|').map(Number); MB.push([D.cols[c], D.mods[m], D.bds[b], p.length, r2(med(p))]); }
   // активність по годинах (UTC) за 7 днів
   const hrs = Array(24).fill(0); for (const [h, row] of Object.entries(D.h)) for (const a of Object.values(row)) hrs[+h.slice(11, 13)] += a[0] + a[3];
   const T = D.ton, tl = T.length ? T[T.length - 1][1] : null, tAt = h => { const f = T.filter(z => z[0] <= h); return f.length ? f[f.length - 1][1] : null; };
   const t24v = tAt(H24), t3 = tAt(hk(now - 3 * 36e5));
   const S = { upd: D.upd, hours: Object.keys(D.h).length, ton: { p: tl, d24: tl && t24v ? Math.round((tl / t24v - 1) * 1000) / 10 : null, d3: tl && t3 ? Math.round((tl / t3 - 1) * 1000) / 10 : null, s: T.slice(-48).map(z => z[1]) },
-    hrs, cols, mods: M };
+    hrs, cols, mods: M, mb: MB };
   const SF = FILE.replace(/[^\/\\]*$/, '') + 'stats.json';
   fs.writeFileSync(SF, JSON.stringify(S));
   console.log('stats.json', (fs.statSync(SF).size / 1024).toFixed(0), 'КБ · колекцій', cols.length, '· моделей', M.length);

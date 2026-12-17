@@ -23,22 +23,25 @@ if (S.ton && S.ton.d3 != null && Math.abs(S.ton.d3) >= 3 && now - st.ton > 6 * 3
 // 2) дешеві лоти в ліквідних колекціях 50–500 TON
 if (GS_KEY) {
   const liq = S.cols.filter(c => c.p >= 50 && c.p <= 500 && c.n24 >= 8).slice(0, 10);
-  const mod = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
+  const mod = {}, mb = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
+  for (const [c, m, b, n, md] of S.mb || []) if (n >= 3) mb[c + '|' + m + '|' + b] = md;
+  // «зазвичай»: та сама модель і фон; якщо таких продажів мало — нижча з цін моделі та колекції
+  const refOf = (c, x) => mb[c.c + '|' + x.modelName + '|' + x.backdropName] || Math.min(mod[c.c + '|' + x.modelName] || c.p, c.p);
   const found = [];
   for (const c of liq) for (const mk of ['portals', 'mrkt']) {
     try {
       let r;
       for (const nm of [c.c, c.c.replace(/[^A-Za-z0-9]/g, '')]) { r = await fetch(`https://gift-satellite.dev/api/search/${mk}/${encodeURIComponent(nm)}`, { headers: { Authorization: 'Token ' + GS_KEY } }); if (r.ok) break; await sleep(700); }
       if (r.ok) for (const x of (await r.json()).slice(0, 15)) {
-        const p = +x.normalizedPrice, ref = mod[c.c + '|' + x.modelName] || c.p, pr = ref * (1 - FEE) - p;
-        if (p > 0 && pr >= Math.max(2, p * .05)) found.push({ c: c.c, mo: x.modelName, mk, p, ref, pr, slug: x.slug, link: x.link });
+        const p = +x.normalizedPrice, ref = refOf(c, x), pr = ref * (1 - FEE) - p;
+        if (p > 0 && pr >= Math.max(2, p * .05)) found.push({ c: c.c, mo: x.modelName, bd: x.backdropName, mk, p, ref, pr, slug: x.slug, link: x.link });
       }
     } catch (e) {}
     await sleep(700);
   }
   for (const x of found.sort((a, b) => b.pr - a.pr).slice(0, 5)) {
     const k = x.slug + '@' + x.p; if (st.seen[k]) continue; st.seen[k] = now;
-    msgs.push(`Дешёвый лот: ${x.c} · ${x.mo}\n${x.mk === 'mrkt' ? 'MRKT' : 'Portals'} за ${f2(x.p)} TON, обычно продают по ${f2(x.ref)}\nЗаработок ≈ +${f2(x.pr)} TON${x.link ? '\n' + x.link : ''}`);
+    msgs.push(`Дешёвый лот: ${x.c} · ${x.mo}${x.bd ? ' · ' + x.bd : ''}\n${x.mk === 'mrkt' ? 'MRKT' : 'Portals'} за ${f2(x.p)} TON, обычно продают по ${f2(x.ref)}\nЗаработок ≈ +${f2(x.pr)} TON${x.link ? '\n' + x.link : ''}`);
   }
   for (const [k, t] of Object.entries(st.seen)) if (now - t > 3 * 864e5) delete st.seen[k];
 }

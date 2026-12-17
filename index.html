@@ -429,7 +429,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v71</p>
+<p class="ver">Подарунки · v72</p>
 </section>
 </main>
 
@@ -1035,7 +1035,7 @@ const RU_P=[
 ["Шукаю на Portals і MRKT лоти в ліквідних колекціях 50–500 TON, які коштують дешевше, ніж зазвичай продається така модель. Заробіток — після комісії","Ищу на Portals и MRKT лоты в ликвидных коллекциях 50–500 TON, которые стоят дешевле, чем обычно продаётся такая модель. Заработок — после комиссии"],
 ["Знайти дешеві лоти","Найти дешёвые лоты"],
 ["Шукаю…","Ищу…"],
-["по колекції","по коллекции"],
+["за колекцією","по коллекции"],
 ["зазвичай","обычно"],
 ["Натисни — відкриється лот. Перевір модель і фон перед покупкою. Знайдено","Нажми — откроется лот. Проверь модель и фон перед покупкой. Найдено"],
 ["Зараз дешевих лотів немає — спробуй пізніше.","Сейчас дешёвых лотов нет — попробуй позже."],
@@ -1553,21 +1553,21 @@ var MSU='https://raw.githubusercontent.com/Kugamu/gift-tracker/data/stats.json',
 async function msLoad(force){if(MS.ld||(!force&&Date.now()-MS.at<15*60e3))return;MS.ld=true;
   try{const r=await fetch(MSU+'?'+Math.floor(Date.now()/6e5),{cache:'no-store'});if(r.ok){MS.d=await r.json();LS.set('gifts.ms',MS.d)}}catch(e){}
   MS.at=Date.now();MS.ld=false;if(tab==='mkt')renderTips()}
-const msMod=()=>{const o={};if(MS.d)for(const [c,m,n,md] of MS.d.mods)if(n>=3)o[c+'|'+m]=md;return o};
+const msMod=()=>{const o={};if(MS.d){for(const [c,m,n,md] of MS.d.mods)if(n>=3)o[c+'|'+m]=md;for(const [c,m,b,n,md] of MS.d.mb||[])if(n>=3)o[c+'|'+m+'|'+b]=md}return o};
 const msLiq=()=>MS.d?MS.d.cols.filter(c=>c.p>=50&&c.p<=500&&c.n24>=8):[];
 const hAgo=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?'щойно':m<60?m+' хв тому':Math.round(m/60)+' год тому'};
 const tpRow=(a,b,c,cls)=>`<div class="tpr${cls?' '+cls:''}"><span>${a}</span><small>${b}</small><b>${c}</b></div>`;
 async function scan(){if(SCN.run||!gstok())return;SCN.run=true;SCN.v=[];const L=msLiq().slice(0,10),M=msMod();let i=0;
   for(const c of L)for(const mk of ['portals','mrkt']){i++;SCN.st=`Шукаю… ${i}/${L.length*2}`;if(tab==='mkt')renderTips();
     const nm=gsNm(c.c)||c.c,nm2=c.c.replace(/[^A-Za-z0-9]/g,'');let j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm));if(!Array.isArray(j)&&nm2!==nm)j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm2));
-    for(const x of (Array.isArray(j)?j:[]).slice(0,20)){const p=+x.normalizedPrice,ref=M[c.c+'|'+x.modelName]||c.p,pr=fl2(ref*(1-FEE())-p);
-      if(p>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:x.link||'',own:!!M[c.c+'|'+x.modelName]})}}
+    for(const x of (Array.isArray(j)?j:[]).slice(0,20)){const p=+x.normalizedPrice,mbr=M[c.c+'|'+x.modelName+'|'+x.backdropName],ref=mbr||Math.min(M[c.c+'|'+x.modelName]||c.p,c.p),pr=fl2(ref*(1-FEE())-p);
+      if(p>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:x.link||'',own:!!mbr})}}
   SCN.v.sort((a,b)=>b.pr-a.pr);SCN.v=SCN.v.slice(0,15);SCN.st='';SCN.at=Date.now();SCN.run=false;if(tab==='mkt')renderTips()}
 function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажую статистику…</p>';
   if(TP==='lot'){if(!gstok())return '<p class="tph">Для пошуку лотів потрібен ключ Gift Satellite (вставляється вгорі Маркету).</p>';
     let h=`<p class="tph">Шукаю на Portals і MRKT лоти в ліквідних колекціях 50–500 TON, які коштують дешевше, ніж зазвичай продається така модель. Заробіток — після комісії ${nf(n(S.fee))}%.</p>
 <button type="button" class="tpb" data-scan ${SCN.run?'disabled':''}>${SCN.run?esc(SCN.st):'Знайти дешеві лоти'}</button>`;
-    if(SCN.v&&!SCN.run)h+=SCN.v.length?SCN.v.map((x,i)=>`<div class="tpr lot" data-lot="${i}"><span>${esc(x.c)}<i>${esc(x.mo)}${x.own?'':' · по колекції'}</i></span><small>${MKN[x.mk]} · ${fTn(x.p)}<br>зазвичай ${fTn(x.ref)}</small><b class="up">+${fTn(x.pr)}</b></div>`).join('')+`<p class="tpn">Натисни — відкриється лот. Перевір модель і фон перед покупкою. Знайдено ${hAgo(SCN.at)}.</p>`:'<p class="tpn">Зараз дешевих лотів немає — спробуй пізніше.</p>';
+    if(SCN.v&&!SCN.run)h+=SCN.v.length?SCN.v.map((x,i)=>`<div class="tpr lot" data-lot="${i}"><span>${esc(x.c)}<i>${esc(x.mo)}${x.bd?' · '+esc(x.bd):''}${x.own?'':' · за колекцією'}</i></span><small>${MKN[x.mk]} · ${fTn(x.p)}<br>зазвичай ${fTn(x.ref)}</small><b class="up">+${fTn(x.pr)}</b></div>`).join('')+`<p class="tpn">Натисни — відкриється лот. Перевір модель і фон перед покупкою. Знайдено ${hAgo(SCN.at)}.</p>`:'<p class="tpn">Зараз дешевих лотів немає — спробуй пізніше.</p>';
     return h}
   if(TP==='ord'){const L=msLiq().filter(c=>c.lo&&c.lo>=c.p*.85).map(c=>({...c,pr:fl2(c.p*(1-FEE())-c.lo)})).filter(c=>c.pr>0).sort((a,b)=>b.pr*b.n24-a.pr*a.n24).slice(0,10);
     return `<p class="tph">За продажами MRKT і Portals. Ставиш ордер на колекцію за ціною зліва — його виконують, коли хтось продає дешево. Потім продаєш на тому ж маркеті за звичайною ціною (без виводу).</p>`+
