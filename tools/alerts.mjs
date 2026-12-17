@@ -26,7 +26,8 @@ if (GS_KEY) {
   const mod = {}, mb = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
   for (const [c, m, b, n, md] of S.mb || []) if (n >= 3) mb[c + '|' + m + '|' + b] = md;
   // «зазвичай»: та сама модель і фон; якщо таких продажів мало — нижча з цін моделі та колекції
-  const refOf = (c, x) => mb[c.c + '|' + x.modelName + '|' + x.backdropName] || Math.min(mod[c.c + '|' + x.modelName] || c.p, c.lo || c.p);
+  // колекції з великим розкидом цін (як Mini Oscar 95–224) без точних даних по моделі+фону не беремо
+  const refOf = (c, x) => mb[c.c + '|' + x.modelName + '|' + x.backdropName] || (c.lo && c.lo >= c.p * .85 ? Math.min(mod[c.c + '|' + x.modelName] || c.p, c.lo) : 0);
   const found = [];
   for (const c of liq) for (const mk of ['portals', 'mrkt']) {
     try {
@@ -34,7 +35,7 @@ if (GS_KEY) {
       for (const nm of [c.c, c.c.replace(/[^A-Za-z0-9]/g, '')]) { r = await fetch(`https://gift-satellite.dev/api/search/${mk}/${encodeURIComponent(nm)}`, { headers: { Authorization: 'Token ' + GS_KEY } }); if (r.ok) break; await sleep(700); }
       if (r.ok) for (const x of (await r.json()).slice(0, 15)) {
         const p = +x.normalizedPrice, ref = refOf(c, x), pr = ref * (1 - FEE) - p;
-        if (p > 0 && pr >= Math.max(2, p * .05)) found.push({ c: c.c, mo: x.modelName, bd: x.backdropName, mk, p, ref, pr, slug: x.slug, link: x.link });
+        if (p > 0 && ref > 0 && pr >= Math.max(2, p * .05)) found.push({ c: c.c, mo: x.modelName, bd: x.backdropName, mk, p, ref, pr, slug: x.slug, link: x.link });
       }
     } catch (e) {}
     await sleep(700);

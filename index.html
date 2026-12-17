@@ -429,7 +429,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v73</p>
+<p class="ver">Подарунки · v74</p>
 </section>
 </main>
 
@@ -1560,8 +1560,8 @@ const tpRow=(a,b,c,cls)=>`<div class="tpr${cls?' '+cls:''}"><span>${a}</span><sm
 async function scan(){if(SCN.run||!gstok())return;SCN.run=true;SCN.v=[];const L=msLiq().slice(0,10),M=msMod();let i=0;
   for(const c of L)for(const mk of ['portals','mrkt']){i++;SCN.st=`Шукаю… ${i}/${L.length*2}`;if(tab==='mkt')renderTips();
     const nm=gsNm(c.c)||c.c,nm2=c.c.replace(/[^A-Za-z0-9]/g,'');let j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm));if(!Array.isArray(j)&&nm2!==nm)j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm2));
-    for(const x of (Array.isArray(j)?j:[]).slice(0,20)){const p=+x.normalizedPrice,mbr=M[c.c+'|'+x.modelName+'|'+x.backdropName],ref=mbr||Math.min(M[c.c+'|'+x.modelName]||c.p,c.lo||c.p),pr=fl2(ref*(1-FEE())-p);
-      if(p>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:x.link||'',own:!!mbr})}}
+    for(const x of (Array.isArray(j)?j:[]).slice(0,20)){const p=+x.normalizedPrice,mbr=M[c.c+'|'+x.modelName+'|'+x.backdropName],ref=mbr||(c.lo&&c.lo>=c.p*.85?Math.min(M[c.c+'|'+x.modelName]||c.p,c.lo):0),pr=fl2(ref*(1-FEE())-p);
+      if(p>0&&ref>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:x.link||'',own:!!mbr})}}
   SCN.v.sort((a,b)=>b.pr-a.pr);SCN.v=SCN.v.slice(0,15);SCN.st='';SCN.at=Date.now();SCN.run=false;if(tab==='mkt')renderTips()}
 function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажую статистику…</p>';
   if(TP==='lot'){if(!gstok())return '<p class="tph">Для пошуку лотів потрібен ключ Gift Satellite (вставляється вгорі Маркету).</p>';
