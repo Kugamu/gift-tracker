@@ -26,7 +26,7 @@ if (GS_KEY) {
   const mod = {}, mb = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
   for (const [c, m, b, n, md] of S.mb || []) if (n >= 3) mb[c + '|' + m + '|' + b] = md;
   // «зазвичай»: та сама модель і фон; якщо таких продажів мало — нижча з цін моделі та колекції
-  const refOf = (c, x) => mb[c.c + '|' + x.modelName + '|' + x.backdropName] || Math.min(mod[c.c + '|' + x.modelName] || c.p, c.p);
+  const refOf = (c, x) => mb[c.c + '|' + x.modelName + '|' + x.backdropName] || Math.min(mod[c.c + '|' + x.modelName] || c.p, c.lo || c.p);
   const found = [];
   for (const c of liq) for (const mk of ['portals', 'mrkt']) {
     try {
@@ -39,6 +39,7 @@ if (GS_KEY) {
     } catch (e) {}
     await sleep(700);
   }
+  for (const x of found) console.log('лот', x.c, '|', x.mo, '|', x.bd, '|', x.mk, x.p, '→ зазвичай', Math.round(x.ref * 100) / 100);
   for (const x of found.sort((a, b) => b.pr - a.pr).slice(0, 5)) {
     const k = x.slug + '@' + x.p; if (st.seen[k]) continue; st.seen[k] = now;
     msgs.push(`Дешёвый лот: ${x.c} · ${x.mo}${x.bd ? ' · ' + x.bd : ''}\n${x.mk === 'mrkt' ? 'MRKT' : 'Portals'} за ${f2(x.p)} TON, обычно продают по ${f2(x.ref)}\nЗаработок ≈ +${f2(x.pr)} TON${x.link ? '\n' + x.link : ''}`);
