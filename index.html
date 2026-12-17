@@ -426,7 +426,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v61</p>
+<p class="ver">Подарунки · v62</p>
 </section>
 </main>
 
@@ -446,7 +446,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <button type="button" data-t="hold"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1.5"/><path d="M5 13v7h14v-7M12 8v12M12 8c-1.5-3-5-4-5.5-2S9 8 12 8c3 0 6-.5 5.5-2S13.5 5 12 8"/></svg></span>Покупки<em id="c-hold"></em></button>
 <button type="button" data-t="sold"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>Продажі<em id="c-sold"></em></button>
 <button type="button" data-t="bot"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M9 10.5h.01M12 10.5h.01M15 10.5h.01" stroke-width="3"/></svg></span>Бот</button>
-<button type="button" data-t="mkt"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5c0 1.7 1.3 3 3 3s3-1.3 3-3m0 0c0 1.7 1.3 3 2 3s2-1.3 2-3m0 0c0 1.7 1.3 3 3 3s3-1.3 3-3M5.5 12v8h13v-8M10 20v-4.5h4V20"/></svg></span>Portals</button>
+<button type="button" data-t="mkt"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5c0 1.7 1.3 3 3 3s3-1.3 3-3m0 0c0 1.7 1.3 3 2 3s2-1.3 2-3m0 0c0 1.7 1.3 3 3 3s3-1.3 3-3M5.5 12v8h13v-8M10 20v-4.5h4V20"/></svg></span>Маркет</button>
 <button type="button" data-t="stats"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M12 17V5M18 17v-9"/></svg></span>Звіт</button>
 <button type="button" data-t="set"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>Опції</button>
 </div></nav>
@@ -505,7 +505,7 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
   <button class="sbtn green" type="button" id="sellOk">Підтвердити продаж</button>
 </div>
 <div class="sheet" id="pmSheet" hidden role="dialog" aria-labelledby="pmsH">
-  <div class="shd"><h2 id="pmsH">Топ 10 ордерів</h2><button class="x" type="button" id="pmsX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="shd"><h2 id="pmsH">Колекція</h2><button class="x" type="button" id="pmsX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="pmsC"></div>
 </div>
 <div class="sheet gsh" id="gSheet" hidden role="dialog" aria-labelledby="gsH">
@@ -519,7 +519,7 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S={rate:'',tp:20,fee:2,cs:'$',fm:'top',lm:'ton',auto:true,rateAt:0,rateSrc:''},rateSt='',items=[],tab='hold',editId=null,sellId=null,db=null,col=null,setDoc=null,openS=null;
-const TABS=['hold','sold','bot','mkt','stats','set'],TITLES={hold:'Покупки',sold:'Продажі',bot:'Фліп-бот',mkt:'Ордери Portals',stats:'Статистика',set:'Налаштування'};
+const TABS=['hold','sold','bot','mkt','stats','set'],TITLES={hold:'Покупки',sold:'Продажі',bot:'Фліп-бот',mkt:'Маркет',stats:'Звіт',set:'Опції'};
 const n=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
 const nf=(v,d=2)=>v.toLocaleString(LOC,{maximumFractionDigits:d});
 const fTn=v=>nf(Math.round(v*100)/100);
@@ -1004,6 +1004,13 @@ const RU_P=[
 ["Встав ключ","Вставь ключ"],
 ["Профіль","Профиль"],
 ["Різниця","Разница"],
+["Купи там, де дешевше, і продай у найдорожчий ордер. Справа — де купити і скільки заробиш, комісію вже враховано.","Купи там, где дешевле, и продай в самый дорогой ордер. Справа — где купить и сколько заработаешь, комиссия уже учтена."],
+["Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.","Ставь ордер чуть выше лучшего, а потом выставляй под флор. Справа — сколько заработаешь."],
+["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
+["Купити","Купить"],
+["Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.","Сейчас видны только флоры Portals. Нажми «Включить ордера» вверху — появятся ордера и разница между маркетами."],
+["Колекція","Коллекция"],
+["Маркет","Маркет"],
 ["Вигідні","Выгодные"],
 ["Мова","Язык"]
 ];
@@ -1515,7 +1522,9 @@ function pmAuthHTML(){const t=ptok(),g=gstok();
 var SUP=LS.get('gifts.sup',{});fetch('supply.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.total){SUP=j.total;LS.set('gifts.sup',SUP);if(tab==='mkt')pmRows();if(openS==='pmSheet')pmSheetUpd()}}).catch(()=>{});
 var PSO=LS.get('gifts.pso',{s:'vol',p:false}),pmHide=LS.get('gifts.phide',[]),pmShowHid=false,PH=LS.get('gifts.ph',{});
 function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&(g.slug||g.col)){const k=g.col||snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
-function pmSoUI(){$('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'||PSO.s==='df'&&gstok()?'':'on'}">Топ</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Вигідні</button>${gstok()?`<button type="button" data-ps="df" class="${PSO.s==='df'?'on':''}">Різниця</button>`:''}</div><div class="pchips"><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button><button type="button" class="pchip${PSO.m?' on':''}" data-pm="1">Мої</button></div>`}
+function pmSoUI(){const DF=PSO.s==='df'&&!!gstok(),PR=PSO.s==='pr';{const ph=document.querySelector('.phd span:last-child');if(ph){const t=DF?'Купити':'Флор';if(ph.dataset.t!==t){ph.dataset.t=t;ph.textContent=t}}}
+  const hint=!ordOn()?'Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.':DF?'Купи там, де дешевше, і продай у найдорожчий ордер. Справа — де купити і скільки заробиш, комісію вже враховано. P Portals · M MRKT · TN Tonnel · TG Telegram':PR?'Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.':'Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.';
+  $('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'||PSO.s==='df'&&gstok()?'':'on'}">Топ</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Вигідні</button>${gstok()?`<button type="button" data-ps="df" class="${PSO.s==='df'?'on':''}">Різниця</button>`:''}</div><div class="pchips"><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button><button type="button" class="pchip${PSO.m?' on':''}" data-pm="1">Мої</button></div>${hint?`<p class="phint">${hint}</p>`:''}`}
 function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${SUP[c.sn]?`<em class="psup">${SUP[c.sn].toLocaleString(LOC)} шт.</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
 function pmRows(){
   const L=$('plist'),q=$('pq').value.trim().toLowerCase();
@@ -2197,7 +2206,7 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 .pok>span{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:var(--mut);font-weight:600}
 .lng{padding:14px 16px;margin-bottom:14px}.lng>b{display:block;font-size:15px;font-weight:800;margin-bottom:10px}.lng .seg{display:flex;padding:3px}.lng .seg button{flex:1;min-height:38px;border-radius:8px;background:transparent;color:var(--mut);font-weight:700}
 /* компактно */
-.hero{display:grid!important;grid-template-columns:1fr 1fr;align-items:center;gap:6px 8px;padding:10px 12px!important}
+.hero:not([hidden]){display:grid!important;grid-template-columns:1fr 1fr;align-items:center;gap:6px 8px;padding:10px 12px!important}
 .hero .hr1{grid-column:2;grid-row:1;justify-content:flex-end!important;margin:0!important}
 .hero .hr1 label{display:none}
 .hero .rin{grid-column:1;grid-row:1;margin:0!important}
@@ -2238,6 +2247,7 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 .po small.mk,.pfv small.mk{display:inline-block;margin-left:3px;padding:0 4px;border-radius:4px;background:var(--card2);color:var(--mut);font-size:10px;font-weight:700}.pfv small.mk{margin:0 3px 0 0}
 .gsf{margin:10px 0}.gsf .ptr span{color:var(--ink);font-weight:600}.gsa{margin:8px 0 10px;padding:10px 12px;border-radius:10px;background:var(--card2);font-size:13px;line-height:1.4}.gsa.up b{color:var(--up)}.gsa.dn b{color:var(--dn)}
 .plk{display:block;margin:10px auto 0;background:none!important;border:0!important;color:var(--mut)!important;font-size:13px!important;text-decoration:underline;min-height:0!important}
+.pso{flex-wrap:wrap}.phint{flex-basis:100%;margin:2px 2px 0;font-size:12px;line-height:1.4;color:var(--mut)}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
 .gsf .ptr{padding:7px 12px!important;min-height:0!important}.gsf .ptr b{font-size:15px!important}.ptr .pq em:empty,.ptr .pq em:has(u[style="width:0%"]){display:none}
 .pok button{flex:none;min-height:34px!important;padding:0 12px!important;font-size:13px!important;white-space:nowrap}
