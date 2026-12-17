@@ -153,7 +153,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 </style>
 <section class="sum" id="sum" data-show="hold sold"></section>
 <section class="goal card" id="goal" data-show="hold sold" role="button" tabindex="0" hidden></section>
-<button class="add" id="addb" type="button" data-show="hold"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Купив подарунок</button>
+<button class="add" id="addb" type="button" data-show="hold"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Купив</button>
 <details class="calc card" data-show="hold"><summary><span class="ib"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg></span>Калькулятор ціни<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
 <div class="c2"><div><label class="lbl" for="kt">Купив за, TON</label><input class="inp" id="kt" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="0"></div><div><label class="lbl" for="kp">Хочу заробити, %</label><input class="inp" id="kp" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"></div></div>
 <div id="kout"></div></details>
@@ -426,7 +426,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v59</p>
+<p class="ver">Подарунки · v60</p>
 </section>
 </main>
 
@@ -683,9 +683,9 @@ function render(){
   if(openS==='gSheet')gsUpd();
   if(tab!=='hold'&&tab!=='sold')return;
   const L=tab==='hold'?hold.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))):sold.slice().sort((a,b)=>String(b.sellDate||b.date||'').localeCompare(String(a.sellDate||a.date||'')));
-  $('isr').style.display=tab==='hold'&&hold.length>4?'':'none';
+  $('isr').style.display=tab==='hold'?'':'none';
   if(!L.length){$('list').innerHTML=emptyHTML();return}
-  const iq=tab==='hold'&&hold.length>4?$('iq').value.trim().toLowerCase():'';
+  const iq=tab==='hold'?$('iq').value.trim().toLowerCase():'';
   if(iq){const F=L.filter(g=>String(g.name||'').toLowerCase().includes(iq)||String(g.slug||g.col||'').toLowerCase().includes(iq.replace(/[\s’'-]/g,'')));if(!F.length){$('list').innerHTML='<p class="inone">Нічого не знайдено</p>';return}L.length=0;F.forEach(x=>L.push(x))}
   const noRate=!n(S.rate);
   $('list').innerHTML=tab==='hold'?'<div class="inv">'+L.map(tileHTML).join('')+'</div>':L.map(g=>g.sold?soldCard(g):holdCard(g,noRate)).join('');
@@ -1628,7 +1628,7 @@ function cardAct(e){const b=e.target.closest('button[data-a]');if(!b)return;cons
   else if(a==='sell'&&g)openSell(g);
   else if(a==='unsell'&&g){const ng={...g,sold:false};delete ng.sellTon;delete ng.sellRate;delete ng.sellFee;delete ng.sellMode;delete ng.sellDate;items=items.map(x=>x.id===id?ng:x);render();putItem(ng);toast('Повернуто в покупки')}
 }
-$('list').addEventListener('click',cardAct);$('iq').addEventListener('input',render);$('gsC').addEventListener('click',cardAct);
+$('isr').appendChild($('addb'));$('list').addEventListener('click',cardAct);$('iq').addEventListener('input',render);$('gsC').addEventListener('click',cardAct);
 $('list').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;gSid=t.dataset.g;gsUpd();if(gSid)openSheet('gSheet')});
 $('gsX').onclick=()=>{gSid=null;closeSheet()};
 
@@ -2116,6 +2116,32 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 .pok{display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 12px!important;border-radius:12px!important;font-size:13px;margin-bottom:10px}
 .pok>span{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:var(--mut);font-weight:600}
 .lng{padding:14px 16px;margin-bottom:14px}.lng>b{display:block;font-size:15px;font-weight:800;margin-bottom:10px}.lng .seg{display:flex;padding:3px}.lng .seg button{flex:1;min-height:38px;border-radius:8px;background:transparent;color:var(--mut);font-weight:700}
+/* компактно */
+.hero{display:grid!important;grid-template-columns:1fr 1fr;align-items:center;gap:6px 8px;padding:10px 12px!important}
+.hero .hr1{grid-column:2;grid-row:1;justify-content:flex-end!important;margin:0!important}
+.hero .hr1 label{display:none}
+.hero .rin{grid-column:1;grid-row:1;margin:0!important}
+.hero .rin input{font-size:26px!important}
+.hero .conf{grid-column:1;grid-row:2;margin:0!important;min-width:0}
+.hero .alb{grid-column:2;grid-row:2;margin:0!important;min-width:0}
+.hero .conf,.hero .alb{min-height:34px!important;font-size:12px!important;overflow:hidden;white-space:nowrap}
+.hero .conf span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hero .alp{grid-column:1/-1}
+.sum{margin:8px 0!important}.sum>div{padding:8px 10px!important}.sum span{font-size:11px!important}.sum b{font-size:15px!important}
+.calc{margin:8px 0!important}.calc summary{min-height:40px!important;padding:6px 10px!important}
+.calc summary .ib{width:28px!important;height:28px!important}
+.isr{display:flex;gap:6px;margin:8px 0!important}.isr .inp{flex:1;min-width:0}
+.isr .add{flex:none;width:auto!important;margin:0!important;padding:0 12px!important;gap:4px;white-space:nowrap}
+.inv{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+@media(min-width:600px){.inv{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+.tile{border-radius:10px!important}
+.tin{padding:5px 7px 7px!important}
+.tin b{font-size:12px!important}
+.tin span{font-size:11px!important;margin-top:1px!important}
+.tfl{font-size:10px!important}
+.tno,.tdy{top:5px!important;padding:2px 5px!important;font-size:10px!important}
+.tno{left:5px!important}.tdy{right:5px!important}
+.tini{font-size:22px!important}
 /* без великих кнопок */
 .add{min-height:40px!important;height:40px!important;font-size:14px!important;font-weight:700!important;background:var(--card2)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:10px!important}
 .add svg{color:var(--acc)}
