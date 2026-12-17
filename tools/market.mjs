@@ -85,3 +85,50 @@ for (const hk of Object.keys(D.h)) if (hk < hcut) delete D.h[hk];
 D.upd = new Date(now).toISOString();
 fs.writeFileSync(FILE, JSON.stringify(D));
 console.log('додано детальних продажів', added, '· всього', D.s.length, '· годин', Object.keys(D.h).length, '· розмір', (fs.statSync(FILE).size / 1024).toFixed(0), 'КБ');
+
+// ---------- аналітика для додатку: stats.json поруч ----------
+{
+  const med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+  const pct = (a, q) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * q))] : null; };
+  const r2 = v => v == null ? null : Math.round(v * 100) / 100;
+  const hk = t => new Date(t).toISOString().slice(0, 13);
+  const H24 = hk(now - 24 * 36e5), H48 = hk(now - 48 * 36e5);
+  // погодинні підсумки: всі ціни
+  const agg = {};
+  for (const [h, row] of Object.entries(D.h)) for (const [c, a] of Object.entries(row)) {
+    const o = agg[c] || (agg[c] = { n24: 0, s24: 0, nm: 0, sm: 0, np: 0, sp: 0, mn: 0, nP: 0, sP: 0, n7: 0 });
+    const n = a[0] + a[3], s = a[1] + a[4]; o.n7 += n;
+    if (h >= H24) { o.n24 += n; o.s24 += s; o.nm += a[0]; o.sm += a[1]; o.np += a[3]; o.sp += a[4]; const mn = Math.min(a[2] || 1e9, a[5] || 1e9); o.mn = o.mn ? Math.min(o.mn, mn) : mn; }
+    else if (h >= H48) { o.nP += n; o.sP += s; }
+  }
+  const t24 = Math.floor((now - 24 * 36e5) / 6e4), t48 = Math.floor((now - 48 * 36e5) / 6e4);
+  const raw = {}; for (const x of D.s) (raw[x[2]] || (raw[x[2]] = [])).push(x);
+  const cols = [];
+  for (const [ci_, o] of Object.entries(agg)) {
+    if (!o.n24) continue;
+    const r = raw[ci_] || [], a24 = r.filter(x => x[0] >= t24).map(x => x[4]), a48 = r.filter(x => x[0] >= t48 && x[0] < t24).map(x => x[4]);
+    // детальні продажі є лише для 20–1000 TON: медіану беремо з них, тільки якщо це більшість продажів колекції
+    const ok = a24.length >= 3 && a24.length >= o.n24 * .6, okP = a48.length >= 3 && a48.length >= o.nP * .6;
+    const m24 = ok ? med(a24) : o.s24 / o.n24, mP = okP ? med(a48) : (o.nP ? o.sP / o.nP : null);
+    cols.push({ c: D.cols[ci_], n24: o.n24, n7: o.n7, p: r2(m24), lo: r2(ok && a24.length >= 5 ? pct(a24, .2) : null), mn: r2(o.mn),
+      m: o.nm ? r2(o.sm / o.nm) : null, pt: o.np ? r2(o.sp / o.np) : null, tr: mP && (a24.length >= 5 || o.n24 >= 5) && (a48.length >= 5 || o.nP >= 5) ? Math.round((m24 / mP - 1) * 1000) / 10 : null });
+  }
+  cols.sort((a, b) => b.n24 - a.n24);
+  // моделі за 7 днів
+  const mods = {};
+  for (const x of D.s) { const k = x[2] + '|' + x[3]; (mods[k] || (mods[k] = [])).push(x); }
+  const M = [];
+  for (const [k, v] of Object.entries(mods)) {
+    if (v.length < 2) continue; const [c, m] = k.split('|').map(Number), p = v.map(x => x[4]), last = v.reduce((a, x) => x[0] > a[0] ? x : a);
+    M.push([D.cols[c], D.mods[m], v.length, r2(med(p)), r2(Math.min(...p)), r2(last[4])]);
+  }
+  // активність по годинах (UTC) за 7 днів
+  const hrs = Array(24).fill(0); for (const [h, row] of Object.entries(D.h)) for (const a of Object.values(row)) hrs[+h.slice(11, 13)] += a[0] + a[3];
+  const T = D.ton, tl = T.length ? T[T.length - 1][1] : null, tAt = h => { const f = T.filter(z => z[0] <= h); return f.length ? f[f.length - 1][1] : null; };
+  const t24v = tAt(H24), t3 = tAt(hk(now - 3 * 36e5));
+  const S = { upd: D.upd, hours: Object.keys(D.h).length, ton: { p: tl, d24: tl && t24v ? Math.round((tl / t24v - 1) * 1000) / 10 : null, d3: tl && t3 ? Math.round((tl / t3 - 1) * 1000) / 10 : null, s: T.slice(-48).map(z => z[1]) },
+    hrs, cols, mods: M };
+  const SF = FILE.replace(/[^\/\\]*$/, '') + 'stats.json';
+  fs.writeFileSync(SF, JSON.stringify(S));
+  console.log('stats.json', (fs.statSync(SF).size / 1024).toFixed(0), 'КБ · колекцій', cols.length, '· моделей', M.length);
+}

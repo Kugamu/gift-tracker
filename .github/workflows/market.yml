@@ -20,8 +20,15 @@ jobs:
       - name: Взяти попередні дані
         run: |
           mkdir -p d
-          if git fetch -q --depth=1 origin data 2>/dev/null; then git show FETCH_HEAD:market.json > d/market.json; else echo '{}' > d/market.json; fi
+          echo '{}' > d/market.json
+          if git fetch -q --depth=1 origin data 2>/dev/null; then git show FETCH_HEAD:market.json > d/market.json; git show FETCH_HEAD:alerts.json > d/alerts.json 2>/dev/null || true; fi
       - run: node tools/market.mjs d/market.json
+      - name: Сповіщення в Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          GS_KEY: ${{ secrets.GS_KEY }}
+        run: node tools/alerts.mjs d || true
       - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -29,6 +36,6 @@ jobs:
           cd d
           git init -q
           git checkout -q -b data
-          git add market.json
+          git add market.json stats.json; [ -f alerts.json ] && git add alerts.json
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Дані ринку"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
