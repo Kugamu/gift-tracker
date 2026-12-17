@@ -425,7 +425,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v57</p>
+<p class="ver">Подарунки · v58</p>
 </section>
 </main>
 
@@ -1096,6 +1096,7 @@ function pmOrdHTML(id){
   return o.v.slice(0,3).map((x,i)=>`<span class="${i?'':'p1'}">${fTn(x.p)}${x.m?`<small>${x.c}/${x.m}</small>`:''}</span>`).join('')}
 
 function pmAuthHTML(){const t=ptok();
+  if(!t&&!PM.edit)return `<div class="pok off"><span><i></i>Флори є · ордери вимкнені</span><button type="button" id="ptChg">Увімкнути ордери</button></div>`;
   if(t&&PM.bad&&!PM.edit)return `<div class="pok bad"><span><i></i>Ключ застарів — ордери збережені</span><button type="button" class="pri" id="ptPaste">Вставити новий</button><button type="button" id="ptChg">Як?</button></div>`;
   if(t&&!PM.bad&&!PM.edit){const d=tokDate(t);
     return `<div class="pok"><span><i></i>Ордери Portals підключено${d?' · ключ від '+d.toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'}):''}</span><button type="button" id="ptChg">Змінити</button></div>`}
@@ -1103,7 +1104,7 @@ function pmAuthHTML(){const t=ptok();
 <b>${PM.bad?'Ключ Portals застарів — встав новий':'Підключи Portals, щоб бачити ордери'}</b>
 <p>${PM.bad?'Portals відхилив ключ (вони діють обмежений час). Візьми свіжий так само, як минулого разу.':'Флори видно й так. Ордери Portals показує тільки після входу через Telegram, тому потрібен твій ключ входу. Він зберігається лише на цьому телефоні й надсилається тільки на portal-market.com.'}</p>
 <textarea id="ptIn" placeholder="query_id=…&amp;user=…&amp;auth_date=…&amp;hash=…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
-<div class="pab"><button type="button" id="ptPaste">Вставити</button><button type="button" class="pri" id="ptOk">Зберегти</button>${t?'<button type="button" id="ptDel">Вийти</button>':''}</div>
+<div class="pab"><button type="button" id="ptPaste">Вставити</button><button type="button" class="pri" id="ptOk">Зберегти</button>${t?'<button type="button" id="ptDel">Вийти</button>':'<button type="button" id="ptHide">Сховати</button>'}</div>
 <details${t?'':' open'}><summary>Як отримати ключ</summary><ol>
 <li>На комп'ютері відкрий <b>web.telegram.org/k</b>, зайди в чат <b>@portals</b> і відкрий Market.</li>
 <li>Натисни <b>F12</b> → вкладка <b>Console</b>. Встав рядок нижче й натисни Enter — ключ скопіюється. Якщо Chrome не дає вставити, спершу напиши <code>allow pasting</code>.</li>
@@ -1173,6 +1174,7 @@ $('pAuth').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.id==='ptOk')pmSave($('ptIn').value);
   else if(b.id==='ptPaste'){if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(v=>{if($('ptIn'))$('ptIn').value=v;pmSave(v)},()=>{PM.edit=true;renderMkt();toast('Не вдалося — встав вручну')});else{PM.edit=true;renderMkt();toast('Встав вручну')}}
   else if(b.id==='ptChg'){PM.edit=true;renderMkt()}
+  else if(b.id==='ptHide'){PM.edit=false;renderMkt()}
   else if(b.id==='ptDel'){localStorage.removeItem('gifts.ptok');PM.bad=false;PM.edit=false;PM.ord={};localStorage.removeItem('gifts.pord10');pmQ=[];renderMkt();toast('Ключ видалено')}
   else if(b.id==='ptCode'){(navigator.clipboard?navigator.clipboard.writeText(PCODE):Promise.reject()).then(()=>toast('Рядок скопійовано'),()=>toast('Не вдалося скопіювати'))}});
 $('pq').addEventListener('input',pmRows);
@@ -1659,6 +1661,9 @@ html.tg .mini{padding-top:6px}
 .tgs i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--up)}.tgs i.bad{background:var(--dn)}
 html.tg body{overscroll-behavior:none}
 html.tgb .sheet .x{display:none}
+</style>
+<style id="v58">
+.pok.off i{background:var(--mut)}
 </style>
 <style id="polish">
 /* ---- загальне полірування ---- */
