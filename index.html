@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Облік подарунків</title>
+<script>(function(){var s='';try{s=sessionStorage.getItem('__telegram__initParams')||''}catch(e){}if(/tgWebApp/.test(location.hash)||/tgWebAppData/.test(s))document.write('<script src="https://telegram.org/js/telegram-web-app.js?59"><\/script>')})()</script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0a0614">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0614">
@@ -421,9 +422,10 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="xb"><button class="pri" id="xc" type="button">Скопіювати мої дані</button></div>
 <textarea id="xt" placeholder="Встав сюди скопійовані дані"></textarea>
 <div class="xb"><button id="xi" type="button">Додати з поля</button></div><p id="xm"></p></details>
+<p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v56</p>
+<p class="ver">Подарунки · v57</p>
 </section>
 </main>
 
@@ -690,7 +692,42 @@ function render(){
 
 /* ---- storage: db (cloud, private) with localStorage fallback ---- */
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-function saveLocal(){LS.set('gifts.items',items);LS.set('gifts.s',S)}
+const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
+const tgOk=v=>{try{return !!(TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast(v))}catch(e){return false}};
+function hap(t){if(!TG||!tgOk('6.1'))return;try{const H=TG.HapticFeedback;t==='ok'?H.notificationOccurred('success'):t==='err'?H.notificationOccurred('error'):t==='sel'?H.selectionChanged():H.impactOccurred('light')}catch(e){}}
+if(TG){document.documentElement.classList.add('tg');
+  try{TG.ready();TG.expand()}catch(e){}
+  if(tgOk('7.7'))try{TG.disableVerticalSwipes()}catch(e){}
+  if(tgOk('6.1'))try{TG.setHeaderColor('#0a0614');TG.setBackgroundColor('#0a0614')}catch(e){}
+  if(tgOk('7.10'))try{TG.setBottomBarColor('#0a0614')}catch(e){}
+  if(tgOk('6.1'))try{document.documentElement.classList.add('tgb');TG.BackButton.onClick(()=>{const s=openS&&document.getElementById(openS),x=s&&s.querySelector('.x');if(x)x.click();else closeSheet()})}catch(e){}
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const u=a.href;if(!/^https?:/.test(u)||new URL(u).origin===location.origin)return;e.preventDefault();
+    try{/^https:\/\/t\.me\//.test(u)?TG.openTelegramLink(u):TG.openLink(u)}catch(x){location.href=u}},true)}
+
+/* ---- синхронізація через хмару Telegram (CloudStorage бота) ---- */
+const CS=TG&&tgOk('6.9')?TG.CloudStorage:null;
+const csTo=(p,d)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(d),5000))]);
+const csGet=k=>csTo(new Promise(r=>{try{CS.getItems(k,(e,v)=>r(e?null:v))}catch(x){r(null)}}),null);
+const csSet=(k,v)=>csTo(new Promise(r=>{try{CS.setItem(k,v,e=>r(!e))}catch(x){r(false)}}),false);
+const csDel=k=>new Promise(r=>{try{CS.removeItems(k,()=>r())}catch(x){r()}});
+var cloudReady=false,cloudTm=null,cloudBusy=false,cloudSt='';
+const snap=()=>{const s={...S};delete s.rate;delete s.rateAt;delete s.rateSrc;return JSON.stringify({items,S:s})};
+function cloudPush(now){if(!CS||!cloudReady)return;clearTimeout(cloudTm);cloudTm=setTimeout(async()=>{
+  if(cloudBusy){cloudPush();return}const s=snap();if(s===LS.get('gifts.csh',''))return;cloudBusy=true;
+  const t=Date.now(),P=[];for(let i=0;i<s.length;i+=3800)P.push(s.slice(i,i+3800));
+  let ok=P.length<=900;for(let i=0;ok&&i<P.length;i++)ok=await csSet('d'+i,P[i]);
+  if(ok)ok=await csSet('meta',JSON.stringify({t,n:P.length}));
+  if(ok){const o=LS.get('gifts.csn',0);if(o>P.length)await csDel(Array.from({length:o-P.length},(_,k)=>'d'+(P.length+k)));LS.set('gifts.csn',P.length);LS.set('gifts.csh',s);LS.set('gifts.ts',t);cloudSt='ok'}else cloudSt='err';
+  cloudBusy=false;cloudUI()},now?0:1200)}
+async function cloudPull(){if(!CS)return;
+  try{const m=await csGet(['meta']),meta=m&&m.meta?JSON.parse(m.meta):null;
+    if(meta&&meta.n&&meta.t>LS.get('gifts.ts',0)){const ks=Array.from({length:meta.n},(_,i)=>'d'+i),v=await csGet(ks);
+      if(v){const d=JSON.parse(ks.map(k=>v[k]||'').join(''));if(Array.isArray(d.items)){items=d.items;S={...S,...(d.S||{})};LS.set('gifts.items',items);LS.set('gifts.s',S);
+        LS.set('gifts.ts',meta.t);LS.set('gifts.csn',meta.n);LS.set('gifts.csh',snap());loadSettingsUI();render();toast('Дані підтягнуто з Telegram')}}}
+    cloudSt='ok'}catch(e){cloudSt='err'}
+  cloudReady=true;cloudPush(true);cloudUI()}
+function cloudUI(){const e=document.getElementById('tgSync');if(!e)return;e.hidden=!CS;e.innerHTML=cloudSt==='err'?'<i class="bad"></i>Хмара Telegram: не вдалося зберегти — спробую ще':'<i></i>Дані синхронізуються через Telegram'+(LS.get('gifts.ts',0)?' · '+new Date(LS.get('gifts.ts',0)).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')}
+function saveLocal(){LS.set('gifts.items',items);LS.set('gifts.s',S);cloudPush()}
 async function putItem(g){saveLocal();if(col){try{const {id,...b}=g;await col.doc(id).set(b)}catch(e){$('st').textContent='Не вдалося зберегти в хмару: '+(e&&e.code||'помилка')}}}
 async function delItem(id){saveLocal();if(col){try{await col.doc(id).delete()}catch(e){}}}
 let sT=null;
@@ -952,7 +989,7 @@ $('blog').addEventListener('click',e=>{
 $('bset').addEventListener('click',e=>{if(e.target.closest('[data-goset]'))goTab('set')});
 
 /* ---- toast ---- */
-let tT=null;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('show'),1900)}
+let tT=null;function toast(t){hap();const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('show'),1900)}
 
 /* ---- tabs + mini bar ---- */
 let heroVis=true;
@@ -1182,9 +1219,9 @@ setInterval(()=>{if(tab!=='mkt'||document.hidden||!PM.cols||!ptok()||PM.bad||ope
     if(pmQ.includes(id))return;if(!o||!o.ld&&(!o.at||Date.now()-o.at>=180000)&&(o.fail||0)<10)pmOrd(id)})},3000);
 setInterval(()=>{if((tab==='mkt'||tab==='hold'&&items.some(g=>!g.sold&&(g.slug||g.col)))&&!document.hidden&&PM.cols&&Date.now()-PM.at>=180000)pmLoad(true)},20000);
 
-function goTab(t){tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
+function goTab(t){if(t!==tab)hap('sel');tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
 
-items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();fetchRate();
+items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();fetchRate();cloudPull();cloudUI();
 if('IntersectionObserver' in window)new IntersectionObserver(es=>{heroVis=es[0].isIntersecting;upMini()},{rootMargin:'-40px 0px 0px 0px'}).observe(document.querySelector('.hero'));
 
 $('auto').addEventListener('change',e=>{S.auto=e.target.checked;rateSt='';saveSettings();renderTag();if(S.auto)fetchRate(true)});
@@ -1200,8 +1237,9 @@ $('miniAdd').onclick=()=>openForm(null);
 
 /* ---- sheets ---- */
 let prevY=0;
-function openSheet(id){if(openS)$(openS).hidden=true;prevY=window.scrollY;openS=id;document.body.classList.add('modal');$(id).hidden=false;window.scrollTo(0,0);upMini()}
+function openSheet(id){if(TG&&tgOk('6.1'))try{TG.BackButton.show()}catch(e){}hap();if(openS)$(openS).hidden=true;prevY=window.scrollY;openS=id;document.body.classList.add('modal');$(id).hidden=false;window.scrollTo(0,0);upMini()}
 function closeSheet(restore=true){if(!openS)return;const s=$(openS);openS=null;if(document.activeElement)document.activeElement.blur();
+  if(TG&&tgOk('6.1'))try{TG.BackButton.hide()}catch(e){}
   s.hidden=true;document.body.classList.remove('modal');upMini();if(restore)window.scrollTo(0,prevY)}
 function bad(el,msg){const h=$('fhint');h.textContent=msg;h.classList.add('err');toast(msg);if(el)el.focus()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
@@ -1613,6 +1651,14 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .psrt.on{background:rgba(160,123,255,.22);color:var(--ink)}
 .psrt.on[data-f="asc"] .ad,.psrt.on[data-f="desc"] .au{opacity:.35}
 .psrt.on[data-f="asc"] .au,.psrt.on[data-f="desc"] .ad{color:var(--ton);stroke:var(--ton)}
+</style>
+<style id="v57">
+html.tg .inst{display:none!important}
+html.tg .mini{padding-top:6px}
+.tgs{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card2);font-size:13px;font-weight:600;color:var(--mut)}
+.tgs i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--up)}.tgs i.bad{background:var(--dn)}
+html.tg body{overscroll-behavior:none}
+html.tgb .sheet .x{display:none}
 </style>
 <style id="polish">
 /* ---- загальне полірування ---- */
