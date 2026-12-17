@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#121214">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121214">
+<script>try{var t=JSON.parse(localStorage.getItem('gifts.theme'));if(t==='light'||t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.classList.add('light')}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -416,7 +417,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
   <div class="row"><label for="goalIn">Хочу заробити за місяць<small>прогрес видно на головній; порожньо — сховати</small></label><input class="inp" id="goalIn" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="300"><span class="sfx cs">$</span></div>
 </div>
 <h2 class="sh">Дані</h2>
-<section class="lng card"><b>Язык · Mова</b><div class="seg" id="lngSeg"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="uk">Українська</button></div></section>
+<section class="lng card"><b>Язык · Mова</b><div class="seg" id="lngSeg"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="uk">Українська</button></div><b class="thb">Тема</b><div class="seg" id="thSeg"><button type="button" data-th="dark">Темна</button><button type="button" data-th="light">Світла</button><button type="button" data-th="auto">Авто</button></div></section>
 <section class="xls card"><b>Таблиця для Excel</b><p>Усі покупки й продажі одним файлом «подарунки.csv». Надішли його собі в Telegram і на ноуті збережи в папку «Подарунки» — таблиця сама підтягне дані.</p><div class="xb"><button class="pri" id="xx" type="button">Експорт у таблицю</button></div></section>
 <details class="xfer card"><summary><span class="ib" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--tonS);color:var(--ton)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span>Резервна копія і перенесення<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
 <p>«Скопіювати» — і збережи текст у Нотатки. Щоб відновити, встав текст у поле і натисни «Додати». Однакові подарунки не задвояться.</p>
@@ -426,7 +427,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v68</p>
+<p class="ver">Подарунки · v69</p>
 </section>
 </main>
 
@@ -583,6 +584,10 @@ const MNOM=['Січень','Лютий','Березень','Квітень','Т�
 function repChart(){const cur=new Date(),M=[];for(let k=5;k>=0;k--){const d=new Date(cur.getFullYear(),cur.getMonth()-k,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');M.push({key,m:d.getMonth(),p:items.filter(g=>g.sold&&String(g.sellDate||'').slice(0,7)===key).reduce((a,g)=>a+calc(g).sold,0)})}
   if(!M.some(x=>x.p))return '';const mx=Math.max(...M.map(x=>Math.abs(x.p)))||1;
   return '<div class="rch"><span>Заробіток по місяцях</span><div class="rbars">'+M.map(x=>'<button type="button" class="rbar'+(x.key===repM?' on':'')+'" data-rk="'+x.key+'"><em class="'+cl(x.p)+'">'+(x.p?pm(x.p):'')+'</em><i class="'+(x.p<0?'neg':'')+'" style="height:'+Math.max(x.p?4:0,Math.round(Math.abs(x.p)/mx*64))+'px"></i><small>'+MNOM[x.m].slice(0,3)+'</small></button>').join('')+'</div></div>'}
+function repCum(){const Z=items.filter(g=>g.sold&&g.sellDate).sort((a,b)=>String(a.sellDate).localeCompare(String(b.sellDate)));if(Z.length<2)return '';
+  let c=0;const P=Z.map(g=>(c+=calc(g).sold)),mn=Math.min(0,...P),mx=Math.max(0,...P),W=300,H=80,sx=i=>(i/(P.length-1)*W).toFixed(1),sy=v=>(H-4-(v-mn)/((mx-mn)||1)*(H-8)).toFixed(1);
+  const pts=P.map((v,i)=>sx(i)+','+sy(v)).join(' ');
+  return `<div class="rch rcum"><span>Заробіток за весь час</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${sy(0)}" y2="${sy(0)}"/><polygon points="0,${sy(0)} ${pts} ${W},${sy(0)}"/><polyline points="${pts}"/></svg><div class="rcl"><small>${fD(Z[0].sellDate)}</small><b class="${cl(c)}">${pm(c)}</b><small>${fD(Z[Z.length-1].sellDate)}</small></div></div>`}
 function repDays(){const [y,m]=repM.split('-').map(Number),dim=new Date(y,m,0).getDate(),cur=today(),D=[];
   for(let d=1;d<=dim;d++){const key=repM+'-'+String(d).padStart(2,'0');if(key>cur)break;const s=items.filter(g=>g.sold&&String(g.sellDate||'').slice(0,10)===key);D.push({d,p:s.reduce((a,g)=>a+calc(g).sold,0),n:s.length})}
   if(!D.some(x=>x.n))return '';const mx=Math.max(...D.map(x=>Math.abs(x.p)))||1,mo=MNOM[m-1].slice(0,3),act=D.filter(x=>x.n),best=act.slice().sort((a,b)=>b.p-a.p)[0];
@@ -598,7 +603,7 @@ function renderRep(){const e=$('mrep');if(!items.length){e.innerHTML='';e.style.
   const dd=sold.filter(g=>g.date&&g.sellDate).map(daysOf).filter(x=>x!==null),avgD=dd.length?dd.reduce((a,x)=>a+x,0)/dd.length:null;
   e.innerHTML=`<div class="rh"><button type="button" class="rnav" data-rm="-1" aria-label="Попередній місяць">‹</button><b>Звіт · ${MNOM[m-1]} ${y}</b><button type="button" class="rnav" data-rm="1" aria-label="Наступний місяць" ${repM>=cur?'disabled':''}>›</button></div>
 <div class="rg"><div><span>Куплено</span><b>${bought.length}</b><small>${fTn(spentT)} TON · ${fM(spent)}</small></div><div><span>Продано</span><b>${sold.length}</b><small>${sold.length?fTn(sold.reduce((a,g)=>a+n(g.sellTon),0))+' TON':'—'}</small></div><div><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b><small>${(profT>=0?'+':'−')+fTn(Math.abs(profT))} TON${cost?' · '+pc(prof/cost*100):''}</small></div></div>
-${repChart()}${repDays()}
+${repChart()}${repDays()}${repCum()}
 ${avgD!==null?`<p class="rd">Середньо від купівлі до продажу: <b>${nf(Math.round(avgD*10)/10)} ${dWord(Math.round(avgD))}</b></p>`:''}
 ${top.length?`<div class="rt"><span>Найвигідніші угоди</span>${top.map((g,i)=>`<div class="rti"><i>${i+1}</i><em>${esc(g.name)}</em><b class="${cl(calc(g).sold)}">${pm(calc(g).sold)}</b></div>`).join('')}</div>`:'<p class="rn">У цьому місяці продажів немає</p>'}`}
 $('mrep').addEventListener('click',e=>{const k=e.target.closest('[data-rk]');if(k){repM=k.dataset.rk;renderRep();return}const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;const [y,m]=repM.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.rm),1);repM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderRep()});
@@ -655,11 +660,11 @@ ${lad}
 </article>`}
 
 function pmCc(g){if(typeof PM==='undefined'||!PM||!PM.cols||!g.slug&&!g.col)return null;const cc=PM.cols.find(x=>x.sn===(g.col||snOf(g.slug)));return cc&&cc.fl?cc:null}
-function pmPt(g){const cc=pmCc(g);return cc?fl2(listFor(cc.fl-STEP))*KN()-n(g.buyTon):null}
-function tileHTML(g){const cc=pmCc(g),[nm,no]=split(g.name),img=g.slug?NFTIMG(g.slug):g.col?'https://nft.fragment.com/gift/'+g.col+'-1.medium.jpg':'',d=daysOf(g),pt=pmPt(g);
-  return `<button type="button" class="tile" data-g="${esc(g.id)}" aria-label="${esc(g.name)}"><div class="tim"><span class="tini">${esc(ini(g.name))}</span>${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}${no?`<i class="tno">${esc(no)}</i>`:''}${d!==null?`<i class="tdy">${d} дн.</i>`:''}</div><div class="tin"><b>${esc(nm||g.name)}</b>${cc?`<span class="tfl">флор ${fTn(cc.fl)}${pmArrow(cc)}</span>`:''}<span><em>${fTn(n(g.buyTon))} TON</em>${pt!==null?`<em class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))}</em>`:''}</span></div></button>`}
+function pmPt(g){const mf=gMF(g);if(mf)return fl2(listFor(mf-STEP))*KN()-n(g.buyTon);const cc=pmCc(g);return cc?fl2(listFor(cc.fl-STEP))*KN()-n(g.buyTon):null}
+function tileHTML(g){const cc=pmCc(g),mf=gMF(g),[nm,no]=split(g.name),img=g.slug?NFTIMG(g.slug):g.col?'https://nft.fragment.com/gift/'+g.col+'-1.medium.jpg':'',d=daysOf(g),pt=pmPt(g);
+  return `<button type="button" class="tile" data-g="${esc(g.id)}" aria-label="${esc(g.name)}"><div class="tim"><span class="tini">${esc(ini(g.name))}</span>${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}${no?`<i class="tno">${esc(no)}</i>`:''}${d!==null?`<i class="tdy">${d} дн.</i>`:''}</div><div class="tin"><b>${esc(nm||g.name)}</b>${mf?`<span class="tfl">флор моделі ${fTn(mf)}</span>`:cc?`<span class="tfl">флор ${fTn(cc.fl)}${pmArrow(cc)}</span>`:''}<span><em>${fTn(n(g.buyTon))} TON</em>${pt!==null?`<em class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))}</em>`:''}</span></div></button>`}
 var gSid=null;
-function gsUpd(){const g=items.find(x=>x.id===gSid);if(!g||g.sold){gSid=null;if(openS==='gSheet')closeSheet(false);return}$('gsH').innerHTML=title(g.name);$('gsC').innerHTML=holdCard(g,!n(S.rate))}
+function gsUpd(){const g=items.find(x=>x.id===gSid);if(!g||g.sold){gSid=null;if(openS==='gSheet')closeSheet(false);return}$('gsH').innerHTML=title(g.name);$('gsC').innerHTML=holdCard(g,!n(S.rate))+gsGiftHTML(g);gsGiftLoad(g)}
 function soldCard(g){const c=calc(g),id=esc(g.id),pct=c.cost?c.sold/c.cost*100:0,tonD=n(g.sellTon)*sNf(g)-n(g.buyTon);
   return `<article class="g card">
 <div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>Продав${g.sellDate?' '+fD(g.sellDate):''} за ${fT(n(g.sellTon))}</p></div><div class="gc"><b class="${cl(c.sold)}">${pm(c.sold)}</b><span class="pct ${cl(pct)}">${pc(pct)}</span></div></div>
@@ -703,6 +708,10 @@ const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 var LANG=LS.get('gifts.lang','ru');if(LANG!=='uk')LANG='ru';
 var LOC=LANG==='ru'?'ru-RU':'uk-UA';
 document.documentElement.lang=LANG;
+var THEME=LS.get('gifts.theme','dark');
+function thApply(){const W=window.Telegram&&Telegram.WebApp,L=THEME==='light'||THEME==='auto'&&(W&&W.colorScheme?W.colorScheme==='light':matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.classList.toggle('light',L);document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=L?'#f2f3f5':'#121214');return L}
+thApply();
 const RU_P=[
 ["«Скопіювати» — і збережи текст у Нотатки. Щоб відновити, встав текст у поле і натисни «Додати». Однакові подарунки не задвояться.","«Скопировать» — и сохрани текст в Заметки. Чтобы восстановить, вставь текст в поле и нажми «Добавить». Одинаковые подарки не задвоятся."],
 ["Сервер перевіряє курс щохвилини — сповіщення прийде, навіть коли додаток закритий або телефон заблокований.","Сервер проверяет курс каждую минуту — уведомление придёт, даже когда приложение закрыто или телефон заблокирован."],
@@ -1014,6 +1023,22 @@ const RU_P=[
 ["Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.","Ставь ордер чуть выше лучшего, а потом выставляй под флор. Справа — сколько заработаешь."],
 ["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
 ["Купити","Купить"],
+["Підключи Gift Satellite у «Маркеті» — тут з’являться ордери саме на цей подарунок, флор його моделі й останні продажі.","Подключи Gift Satellite в «Маркете» — здесь появятся ордера именно на этот подарок, флор его модели и последние продажи."],
+["Ордерів, що підходять під цей подарунок, немає","Ордеров, подходящих под этот подарок, нет"],
+["Не знайшов цей подарунок у Gift Satellite.","Не нашёл этот подарок в Gift Satellite."],
+["Справа — скільки заробиш після комісії","Справа — сколько заработаешь после комиссии"],
+["Продажів цієї моделі не знайшов","Продаж этой модели не нашёл"],
+["Завантажую дані маркетів…","Загружаю данные маркетов…"],
+["Останні продажі моделі","Последние продажи модели"],
+["Продати зараз в ордер","Продать сейчас в ордер"],
+["Заробіток за весь час","Заработок за всё время"],
+["Продажів не знайшов","Продаж не нашёл"],
+["Останні продажі","Последние продажи"],
+["Флор моделі","Флор модели"],
+["флор моделі","флор модели"],
+["Модель","Модель"],
+["Світла","Светлая"],
+["Темна","Тёмная"],
 ["вище флору","выше флора"],
 ["Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш, комісію 2% уже враховано.","Покупаешь на маркете, где флор ниже всего, и сразу продаёшь в самый дорогой ордер. Справа — сколько заработаешь, комиссия 2% уже учтена."],
 ["Де купити → продати","Где купить → продать"],
@@ -1063,8 +1088,8 @@ function hap(t){if(!TG||!tgOk('6.1'))return;try{const H=TG.HapticFeedback;t==='o
 if(TG){document.documentElement.classList.add('tg');
   try{TG.ready();TG.expand()}catch(e){}
   if(tgOk('7.7'))try{TG.disableVerticalSwipes()}catch(e){}
-  if(tgOk('6.1'))try{TG.setHeaderColor('#121214');TG.setBackgroundColor('#121214')}catch(e){}
-  if(tgOk('7.10'))try{TG.setBottomBarColor('#121214')}catch(e){}
+  if(tgOk('6.1'))try{const _b=document.documentElement.classList.contains('light')?'#f2f3f5':'#121214';TG.setHeaderColor(_b);TG.setBackgroundColor(_b)}catch(e){}
+  if(tgOk('7.10'))try{TG.setBottomBarColor(document.documentElement.classList.contains('light')?'#f2f3f5':'#121214')}catch(e){}
   if(tgOk('6.1'))try{document.documentElement.classList.add('tgb');TG.BackButton.onClick(()=>{const s=openS&&document.getElementById(openS),x=s&&s.querySelector('.x');if(x)x.click();else closeSheet()})}catch(e){}
   document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const u=a.href;if(!/^https?:/.test(u)||new URL(u).origin===location.origin)return;e.preventDefault();
     try{/^https:\/\/t\.me\//.test(u)?TG.openTelegramLink(u):TG.openLink(u)}catch(x){location.href=u}},true)}
@@ -1396,7 +1421,7 @@ async function gsLoad(force){if(!gstok()||GS.ld||GS.bad)return;if(Date.now()-Mat
   try{for(const m of GSM){try{const j=await gsGet('history/floors?market='+m);const o={};for(const k in j){const v=+j[k];if(v>0){o[nk(k)]=v;GS.nm[nk(k)]=k}}GS.f[m]=o;got=true}catch(e){if(GS.bad)throw e}await w(400)}
     try{const j=await gsGet('history/collection-offers');const o={};(Array.isArray(j)?j:[]).forEach(x=>{if(!x||!x.collectionName)return;const k=nk(x.collectionName);GS.nm[k]=GS.nm[k]||x.collectionName;const r={};for(const m in x){const y=x[m];if(y&&typeof y==='object'&&+y.price>0)r[m]=+y.price}o[k]=r});GS.o=o;got=true}catch(e){if(GS.bad)throw e}
     if(got){GS.at=Date.now();LS.set('gifts.gsc',{f:GS.f,o:GS.o,nm:GS.nm,at:GS.at})}}catch(e){}
-  GS.ld=false;if(tab==='mkt')renderMkt();else if(openS==='pmSheet')pmSheetUpd()}
+  GS.ld=false;if(tab==='mkt')renderMkt();else if(openS==='pmSheet')pmSheetUpd();gsPrefetch()}
 async function gsFetch(id){let st=0,v=null;const c=(PM.cols||[]).find(x=>x.id===id)||{};
   const nm=GS.nm[nk(c.sn)]||GS.nm[nk(c.name)]||String(c.name||'').replace(/[^A-Za-z0-9]/g,'');
   try{const r=await fetch(GSAPI+'history/orders?collection='+encodeURIComponent(nm),{headers:{Authorization:'Token '+gstok()},cache:'no-store'});st=r.status;
@@ -1435,6 +1460,52 @@ function gsFormHTML(){const g=gstok();return `<div class="pauth card">
 function gsSave(v){v=String(v||'').trim().replace(/^["'`]+|["'`]+$/g,'').replace(/^token\s+/i,'').trim();
   if(!/^[A-Za-z0-9_\-.:=+/]{16,}$/.test(v)){toast('Це не схоже на ключ Gift Satellite');return}
   LS.set('gifts.gst',v);GS.bad=false;GS.a401=0;GS.at=0;GS.tr=0;PM.edit=false;for(const k in PM.ord){const o=PM.ord[k];o.at=0;o.next=0;o.fail=0;o.ld=false}pmQ=[];renderMkt();gsLoad(true);toast('Ключ збережено — завантажую ордери')}
+/* ---- Gift Satellite: модель подарунка, ордери саме на нього, флор моделі, продажі ---- */
+var GSG=LS.get('gifts.gsg',{}),GSMF={},GSQ=[],GSQr=false,GSX={},GSCS={};
+Object.assign(MKN,{getgems:'Getgems',fragment:'Fragment',marketapp:'Marketapp',major:'Major',onchain:'Onchain'});
+function gsNm(sn){return GS.nm[nk(sn)]||''}
+function gsQ(fn){return new Promise(res=>{GSQ.push([fn,res]);gsQrun()})}
+async function gsQrun(){if(GSQr)return;GSQr=true;while(GSQ.length){const [fn,res]=GSQ.shift();let v=null;try{v=await fn()}catch(e){}res(v);await new Promise(r=>setTimeout(r,550))}GSQr=false}
+function gsJ(p,body){return gsQ(async()=>{if(!gstok()||GS.bad)return null;const o={headers:{Authorization:'Token '+gstok()},cache:'no-store'};if(body){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+  const r=await fetch(GSAPI+p,o);if(r.status===401){GS.a401++;if(GS.a401>=2)GS.bad=true;return null}if(!r.ok)return null;GS.a401=0;return r.json()})}
+const gNo=g=>{const m=String(g.slug||'').match(/-(\d+)$/);return m?m[1]:''};
+async function gsInfo(g){if(!gstok()||GS.bad||!g.slug)return null;const k=g.slug.toLowerCase();if(GSG[k])return GSG[k];const nm=gsNm(snOf(g.slug));if(!nm||!gNo(g))return null;
+  const j=await gsJ('gift/by-slug/'+encodeURIComponent(nm+'-'+gNo(g)));if(j&&j.modelName){GSG[k]={nm,mo:j.modelName,bd:j.backdropName||'',sy:j.symbolName||''};LS.set('gifts.gsg',GSG);return GSG[k]}return null}
+async function gsMF(nm,m){const k=nm+'|'+m,x=GSMF[k];if(x&&Date.now()-x.at<600000)return x.v;const j=await gsJ('history/models-floors?collectionName='+encodeURIComponent(nm)+'&market='+m);if(j&&typeof j==='object'&&!Array.isArray(j)){GSMF[k]={at:Date.now(),v:j};return j}return x?x.v:null}
+function gMF(g){if(typeof GSG==='undefined'||!GSG||!gstok()||!g.slug)return null;const i=GSG[g.slug.toLowerCase()];if(!i)return null;const x=GSMF[i.nm+'|portals'],v=x&&x.v&&+x.v[i.mo];return v>0?v:null}
+async function gsPrefetch(){if(!gstok()||GS.bad||gsPrefetch.on||!Object.keys(GS.nm).length)return;gsPrefetch.on=true;let ch=false;
+  for(const g of items.filter(x=>!x.sold&&x.slug)){const i=await gsInfo(g);if(!i)continue;const b=GSMF[i.nm+'|portals'];await gsMF(i.nm,'portals');if(GSMF[i.nm+'|portals']!==b)ch=true}
+  gsPrefetch.on=false;if(ch&&tab==='hold')render();if(ch&&openS==='gSheet')gsUpd()}
+setTimeout(gsPrefetch,3000);setInterval(()=>{if(!document.hidden)gsPrefetch()},600000);
+const dAgo=t=>{const d=new Date(t);if(isNaN(d))return '';return d.toDateString()===new Date().toDateString()?hm(+d):d.toLocaleDateString(LOC,{day:'2-digit',month:'2-digit'})};
+async function gsGiftLoad(g){const id=g.id,o=GSX[id];if(!gstok()||GS.bad||!g.slug||o&&(o.ld||Date.now()-(o.at||0)<180000))return;GSX[id]={...(o||{}),ld:true};
+  const i=await gsInfo(g),R={ld:false,at:Date.now(),ord:[],mf:{},sales:[]};
+  if(i){const q='collection='+encodeURIComponent(i.nm)+'&model='+encodeURIComponent(i.mo)+(i.bd?'&backdrop='+encodeURIComponent(i.bd):'')+(i.sy?'&symbol='+encodeURIComponent(i.sy):'');
+    const j=await gsJ('history/orders?'+q);R.ord=(Array.isArray(j)?j:[]).filter(x=>x&&+x.normalizedPrice>0).map(x=>({p:+(+x.normalizedPrice).toFixed(2),mk:x.market||''}));
+    for(const m of GSM){const f=await gsMF(i.nm,m);const v=f&&+f[i.mo];if(v>0)R.mf[m]=v}
+    const s=await gsJ('history/'+encodeURIComponent(i.nm),{models:[i.mo],pageSize:8});R.sales=s&&Array.isArray(s.content)?s.content.map(z=>({p:+z.normalizedPrice,mk:z.market,bd:z.backdropName||'',t:z.soldAt})):[]}
+  else R.none=true;
+  GSX[id]=R;if(openS==='gSheet'&&gSid===id)gsUpd();if(tab==='hold')render()}
+function gsGiftHTML(g){if(!g.slug)return '';
+  if(!gstok())return `<div class="gsx card"><p class="pz">Підключи Gift Satellite у «Маркеті» — тут з’являться ордери саме на цей подарунок, флор його моделі й останні продажі.</p></div>`;
+  const x=GSX[g.id],i=GSG[g.slug.toLowerCase()];
+  if(!x||x.ld&&!x.at)return `<div class="gsx card"><p class="pz">Завантажую дані маркетів…</p></div>`;
+  if(!i)return `<div class="gsx card"><p class="pz">Не знайшов цей подарунок у Gift Satellite.</p></div>`;
+  const b=n(g.buyTon),pr=p=>fl2(p*(1-FEE())-b),pe=p=>{const v=pr(p);return `<em class="${cl(v)}">${v>=0?'+':'−'}${fTn(Math.abs(v))}</em>`};
+  let s=`<div class="gsx card"><div class="gsxh"><span>Модель</span><b>${esc(i.mo)}</b>${i.bd||i.sy?`<small>${esc([i.bd,i.sy].filter(Boolean).join(' · '))}</small>`:''}</div>`;
+  const O=(x.ord||[]).slice().sort((a,c)=>c.p-a.p);
+  s+=`<h4>Продати зараз в ордер</h4>`+(O.length?O.map((o,k)=>`<div class="gsr${k?'':' top'}"><span>${MKN[o.mk]||esc(o.mk)}</span><b>${fTn(o.p)} TON</b>${pe(o.p)}</div>`).join(''):`<p class="pz">Ордерів, що підходять під цей подарунок, немає</p>`);
+  const F=GSM.map(m=>({m,p:x.mf&&x.mf[m]})).filter(y=>y.p).sort((a,c)=>a.p-c.p);
+  if(F.length)s+=`<h4>Флор моделі</h4>`+F.map((f,k)=>`<div class="gsr${k?'':' top'}"><span>${MKN[f.m]}</span><b>${fTn(f.p)} TON</b>${pe(f.p)}</div>`).join('');
+  const Z=x.sales||[];
+  s+=`<h4>Останні продажі моделі</h4>`+(Z.length?Z.map(z=>`<div class="gsr"><span>${dAgo(z.t)}</span><small>${MKN[z.mk]||esc(z.mk||'')}${z.bd?' · '+esc(z.bd):''}</small><b>${fTn(z.p)} TON</b></div>`).join(''):`<p class="pz">Продажів цієї моделі не знайшов</p>`);
+  return s+`<p class="pft">Справа — скільки заробиш після комісії ${nf(n(S.fee))}%${x.at?' · оновлено '+hm(x.at):''}</p></div>`}
+async function gsColSales(id){const c=(PM.cols||[]).find(x=>x.id===id);if(!c||!gstok()||GS.bad)return;const k=c.sn,o=GSCS[k];if(o&&(o.ld||Date.now()-o.at<180000))return;GSCS[k]={...(o||{}),ld:true};
+  const nm=gsNm(c.sn)||String(c.name||'').replace(/[^A-Za-z0-9]/g,'');const j=await gsJ('history/'+encodeURIComponent(nm),{pageSize:10});
+  GSCS[k]={ld:false,at:Date.now(),v:j&&Array.isArray(j.content)?j.content.map(z=>({p:+z.normalizedPrice,mk:z.market,mo:z.modelName||'',t:z.soldAt})):(o&&o.v)||[]};if(openS==='pmSheet'&&pmSid===id)pmSheetUpd()}
+function gsColSalesHTML(c){if(!gstok())return '';const o=GSCS[c.sn];if(!o||!o.v&&o.ld)return '<h4 class="gsh4">Останні продажі</h4><p class="pz">Завантажую…</p>';const V=o.v||[];
+  return '<h4 class="gsh4">Останні продажі</h4><div class="gsx">'+(V.length?V.map(z=>`<div class="gsr"><span>${dAgo(z.t)}</span><small>${esc(z.mo)} · ${MKN[z.mk]||esc(z.mk||'')}</small><b>${fTn(z.p)} TON</b></div>`).join(''):'<p class="pz">Продажів не знайшов</p>')+'</div>'}
+
 
 function normTok(v){v=String(v||'').trim().replace(/^["'`]+|["'`]+$/g,'');
   const m=v.match(/tgWebAppData=([^&#\s]+)/);if(m){try{v=decodeURIComponent(m[1])}catch(e){}}
@@ -1634,7 +1705,7 @@ ${pmChart(c)}<div class="psub">${own?`У тебе ${own} ${plu(own,['подар�
 ${r?`<div class="pfl ${r.q.Pr>0?'up':'dn'}"><div><span>Став ордер</span><b>${fTn(r.O)}</b></div><div><span>Вистав за</span><b>${fTn(r.q.L)}</b><small>покупець побачить ${fTn(r.q.B)}</small></div><div><span>Заробиш</span><b>${r.q.Pr>0?'+'+fTn(r.q.Pr):'−'+fTn(Math.abs(r.q.Pr))}</b><small>${r.q.Pr>0?'з +'+nf(n(S.fee))+'% маркету':'в мінус'}</small></div></div>`:''}
 ${r?`<button type="button" class="sbtn green" id="pmsGot">Ордер спрацював — у покупки за ${fTn(r.O)} TON</button>`:''}
 <button type="button" class="sbtn" id="pmsBot">Порахувати в боті: ордер ${fTn(v[0].p)}, флор ${c.fl?fTn(c.fl):'—'}</button>`;}
-  body=gsFloorsHTML(c)+body;
+  body=gsFloorsHTML(c)+body+gsColSalesHTML(c);
   body+=`<button type="button" class="phide" id="pmsHide">${pmHide.includes(c.sn)?'Повернути в список':'Приховати колекцію'}</button>`;
   return head+body+(pmRaw[c.id]?`<details class="pdg"><summary>Що прислав Portals</summary><pre>${esc(pmRaw[c.id])}</pre></details>`:'')+(o&&o.saved?`<p class="pft">оновлено ${new Date(o.saved).toDateString()===new Date().toDateString()?hm(o.saved):new Date(o.saved).toLocaleDateString(LOC,{day:'2-digit',month:'2-digit'})+' '+hm(o.saved)}</p>`:'')}
 function pmSheetUpd(){if(openS==='pmSheet')$('pmsC').innerHTML=pmSheetHTML()}
@@ -1646,7 +1717,7 @@ $('pmsC').addEventListener('click',e=>{if(e.target.closest('#pmsHide')){const c=
   if(!e.target.closest('#pmsBot'))return;const c=(PM.cols||[]).find(x=>x.id===pmSid),o=c&&PM.ord[c.id];if(!o||!o.v||!o.v[0])return;
   pmSid=null;closeSheet(false);goTab('bot');botSay(`ордер ${String(o.v[0].p).replace('.',',')} флор ${String(c.fl).replace('.',',')}`)});
 $('plist').addEventListener('click',e=>{if(e.target.closest('a'))return;if(e.target.closest('#phb')){pmShowHid=!pmShowHid;pmRows();window.scrollTo({top:0});return}const r=e.target.closest('.pr');if(!r)return;
-  const id=r.dataset.pid;pmSid=id;{const k=pmQ.indexOf(id);if(k>0){pmQ.splice(k,1);pmQ.unshift(id)}}pmOrd(id);$('pmsC').innerHTML='';openSheet('pmSheet');pmSheetUpd()});
+  const id=r.dataset.pid;pmSid=id;{const k=pmQ.indexOf(id);if(k>0){pmQ.splice(k,1);pmQ.unshift(id)}}pmOrd(id);$('pmsC').innerHTML='';openSheet('pmSheet');pmSheetUpd();gsColSales(id)});
 setInterval(()=>{if(tab!=='mkt'||document.hidden||!PM.cols||!ptok()||PM.bad||openS)return;const vh=innerHeight+400;
   document.querySelectorAll('#plist .pr').forEach(r=>{const b=r.getBoundingClientRect();if(b.bottom<0||b.top>vh)return;const id=r.dataset.pid,o=PM.ord[id];
     if(pmQ.includes(id))return;if(!o||!o.ld&&(!o.at||Date.now()-o.at>=180000)&&(o.fail||0)<10)pmOrd(id)})},3000);
@@ -1745,6 +1816,7 @@ function csvOut(){const q=v=>{v=v==null?'':String(v);return /[;"\n\r]/.test(v)?'
     const lk=g.link||(g.slug?'https://t.me/nft/'+g.slug:'');
     return [sd?'Продано':'На руках',g.name,lk,g.date||'',r2(n(g.buyTon)),r4(n(g.buyRate)),r2(c.cost),sd?g.sellDate||'':'',sd?r2(n(g.sellTon)):'',sd?r4(n(g.sellRate)):'',sd?(g.sellMode==='top'?'0':r2(n(g.sellFee??S.fee))):'',sd?r2(n(g.sellTon)*sNf(g)*n(g.sellRate)):'',sd?r2(c.sold):'',sd&&c.cost?r2(c.sold/c.cost*100):'',d===null?'':String(d)].map(q).join(';')});
   return '\ufeff'+[H.map(q).join(';'),...L].join('\r\n')+'\r\n'}
+document.querySelectorAll('#thSeg [data-th]').forEach(b=>{b.classList.toggle('on',b.dataset.th===THEME);b.onclick=()=>{THEME=b.dataset.th;LS.set('gifts.theme',THEME);const L=thApply();document.querySelectorAll('#thSeg [data-th]').forEach(x=>x.classList.toggle('on',x.dataset.th===THEME));if(typeof TG!=='undefined'&&TG&&tgOk('6.1'))try{TG.setHeaderColor(L?'#f2f3f5':'#121214');TG.setBackgroundColor(L?'#f2f3f5':'#121214')}catch(e){}}});
 document.querySelectorAll('#lngSeg [data-lang]').forEach(b=>{b.classList.toggle('on',b.dataset.lang===LANG);b.onclick=()=>{if(b.dataset.lang===LANG)return;LS.set('gifts.lang',b.dataset.lang);location.reload()}});
 $('xx').onclick=async()=>{if(!items.length){toast('Поки немає жодного подарунка');return}
   const name='подарунки.csv',blob=new Blob([csvOut()],{type:'text/csv'});
@@ -2292,6 +2364,19 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 #list:has(>.card){display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}#list:has(>.card)>:not(.card){grid-column:1/-1}
 #plist{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:start}#plist>:not(.pr){grid-column:1/-1}.phd{display:none!important}
 }
+.gsx{padding:12px 14px;margin-top:12px}.gsx h4,.gsh4{margin:14px 0 6px;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.gsx h4:first-of-type{margin-top:10px}
+.gsxh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.gsxh span{font-size:12px;color:var(--mut)}.gsxh b{font-size:16px}.gsxh small{width:100%;color:var(--mut);font-size:12px}
+.gsr{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.gsr>span{font-weight:700}.gsr small{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsr:has(>em){grid-template-columns:1fr auto auto}.gsr em{font-style:normal;font-weight:800;min-width:56px;text-align:right}.gsr.top b{color:var(--up)}
+.rcum{margin-top:14px}.rcum svg{display:block;width:100%;height:90px;margin-top:8px}.rcum polyline{fill:none;stroke:var(--up);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.rcum polygon{fill:var(--upS);stroke:none}.rcum line{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.rcl{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;font-size:11px;color:var(--mut)}.rcl b{font-size:15px}
+.thb{display:block;font-size:15px;font-weight:800;margin:14px 0 10px}
+html.light{--ton:#c99700!important;--ton2:#c99700!important;--tonS:rgba(255,196,0,.15)!important;--bg:#f2f3f5!important;--card:#ffffff!important;--card2:#eef0f3!important;--ink:#141416!important;--mut:#6b6e76!important;--line:#e2e4e8!important;--up:#12a150!important;--dn:#e5383b!important;--upS:rgba(18,161,80,.1)!important;--dnS:rgba(229,56,59,.1)!important;--nav:#ffffff!important;--glass:#ffffff!important;--gb:#e2e4e8!important;--acc:#ffc400!important;--accInk:#151515!important;color-scheme:light}
+html.light .alb.on,html.light .bmode button.on,html.light .seg button.on,html.light .seg2 button.on,html.light .fvt button.on,html.light .pseg button.on,html.light .hero .alb.on{background:#ffffff!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important}
+html.light .inp,html.light .xfer textarea,html.light .pauth textarea,html.light .alr input,html.light .inp:focus,html.light .xfer textarea:focus,html.light .pauth textarea:focus{background:#ffffff!important;border-color:#d5d8de!important}
+html.light .hero .conf,html.light .hero .alb,html.light .mx div,html.light .ig div,html.light .vl>div,html.light .prev,html.light .alt button,html.light .chip,html.light .ga .ic,html.light .qk button{background:var(--card2)!important}
+html.light .av,html.light .tim{background:#e6e8ec!important}html.light .toast{background:#1c1d20!important;border-color:#1c1d20!important}
+html.light .nav button{color:#8a8d94!important}html.light .nav button.on{color:var(--ink)!important}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
 .gsf .ptr{padding:7px 12px!important;min-height:0!important}.gsf .ptr b{font-size:15px!important}.ptr .pq em:empty,.ptr .pq em:has(u[style="width:0%"]){display:none}
 .pok button{flex:none;min-height:34px!important;padding:0 12px!important;font-size:13px!important;white-space:nowrap}
