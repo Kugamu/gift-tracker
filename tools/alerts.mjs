@@ -12,6 +12,7 @@ st = Object.assign({ ton: 0, seen: {} }, st);
 const now = Date.now(), FEE = 0.02, sleep = ms => new Promise(r => setTimeout(r, ms));
 const f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU');
 const msgs = [];
+if (process.env.ALERT_TEST === 'true') msgs.push('Бот подключён. Буду писать, когда TON резко изменится' + (GS_KEY ? ' или появится дешёвый лот 50–500 TON.' : '. Добавь GS_KEY — буду искать и дешёвые лоты.'));
 
 // 1) курс TON різко змінився (±3% за 3 години), не частіше ніж раз на 6 годин
 if (S.ton && S.ton.d3 != null && Math.abs(S.ton.d3) >= 3 && now - st.ton > 6 * 36e5) {

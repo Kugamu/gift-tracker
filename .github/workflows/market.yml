@@ -2,7 +2,12 @@ name: Збір ринку (продажі MRKT і Portals, курс TON)
 on:
   schedule:
     - cron: '17 * * * *'   # щогодини
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Надіслати тестове повідомлення'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -28,6 +33,7 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           GS_KEY: ${{ secrets.GS_KEY }}
+          ALERT_TEST: ${{ inputs.test }}
         run: node tools/alerts.mjs d || true
       - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
         env:
