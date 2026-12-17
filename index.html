@@ -154,6 +154,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 </style>
 <section class="sum" id="sum" data-show="hold sold"></section>
 <section class="goal card" id="goal" data-show="hold sold" role="button" tabindex="0" hidden></section>
+<section class="goal card cap" id="cap" data-show="hold"></section>
 <button class="add" id="addb" type="button" data-show="hold"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Купив</button>
 <details class="calc card" data-show="hold"><summary><span class="ib"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg></span>Калькулятор ціни<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
 <div class="c2"><div><label class="lbl" for="kt">Купив за, TON</label><input class="inp" id="kt" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="0"></div><div><label class="lbl" for="kp">Хочу заробити, %</label><input class="inp" id="kp" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"></div></div>
@@ -396,6 +397,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .ver{font-size:12px;color:var(--mut);text-align:center;opacity:.7;margin-top:6px}
 </style>
 <section data-show="mkt">
+<div id="tips"></div>
 <div id="pAuth"></div>
 <div class="pstick"><div class="ptl"><input class="inp" id="pq" type="search" placeholder="Пошук подарунка" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="prf psrt" id="psrt" aria-label="Сортувати за флором"><svg class="i" viewBox="0 0 24 24"><g class="au"><path d="M8 19V5M4 9l4-4 4 4"/></g><g class="ad"><path d="M16 5v14M12 15l4 4 4-4"/></g></svg></button><button type="button" class="prf" id="prf" aria-label="Оновити"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button></div>
 <div class="pso" id="pso"></div>
@@ -427,7 +429,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v70</p>
+<p class="ver">Подарунки · v71</p>
 </section>
 </main>
 
@@ -687,7 +689,7 @@ function render(){
   $('sum').innerHTML=tab==='sold'
     ?`<div class="card"><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b></div><div class="card"><span>Продано</span><b>${sold.length}</b></div><div class="card"><span>Віддача</span><b class="${scost?cl(prof):''}">${scost?pc(prof/scost*100):'—'}</b></div>`
     :`<div class="card"><span>Вкладено</span><b>${fM(inv)}</b></div><div class="card"><span>Зміна курсу</span><b class="${n(S.rate)?cl(nowv-inv):''}">${n(S.rate)?pm(nowv-inv):'—'}</b></div><div class="card"><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b></div>`;
-  renderGoal(sold);
+  renderGoal(sold);if(typeof capHTML==='function'){renderCap(hold);if(tab==='mkt'){msLoad();renderTips()}}
   if(tab==='hold'&&typeof PM!=='undefined'&&!PM.cols&&!PM.ld&&!PM.err&&hold.some(g=>g.slug||g.col))pmLoad();
   if(tab==='bot')renderBot();
   if(tab==='mkt')renderMkt();
@@ -1023,6 +1025,45 @@ const RU_P=[
 ["Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.","Ставь ордер чуть выше лучшего, а потом выставляй под флор. Справа — сколько заработаешь."],
 ["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
 ["Купити","Купить"],
+["Поради по ринку","Советы по рынку"],
+["щойно","только что"],
+["за продажами MRKT і Portals","по продажам MRKT и Portals"],
+["хв тому","мин назад"],
+["год тому","ч назад"],
+["Завантажую статистику…","Загружаю статистику…"],
+["Для пошуку лотів потрібен ключ Gift Satellite (вставляється вгорі Маркету).","Для поиска лотов нужен ключ Gift Satellite (вставляется вверху Маркета)."],
+["Шукаю на Portals і MRKT лоти в ліквідних колекціях 50–500 TON, які коштують дешевше, ніж зазвичай продається така модель. Заробіток — після комісії","Ищу на Portals и MRKT лоты в ликвидных коллекциях 50–500 TON, которые стоят дешевле, чем обычно продаётся такая модель. Заработок — после комиссии"],
+["Знайти дешеві лоти","Найти дешёвые лоты"],
+["Шукаю…","Ищу…"],
+["по колекції","по коллекции"],
+["зазвичай","обычно"],
+["Натисни — відкриється лот. Перевір модель і фон перед покупкою. Знайдено","Нажми — откроется лот. Проверь модель и фон перед покупкой. Найдено"],
+["Зараз дешевих лотів немає — спробуй пізніше.","Сейчас дешёвых лотов нет — попробуй позже."],
+["За продажами MRKT і Portals. Ставиш ордер на колекцію за ціною зліва — його виконують, коли хтось продає дешево. Потім продаєш на тому ж маркеті за звичайною ціною (без виводу).","По продажам MRKT и Portals. Ставишь ордер на коллекцию по цене слева — его исполняют, когда кто-то продаёт дёшево. Потом продаёшь на том же маркете по обычной цене (без вывода)."],
+["продаж. за добу","продаж за сутки"],
+["спрацює ≈","сработает ≈"],
+["продаєш","продаёшь"],
+["Даних ще мало — зачекай кілька годин.","Данных пока мало — подожди несколько часов."],
+["Зміну за добу побачиш, коли збереться 2 доби даних.","Изменение за сутки увидишь, когда соберутся данные за 2 суток."],
+["Ростуть","Растут"],
+["Падають — обережно","Падают — осторожно"],
+["Найшвидше продаються (50–500)","Быстрее всего продаются (50–500)"],
+["за добу","за сутки"],
+["Тренди","Тренды"],
+["Лоти","Лоты"],
+["Години","Часы"],
+["Коли купують найбільше (твій час). Продавати краще в ці години, купувати дешевше — коли тихо.","Когда покупают больше всего (твоё время). Продавать лучше в эти часы, покупать дешевле — когда тихо."],
+["Найбільше продажів:","Больше всего продаж:"],
+["Капітал → ціль","Капитал → цель"],
+["ціль досягнута","цель достигнута"],
+["Подарунки ≈","Подарки ≈"],
+["вільні","свободно"],
+["в середньому","в среднем"],
+["Ризик:","Риск:"],
+["грошей у","денег в"],
+["— краще не більше 30% в одній колекції","— лучше не больше 30% в одной коллекции"],
+["Вільні TON","Свободно TON"],
+["Ціль, TON","Цель, TON"],
 ["вже мінус вивід","уже минус вывод"],
 ["Підключи Gift Satellite у «Маркеті» — тут з’являться ордери саме на цей подарунок, флор його моделі й останні продажі.","Подключи Gift Satellite в «Маркете» — здесь появятся ордера именно на этот подарок, флор его модели и последние продажи."],
 ["Ордерів, що підходять під цей подарунок, немає","Ордеров, подходящих под этот подарок, нет"],
@@ -1506,6 +1547,66 @@ async function gsColSales(id){const c=(PM.cols||[]).find(x=>x.id===id);if(!c||!g
   GSCS[k]={ld:false,at:Date.now(),v:j&&Array.isArray(j.content)?j.content.map(z=>({p:+z.normalizedPrice,mk:z.market,mo:z.modelName||'',t:z.soldAt})):(o&&o.v)||[]};if(openS==='pmSheet'&&pmSid===id)pmSheetUpd()}
 function gsColSalesHTML(c){if(!gstok())return '';const o=GSCS[c.sn];if(!o||!o.v&&o.ld)return '<h4 class="gsh4">Останні продажі</h4><p class="pz">Завантажую…</p>';const V=o.v||[];
   return '<h4 class="gsh4">Останні продажі</h4><div class="gsx">'+(V.length?V.map(z=>`<div class="gsr"><span>${dAgo(z.t)}</span><small>${esc(z.mo)} · ${MKN[z.mk]||esc(z.mk||'')}</small><b>${fTn(z.p)} TON</b></div>`).join(''):'<p class="pz">Продажів не знайшов</p>')+'</div>'}
+
+// ---- Поради по ринку: статистика з каналів продажів MRKT і Portals, GitHub оновлює щогодини ----
+var MSU='https://raw.githubusercontent.com/Kugamu/gift-tracker/data/stats.json',MS={d:LS.get('gifts.ms',null),at:0,ld:false},TP=LS.get('gifts.tp','ord'),SCN={st:'',v:null,at:0,run:false};
+async function msLoad(force){if(MS.ld||(!force&&Date.now()-MS.at<15*60e3))return;MS.ld=true;
+  try{const r=await fetch(MSU+'?'+Math.floor(Date.now()/6e5),{cache:'no-store'});if(r.ok){MS.d=await r.json();LS.set('gifts.ms',MS.d)}}catch(e){}
+  MS.at=Date.now();MS.ld=false;if(tab==='mkt')renderTips()}
+const msMod=()=>{const o={};if(MS.d)for(const [c,m,n,md] of MS.d.mods)if(n>=3)o[c+'|'+m]=md;return o};
+const msLiq=()=>MS.d?MS.d.cols.filter(c=>c.p>=50&&c.p<=500&&c.n24>=8):[];
+const hAgo=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?'щойно':m<60?m+' хв тому':Math.round(m/60)+' год тому'};
+const tpRow=(a,b,c,cls)=>`<div class="tpr${cls?' '+cls:''}"><span>${a}</span><small>${b}</small><b>${c}</b></div>`;
+async function scan(){if(SCN.run||!gstok())return;SCN.run=true;SCN.v=[];const L=msLiq().slice(0,10),M=msMod();let i=0;
+  for(const c of L)for(const mk of ['portals','mrkt']){i++;SCN.st=`Шукаю… ${i}/${L.length*2}`;if(tab==='mkt')renderTips();
+    const nm=gsNm(c.c)||c.c,nm2=c.c.replace(/[^A-Za-z0-9]/g,'');let j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm));if(!Array.isArray(j)&&nm2!==nm)j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm2));
+    for(const x of (Array.isArray(j)?j:[]).slice(0,20)){const p=+x.normalizedPrice,ref=M[c.c+'|'+x.modelName]||c.p,pr=fl2(ref*(1-FEE())-p);
+      if(p>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:x.link||'',own:!!M[c.c+'|'+x.modelName]})}}
+  SCN.v.sort((a,b)=>b.pr-a.pr);SCN.v=SCN.v.slice(0,15);SCN.st='';SCN.at=Date.now();SCN.run=false;if(tab==='mkt')renderTips()}
+function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажую статистику…</p>';
+  if(TP==='lot'){if(!gstok())return '<p class="tph">Для пошуку лотів потрібен ключ Gift Satellite (вставляється вгорі Маркету).</p>';
+    let h=`<p class="tph">Шукаю на Portals і MRKT лоти в ліквідних колекціях 50–500 TON, які коштують дешевше, ніж зазвичай продається така модель. Заробіток — після комісії ${nf(n(S.fee))}%.</p>
+<button type="button" class="tpb" data-scan ${SCN.run?'disabled':''}>${SCN.run?esc(SCN.st):'Знайти дешеві лоти'}</button>`;
+    if(SCN.v&&!SCN.run)h+=SCN.v.length?SCN.v.map((x,i)=>`<div class="tpr lot" data-lot="${i}"><span>${esc(x.c)}<i>${esc(x.mo)}${x.own?'':' · по колекції'}</i></span><small>${MKN[x.mk]} · ${fTn(x.p)}<br>зазвичай ${fTn(x.ref)}</small><b class="up">+${fTn(x.pr)}</b></div>`).join('')+`<p class="tpn">Натисни — відкриється лот. Перевір модель і фон перед покупкою. Знайдено ${hAgo(SCN.at)}.</p>`:'<p class="tpn">Зараз дешевих лотів немає — спробуй пізніше.</p>';
+    return h}
+  if(TP==='ord'){const L=msLiq().filter(c=>c.lo&&c.lo>=c.p*.85).map(c=>({...c,pr:fl2(c.p*(1-FEE())-c.lo)})).filter(c=>c.pr>0).sort((a,b)=>b.pr*b.n24-a.pr*a.n24).slice(0,10);
+    return `<p class="tph">За продажами MRKT і Portals. Ставиш ордер на колекцію за ціною зліва — його виконують, коли хтось продає дешево. Потім продаєш на тому ж маркеті за звичайною ціною (без виводу).</p>`+
+      (L.length?L.map(c=>`<div class="tpr"><span>${esc(c.c)}<i>${c.n24} за добу · спрацює ≈ ${Math.max(1,Math.round(c.n24*.2))} раз</i></span><small>ордер ${fTn(c.lo)}<br>продаєш ${fTn(c.p)}</small><b class="up">+${fTn(c.pr)}</b></div>`).join(''):'<p class="pz">Даних ще мало — зачекай кілька годин.</p>')}
+  if(TP==='tr'){const A=D.cols.filter(c=>c.tr!=null&&c.n24>=8&&c.p>=20),up=A.filter(c=>c.tr>=3).sort((a,b)=>b.tr-a.tr).slice(0,6),dn=A.filter(c=>c.tr<=-3).sort((a,b)=>a.tr-b.tr).slice(0,6),lq=msLiq().slice(0,8);
+    const R=c=>tpRow(esc(c.c),c.n24+' за добу',`${fTn(c.p)} <em class="${c.tr>0?'up':'dn'}">${c.tr>0?'+':''}${nf(c.tr)}%</em>`);
+    return (D.hours<30?'<p class="tph">Зміну за добу побачиш, коли збереться 2 доби даних.</p>':'')+
+      (up.length?'<h4 class="gsh4">Ростуть</h4>'+up.map(R).join(''):'')+(dn.length?'<h4 class="gsh4">Падають — обережно</h4>'+dn.map(R).join(''):'')+
+      '<h4 class="gsh4">Найшвидше продаються (50–500)</h4>'+lq.map(c=>tpRow(esc(c.c),c.n24+' за добу',fTn(c.p)+' TON')).join('')}
+  if(TP==='hr'){const off=-new Date().getTimezoneOffset()/60,H=Array(24).fill(0);D.hrs.forEach((v,h)=>H[((h+off)%24+24)%24]=v);const mx=Math.max(...H,1),best=H.map((v,h)=>[v,h]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(x=>x[1]).sort((a,b)=>a-b);
+    const t=D.ton||{};return `<p class="tph">Коли купують найбільше (твій час). Продавати краще в ці години, купувати дешевше — коли тихо.</p>
+<div class="hbars">${H.map((v,h)=>`<i style="height:${Math.max(3,v/mx*100)}%" class="${best.includes(h)?'on':''}"></i>`).join('')}</div><div class="hlab"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
+<p class="tpn">Найбільше продажів: ${best.map(h=>h+':00').join(', ')}</p>`+(t.p?tpRow('Курс TON',t.d24!=null?'за добу '+(t.d24>0?'+':'')+nf(t.d24)+'%':'',t.p+' $'):'')}
+  return ''}
+function renderTips(){const e=$('tips');if(!e)return;const D=MS.d,op=LS.get('gifts.tipsO',true);
+  e.innerHTML=`<details class="card tips"${op?' open':''}><summary>Поради по ринку<small>${D?hAgo(D.upd):''}</small><svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+<div class="seg2 tps">${[['ord','Ордери'],['lot','Лоти'],['tr','Тренди'],['hr','Години']].map(([k,t])=>`<button type="button" data-tp="${k}" class="${TP===k?'on':''}">${t}</button>`).join('')}</div>
+<div class="tpbd">${tipsBody()}</div></details>`}
+function capHTML(hold){const free=n(LS.get('gifts.free','')),G=n(LS.get('gifts.capg','500'))||500;
+  const val=g=>{const mf=typeof gMF==='function'?gMF(g):0,cc=pmCc(g);return mf||(cc&&cc.fl)||n(g.buyTon)};
+  const inv=hold.reduce((a,g)=>a+val(g),0),tot=inv+free,pct=Math.max(0,Math.min(100,tot/G*100));
+  const sold=items.filter(g=>g.sold&&g.sellDate),first=sold.reduce((a,g)=>g.sellDate<a?g.sellDate:a,today()),span=Math.max(1,Math.min(30,Math.round((new Date(today())-new Date(first))/864e5)+1));
+  const since=new Date(Date.now()-span*864e5).toISOString().slice(0,10),pd=sold.filter(g=>g.sellDate>=since).reduce((a,g)=>a+n(g.sellTon)*sNf(g)-n(g.buyTon),0)/span;
+  const by={};hold.forEach(g=>{const k=split(g.name)[0];by[k]=(by[k]||0)+val(g)});const risk=tot>0?Object.entries(by).filter(([k,v])=>v/tot>.3).sort((a,b)=>b[1]-a[1]):[];
+  const left=G-tot,eta=left>0&&pd>0?Math.ceil(left/pd):null;
+  return `<div class="gh"><span>Капітал → ціль ${fTn(G)} TON</span><span>${tot>=G?'ціль досягнута':eta?'≈ '+eta+' '+plu(eta,['день','дні','днів']):''}</span></div>
+<div class="gv"><b>${fTn(fl2(tot))} TON</b><small>/ ${fTn(G)}</small><em>${Math.round(pct)}%</em></div><div class="gbar"><i style="width:${pct}%"></i></div>
+<div class="gf">Подарунки ≈ ${fTn(fl2(inv))} · вільні ${fTn(free)} · в середньому ${pd>=0?'+':'−'}${fTn(fl2(Math.abs(pd)))} TON/день</div>
+${risk.map(([k,v])=>`<div class="crisk">Ризик: ${Math.round(v/tot*100)}% грошей у ${esc(k)} — краще не більше 30% в одній колекції</div>`).join('')}
+<div class="capi"><label>Вільні TON<input class="inp" id="capF" inputmode="decimal" autocomplete="off" placeholder="0" value="${free||''}"></label><label>Ціль, TON<input class="inp" id="capG" inputmode="decimal" autocomplete="off" value="${G}"></label></div>`}
+function renderCap(hold){const e=$('cap');if(!e||e.hidden)return;if(e.contains(document.activeElement))return;e.innerHTML=capHTML(hold)}
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='capF'||t.id==='capG'){const v=t.value.replace(',','.').replace(/[^\d.]/g,'');LS.set(t.id==='capF'?'gifts.free':'gifts.capg',v);t.blur();render()}});
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-tp],[data-scan],[data-lot],#tips summary');if(!t)return;
+  if(t.matches('#tips summary')){setTimeout(()=>LS.set('gifts.tipsO',t.parentElement.open),0);return}
+  if(t.dataset.tp){TP=t.dataset.tp;LS.set('gifts.tp',TP);renderTips();return}
+  if(t.hasAttribute('data-scan')){scan();return}
+  const x=SCN.v&&SCN.v[+t.dataset.lot];if(x&&x.link){const tg=window.Telegram&&Telegram.WebApp;if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(x.link))tg.openTelegramLink(x.link);else if(tg&&tg.openLink&&tg.initData)tg.openLink(x.link);else window.open(x.link,'_blank')}});
+setTimeout(()=>msLoad(),2500);
+
 
 
 function normTok(v){v=String(v||'').trim().replace(/^["'`]+|["'`]+$/g,'');
@@ -2377,6 +2478,14 @@ html.light .alb.on,html.light .bmode button.on,html.light .seg button.on,html.li
 html.light .inp,html.light .xfer textarea,html.light .pauth textarea,html.light .alr input,html.light .inp:focus,html.light .xfer textarea:focus,html.light .pauth textarea:focus{background:#ffffff!important;border-color:#d5d8de!important}
 html.light .hero .conf,html.light .hero .alb,html.light .mx div,html.light .ig div,html.light .vl>div,html.light .prev,html.light .alt button,html.light .chip,html.light .ga .ic,html.light .qk button{background:var(--card2)!important}
 html.light .av,html.light .tim{background:#e6e8ec!important}html.light .toast{background:#1c1d20!important;border-color:#1c1d20!important}
+.cap{cursor:default}.capi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.capi label{display:grid;gap:4px;font-size:11px;font-weight:700;color:var(--mut)}.capi .inp{height:34px!important;min-height:34px!important;font-size:14px!important;padding:0 10px!important}
+.crisk{margin-top:8px;padding:7px 10px;border-radius:8px;background:rgba(255,92,92,.12);color:var(--dn);font-size:12.5px;font-weight:700;line-height:1.3}
+.tips{padding:0!important;margin:0 0 10px}.tips summary{white-space:nowrap;display:flex;align-items:center;gap:8px;padding:12px 14px;font-weight:800;font-size:15px;list-style:none;cursor:pointer}.tips summary::-webkit-details-marker{display:none}.tips summary small{margin-left:auto;color:var(--mut);font-size:11px;font-weight:600;text-align:right}.tips .chev{width:18px;height:18px;flex:none}
+.tps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 12px 8px}.tps button{height:30px;border:0;border-radius:8px;background:var(--card2);color:var(--mut);font:inherit;font-size:12.5px;font-weight:700}
+.tpbd{padding:0 14px 12px}.tph{margin:2px 0 8px;font-size:12px;line-height:1.35;color:var(--mut)}.tpn{margin:8px 0 0;font-size:11.5px;color:var(--mut)}
+.tpr{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.tpr span{min-width:0;font-weight:700}.tpr span i{display:block;font-style:normal;font-weight:500;font-size:11px;color:var(--mut)}.tpr small{font-size:11.5px;line-height:1.3;text-align:right;color:var(--mut)}.tpr b{font-size:13.5px;text-align:right;white-space:nowrap}.tpr b em{margin-left:4px;font-style:normal;font-size:11px}.tpr.lot{cursor:pointer}
+.tpb{width:100%;height:38px;margin-bottom:6px;border:0;border-radius:10px;background:var(--acc);color:#111;font:inherit;font-size:14px;font-weight:800}.tpb[disabled]{opacity:.7}
+.hbars{display:flex;align-items:flex-end;gap:2px;height:60px;margin-top:6px}.hbars i{flex:1;border-radius:2px 2px 0 0;background:var(--card2)}.hbars i.on{background:var(--acc)}.hlab{display:flex;justify-content:space-between;margin-top:3px;font-size:10px;color:var(--mut)}
 html.light .nav button{color:#8a8d94!important}html.light .nav button.on{color:var(--ink)!important}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
 .gsf .ptr{padding:7px 12px!important;min-height:0!important}.gsf .ptr b{font-size:15px!important}.ptr .pq em:empty,.ptr .pq em:has(u[style="width:0%"]){display:none}

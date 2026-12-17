@@ -25,9 +25,9 @@ if (GS_KEY) {
   const mod = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
   const found = [];
   for (const c of liq) for (const mk of ['portals', 'mrkt']) {
-    const nm = c.c.replace(/[^A-Za-z0-9]/g, '');
     try {
-      const r = await fetch(`https://gift-satellite.dev/api/search/${mk}/${encodeURIComponent(nm)}`, { headers: { Authorization: 'Token ' + GS_KEY } });
+      let r;
+      for (const nm of [c.c, c.c.replace(/[^A-Za-z0-9]/g, '')]) { r = await fetch(`https://gift-satellite.dev/api/search/${mk}/${encodeURIComponent(nm)}`, { headers: { Authorization: 'Token ' + GS_KEY } }); if (r.ok) break; await sleep(700); }
       if (r.ok) for (const x of (await r.json()).slice(0, 15)) {
         const p = +x.normalizedPrice, ref = mod[c.c + '|' + x.modelName] || c.p, pr = ref * (1 - FEE) - p;
         if (p > 0 && pr >= Math.max(2, p * .05)) found.push({ c: c.c, mo: x.modelName, mk, p, ref, pr, slug: x.slug, link: x.link });
