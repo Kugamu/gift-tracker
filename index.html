@@ -426,7 +426,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v62</p>
+<p class="ver">Подарунки · v63</p>
 </section>
 </main>
 
@@ -583,6 +583,12 @@ const MNOM=['Січень','Лютий','Березень','Квітень','Т�
 function repChart(){const cur=new Date(),M=[];for(let k=5;k>=0;k--){const d=new Date(cur.getFullYear(),cur.getMonth()-k,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');M.push({key,m:d.getMonth(),p:items.filter(g=>g.sold&&String(g.sellDate||'').slice(0,7)===key).reduce((a,g)=>a+calc(g).sold,0)})}
   if(!M.some(x=>x.p))return '';const mx=Math.max(...M.map(x=>Math.abs(x.p)))||1;
   return '<div class="rch"><span>Заробіток по місяцях</span><div class="rbars">'+M.map(x=>'<button type="button" class="rbar'+(x.key===repM?' on':'')+'" data-rk="'+x.key+'"><em class="'+cl(x.p)+'">'+(x.p?pm(x.p):'')+'</em><i class="'+(x.p<0?'neg':'')+'" style="height:'+Math.max(x.p?4:0,Math.round(Math.abs(x.p)/mx*64))+'px"></i><small>'+MNOM[x.m].slice(0,3)+'</small></button>').join('')+'</div></div>'}
+function repDays(){const [y,m]=repM.split('-').map(Number),dim=new Date(y,m,0).getDate(),cur=today(),D=[];
+  for(let d=1;d<=dim;d++){const key=repM+'-'+String(d).padStart(2,'0');if(key>cur)break;const s=items.filter(g=>g.sold&&String(g.sellDate||'').slice(0,10)===key);D.push({d,p:s.reduce((a,g)=>a+calc(g).sold,0),n:s.length})}
+  if(!D.some(x=>x.n))return '';const mx=Math.max(...D.map(x=>Math.abs(x.p)))||1,mo=MNOM[m-1].slice(0,3),act=D.filter(x=>x.n),best=act.slice().sort((a,b)=>b.p-a.p)[0];
+  return `<div class="rch rday"><span>Заробіток по днях</span><div class="dbars" style="grid-template-columns:repeat(${dim},1fr)">${D.map(x=>`<i class="${x.p<0?'neg':''}${x.n?'':' z'}" style="height:${x.n?Math.max(3,Math.round(Math.abs(x.p)/mx*48)):2}px"></i>`).join('')}</div><div class="dbars dlab" style="grid-template-columns:repeat(${dim},1fr)">${Array.from({length:dim},(_,i)=>`<small>${i===0||(i+1)%5===0?i+1:''}</small>`).join('')}</div>
+<div class="dsum"><span>Днів з продажами: <b>${act.length}</b></span>${best&&best.p>0?`<span>Найкращий: <b>${best.d} ${mo} · ${pm(best.p)}</b></span>`:''}</div>
+<div class="dl">${act.slice().reverse().map(x=>`<div><span>${x.d} ${mo}</span><small>${x.n} ${plu(x.n,['продаж','продажі','продажів'])}</small><b class="${cl(x.p)}">${pm(x.p)}</b></div>`).join('')}</div></div>`}
 function renderRep(){const e=$('mrep');if(!items.length){e.innerHTML='';e.style.display='none';return}e.style.display='';
   const [y,m]=repM.split('-').map(Number),cur=today().slice(0,7);
   const bought=items.filter(g=>String(g.date||'').slice(0,7)===repM),sold=items.filter(g=>g.sold&&String(g.sellDate||'').slice(0,7)===repM);
@@ -592,7 +598,7 @@ function renderRep(){const e=$('mrep');if(!items.length){e.innerHTML='';e.style.
   const dd=sold.filter(g=>g.date&&g.sellDate).map(daysOf).filter(x=>x!==null),avgD=dd.length?dd.reduce((a,x)=>a+x,0)/dd.length:null;
   e.innerHTML=`<div class="rh"><button type="button" class="rnav" data-rm="-1" aria-label="Попередній місяць">‹</button><b>Звіт · ${MNOM[m-1]} ${y}</b><button type="button" class="rnav" data-rm="1" aria-label="Наступний місяць" ${repM>=cur?'disabled':''}>›</button></div>
 <div class="rg"><div><span>Куплено</span><b>${bought.length}</b><small>${fTn(spentT)} TON · ${fM(spent)}</small></div><div><span>Продано</span><b>${sold.length}</b><small>${sold.length?fTn(sold.reduce((a,g)=>a+n(g.sellTon),0))+' TON':'—'}</small></div><div><span>Заробив</span><b class="${cl(prof)}">${pm(prof)}</b><small>${(profT>=0?'+':'−')+fTn(Math.abs(profT))} TON${cost?' · '+pc(prof/cost*100):''}</small></div></div>
-${repChart()}
+${repChart()}${repDays()}
 ${avgD!==null?`<p class="rd">Середньо від купівлі до продажу: <b>${nf(Math.round(avgD*10)/10)} ${dWord(Math.round(avgD))}</b></p>`:''}
 ${top.length?`<div class="rt"><span>Найвигідніші угоди</span>${top.map((g,i)=>`<div class="rti"><i>${i+1}</i><em>${esc(g.name)}</em><b class="${cl(calc(g).sold)}">${pm(calc(g).sold)}</b></div>`).join('')}</div>`:'<p class="rn">У цьому місяці продажів немає</p>'}`}
 $('mrep').addEventListener('click',e=>{const k=e.target.closest('[data-rk]');if(k){repM=k.dataset.rk;renderRep();return}const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;const [y,m]=repM.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.rm),1);repM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderRep()});
@@ -1008,6 +1014,11 @@ const RU_P=[
 ["Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.","Ставь ордер чуть выше лучшего, а потом выставляй под флор. Справа — сколько заработаешь."],
 ["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
 ["Купити","Купить"],
+["Заробіток по днях","Заработок по дням"],
+["Днів з продажами","Дней с продажами"],
+["Найкращий","Лучший"],
+["продажів","продаж"],
+["продажі","продажи"],
 ["Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.","Сейчас видны только флоры Portals. Нажми «Включить ордера» вверху — появятся ордера и разница между маркетами."],
 ["Колекція","Коллекция"],
 ["Маркет","Маркет"],
@@ -2248,6 +2259,10 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 .gsf{margin:10px 0}.gsf .ptr span{color:var(--ink);font-weight:600}.gsa{margin:8px 0 10px;padding:10px 12px;border-radius:10px;background:var(--card2);font-size:13px;line-height:1.4}.gsa.up b{color:var(--up)}.gsa.dn b{color:var(--dn)}
 .plk{display:block;margin:10px auto 0;background:none!important;border:0!important;color:var(--mut)!important;font-size:13px!important;text-decoration:underline;min-height:0!important}
 .pso{flex-wrap:wrap}.phint{flex-basis:100%;margin:2px 2px 0;font-size:12px;line-height:1.4;color:var(--mut)}
+.rday{margin-top:14px}.dbars{display:grid;gap:2px;align-items:end;height:50px;margin-top:8px}.dbars i{display:block;border-radius:2px 2px 0 0;background:var(--up)}.dbars i.neg{background:var(--dn)}.dbars i.z{background:var(--line)}
+.dbars.dlab{height:auto;margin-top:3px}.dlab small{font-size:9px;color:var(--mut);text-align:center;overflow:visible;white-space:nowrap}
+.dsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 6px;font-size:12px;color:var(--mut)}.dsum b{color:var(--ink)}
+.dl>div{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.dl>div>span{font-weight:700}.dl small{color:var(--mut)}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
 .gsf .ptr{padding:7px 12px!important;min-height:0!important}.gsf .ptr b{font-size:15px!important}.ptr .pq em:empty,.ptr .pq em:has(u[style="width:0%"]){display:none}
 .pok button{flex:none;min-height:34px!important;padding:0 12px!important;font-size:13px!important;white-space:nowrap}
