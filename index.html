@@ -416,7 +416,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
   <div class="row"><label for="goalIn">Хочу заробити за місяць<small>прогрес видно на головній; порожньо — сховати</small></label><input class="inp" id="goalIn" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="300"><span class="sfx cs">$</span></div>
 </div>
 <h2 class="sh">Дані</h2>
-<section class="lng card"><b>Язык · Мова</b><div class="seg" id="lngSeg"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="uk">Українська</button></div></section>
+<section class="lng card"><b>Язык · Mова</b><div class="seg" id="lngSeg"><button type="button" data-lang="ru">Русский</button><button type="button" data-lang="uk">Українська</button></div></section>
 <section class="xls card"><b>Таблиця для Excel</b><p>Усі покупки й продажі одним файлом «подарунки.csv». Надішли його собі в Telegram і на ноуті збережи в папку «Подарунки» — таблиця сама підтягне дані.</p><div class="xb"><button class="pri" id="xx" type="button">Експорт у таблицю</button></div></section>
 <details class="xfer card"><summary><span class="ib" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--tonS);color:var(--ton)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span>Резервна копія і перенесення<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
 <p>«Скопіювати» — і збережи текст у Нотатки. Щоб відновити, встав текст у поле і натисни «Додати». Однакові подарунки не задвояться.</p>
@@ -426,7 +426,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v67</p>
+<p class="ver">Подарунки · v68</p>
 </section>
 </main>
 
@@ -2276,6 +2276,22 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 .arb em{font-style:normal;font-weight:600;color:var(--mut)}.arb i{font-style:normal;font-weight:700;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.arb b{font-weight:800}.arb.s b{color:var(--up)}.arb b{margin-left:auto}
 .arbp{font-size:15px;font-weight:800}.arbp.up{color:var(--up)}.arbp.dn{color:var(--dn)}.arbt{font-size:10px;color:var(--mut)}
 @media(min-width:760px){.wrap,.mini>div,.nav>div{max-width:760px!important}.sheet{max-width:640px!important}.inv{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+/* iPad лежачи: меню зліва, ширший вміст */
+@media (min-width:980px) and (orientation:landscape){
+.nav{top:0;bottom:0;right:auto!important;width:208px;border-top:0!important;border-right:1px solid var(--line)!important;padding:calc(env(safe-area-inset-top) + 18px) 10px 20px max(10px,env(safe-area-inset-left))!important}
+.nav>div{flex-direction:column;max-width:none!important;gap:4px}
+.nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;min-height:46px;padding:0 12px;font-size:15px!important;border-radius:10px}
+.nav button.on{background:var(--card)!important}
+.nav .ii{width:24px;height:24px}
+.nav em{position:static;margin-left:auto;border:0}
+.wrap{max-width:none!important;margin:0 0 0 208px;padding-left:32px!important;padding-right:32px!important;padding-bottom:40px!important}
+.mini{left:208px}.mini>div{max-width:none!important}
+.toast{left:calc(50% + 104px);bottom:28px}
+.sheet{max-width:680px!important;transform:translateX(104px)}
+.inv{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+#list:has(>.card){display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}#list:has(>.card)>:not(.card){grid-column:1/-1}
+#plist{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:start}#plist>:not(.pr){grid-column:1/-1}.phd{display:none!important}
+}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
 .gsf .ptr{padding:7px 12px!important;min-height:0!important}.gsf .ptr b{font-size:15px!important}.ptr .pq em:empty,.ptr .pq em:has(u[style="width:0%"]){display:none}
 .pok button{flex:none;min-height:34px!important;padding:0 12px!important;font-size:13px!important;white-space:nowrap}
