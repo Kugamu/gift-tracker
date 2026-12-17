@@ -427,7 +427,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v69</p>
+<p class="ver">Подарунки · v70</p>
 </section>
 </main>
 
@@ -1023,6 +1023,7 @@ const RU_P=[
 ["Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.","Ставь ордер чуть выше лучшего, а потом выставляй под флор. Справа — сколько заработаешь."],
 ["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
 ["Купити","Купить"],
+["вже мінус вивід","уже минус вывод"],
 ["Підключи Gift Satellite у «Маркеті» — тут з’являться ордери саме на цей подарунок, флор його моделі й останні продажі.","Подключи Gift Satellite в «Маркете» — здесь появятся ордера именно на этот подарок, флор его модели и последние продажи."],
 ["Ордерів, що підходять під цей подарунок, немає","Ордеров, подходящих под этот подарок, нет"],
 ["Не знайшов цей подарунок у Gift Satellite.","Не нашёл этот подарок в Gift Satellite."],
@@ -1040,7 +1041,7 @@ const RU_P=[
 ["Світла","Светлая"],
 ["Темна","Тёмная"],
 ["вище флору","выше флора"],
-["Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш, комісію 2% уже враховано.","Покупаешь на маркете, где флор ниже всего, и сразу продаёшь в самый дорогой ордер. Справа — сколько заработаешь, комиссия 2% уже учтена."],
+["Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш: комісію 2% і вивід з маркету (MRKT 0,55, Portals 0,6) уже враховано.","Покупаешь на маркете, где флор ниже всего, и сразу продаёшь в самый дорогой ордер. Справа — сколько заработаешь: комиссия 2% и вывод с маркета (MRKT 0,55, Portals 0,6) уже учтены."],
 ["Де купити → продати","Где купить → продать"],
 ["Продати","Продать"],
 ["Для «Різниці» встав ключ Gift Satellite","Для «Разницы» вставь ключ Gift Satellite"],
@@ -1409,7 +1410,7 @@ function pmKeep(){clearTimeout(pmST);pmST=setTimeout(()=>{const o={};for(const k
 var ptok=()=>LS.get('gifts.ptok','');
 /* ---- Gift Satellite: постійний ключ, ордери Portals+MRKT і флори всіх маркетів ---- */
 var gstok=()=>LS.get('gifts.gst','');
-const GSAPI='https://gift-satellite.dev/api/',GSM=['portals','mrkt','tonnel'],MKS={portals:'P',mrkt:'M',tonnel:'TN',telegram:'TG'},MKN={portals:'Portals',mrkt:'MRKT',tonnel:'Tonnel',telegram:'Telegram'};
+const GSAPI='https://gift-satellite.dev/api/',GSM=['portals','mrkt','tonnel'],WDF={mrkt:0.55,portals:0.6},MKS={portals:'P',mrkt:'M',tonnel:'TN',telegram:'TG'},MKN={portals:'Portals',mrkt:'MRKT',tonnel:'Tonnel',telegram:'Telegram'};
 const nk=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 var GS=Object.assign({f:{},o:{},nm:{},at:0},LS.get('gifts.gsc',{}),{ld:false,bad:false,a401:0});
 var ordOn=()=>gstok()&&!GS.bad||!!ptok()&&!PM.bad;
@@ -1441,11 +1442,11 @@ function gsArb(c){if(!gstok())return null;const k=nk(c.sn);let fb=null;
   const fromGS=o&&o.v&&(o.v.length?!!o.v[0].mk:!!o.gs);
   if(fromGS){if(o.v.length)ob={m:o.v[0].mk,p:o.v[0].p}}
   else{if(o&&o.v&&o.v.length)ob={m:'portals',p:o.v[0].p};const g=GS.o[k];if(g)for(const m in g)if(!ob||g[m]>ob.p)ob={m,p:g[m]}}
-  if(!fb||!ob)return null;return {fb,ob,pr:fl2(ob.p*(1-FEE())-fb.p)}}
+  if(!fb||!ob)return null;const wd=fb.m!==ob.m?(WDF[fb.m]||0):0;return {fb,ob,wd,pr:fl2(ob.p*(1-FEE())-fb.p-wd)}}
 function gsFloorsHTML(c){if(!gstok())return '';const k=nk(c.sn),R=GSM.map(m=>({m,p:GS.f[m]&&GS.f[m][k]})).filter(x=>x.p);if(!R.length)return '';
   const mn=Math.min(...R.map(x=>x.p)),a=gsArb(c);
   return `<div class="gsf"><div class="pth"><span>Маркет</span><span>Флор</span></div>${R.sort((x,y)=>x.p-y.p).map(x=>`<div class="ptr${x.p===mn?' top':''}"><span>${MKN[x.m]}</span><b>${fTn(x.p)} <small>TON</small></b></div>`).join('')}</div>`
-   +(a?`<div class="gsa ${a.pr>0?'up':'dn'}">Купити на ${MKN[a.fb.m]} за ${fTn(a.fb.p)} → продати в ордер ${MKN[a.ob.m]||a.ob.m} за ${fTn(a.ob.p)}: <b>${a.pr>0?'+':'−'}${fTn(Math.abs(a.pr))} TON</b></div>`:'')}
+   +(a?`<div class="gsa ${a.pr>0?'up':'dn'}">Купити на ${MKN[a.fb.m]} за ${fTn(a.fb.p)} → продати в ордер ${MKN[a.ob.m]||a.ob.m} за ${fTn(a.ob.p)}: <b>${a.pr>0?'+':'−'}${fTn(Math.abs(a.pr))} TON</b>${a.wd?' <small>(вже мінус вивід '+fTn(a.wd)+')</small>':''}</div>`:'')}
 function gsFormHTML(){const g=gstok();return `<div class="pauth card">
 <b>Ключ Gift Satellite</b>
 <p>Постійний ключ — вставляєш один раз. Дає ордери Portals і MRKT та флори всіх маркетів. Зберігається лише на цьому телефоні й надсилається тільки на gift-satellite.dev.</p>
@@ -1611,7 +1612,7 @@ var SUP=LS.get('gifts.sup',{});fetch('supply.json',{cache:'no-store'}).then(r=>r
 var PSO=LS.get('gifts.pso',{s:'vol',p:false}),pmHide=LS.get('gifts.phide',[]),pmShowHid=false,PH=LS.get('gifts.ph',{});
 function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&(g.slug||g.col)){const k=g.col||snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
 function pmSoUI(){const DF=PSO.s==='df'&&!!gstok(),PR=PSO.s==='pr';{const hd=document.querySelector('.phd');if(hd){hd.classList.toggle('df',DF);$('plist').classList.toggle('df',DF);[[hd.children[1],DF?'Де купити → продати':'Ордери'],[hd.children[2],DF?'Заробиш':'Флор']].forEach(([el,t])=>{if(el&&el.dataset.t!==t){el.dataset.t=t;el.textContent=t}})}}
-  const hint=!ordOn()?'Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.':DF?'Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш, комісію 2% уже враховано.':PR?'Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.':'Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.';
+  const hint=!ordOn()?'Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.':DF?'Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш: комісію 2% і вивід з маркету (MRKT 0,55, Portals 0,6) уже враховано.':PR?'Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.':'Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.';
   $('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'||PSO.s==='df'&&gstok()?'':'on'}">Топ</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Вигідні</button><button type="button" data-ps="df" class="${DF?'on':''}">Різниця</button></div><div class="pchips"><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button><button type="button" class="pchip${PSO.m?' on':''}" data-pm="1">Мої</button></div>${hint?`<p class="phint">${hint}</p>`:''}`}
 function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${SUP[c.sn]?`<em class="psup">${SUP[c.sn].toLocaleString(LOC)} шт.</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
 function pmRows(){

@@ -1,0 +1,34 @@
+name: Збір ринку (продажі MRKT і Portals, курс TON)
+on:
+  schedule:
+    - cron: '17 * * * *'   # щогодини
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: market
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Взяти попередні дані
+        run: |
+          mkdir -p d
+          if git fetch -q --depth=1 origin data 2>/dev/null; then git show FETCH_HEAD:market.json > d/market.json; else echo '{}' > d/market.json; fi
+      - run: node tools/market.mjs d/market.json
+      - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd d
+          git init -q
+          git checkout -q -b data
+          git add market.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Дані ринку"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
