@@ -9,6 +9,10 @@ on:
         description: 'Надіслати тестове повідомлення'
         type: boolean
         default: false
+      dry:
+        description: 'Лише перевірка: нічого не надсилати'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -35,6 +39,7 @@ jobs:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           GS_KEY: ${{ secrets.GS_KEY }}
           ALERT_TEST: ${{ inputs.test }}
+          DRY: ${{ inputs.dry }}
         run: node tools/alerts.mjs d || true
       - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
         env:
