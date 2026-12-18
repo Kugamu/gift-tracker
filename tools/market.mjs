@@ -1,7 +1,7 @@
 // Збирач ринку: раз на годину читає публічні канали продажів MRKT і Portals та курс TON.
 // Зберігає: продажі 20–1000 TON за 7 днів (детально), погодинні підсумки всіх колекцій за 7 днів, курс TON за 14 днів.
 import fs from 'node:fs';
-import { learn } from './learn.mjs';
+import { learnAll } from './learn.mjs';
 import { blackStats } from './black.mjs';
 
 const FILE = process.argv[2] || 'market.json';
@@ -146,7 +146,7 @@ console.log('додано детальних продажів', added, '· вс�
   const t24v = tAt(H24), t3 = tAt(hk(now - 3 * 36e5));
   const S = { upd: D.upd, hours: Object.keys(D.h).length, ton: { p: tl, d24: tl && t24v ? Math.round((tl / t24v - 1) * 1000) / 10 : null, d3: tl && t3 ? Math.round((tl / t3 - 1) * 1000) / 10 : null, s: T.slice(-48).map(z => z[1]) },
     hrs, cols, mods: M, mb: MB, ...blackStats(D) };
-  try { S.learn = learn(D); console.log('навчання', JSON.stringify(S.learn.gate), '· порад', S.learn.tips.length); } catch (e) { console.log('навчання не вдалося', e.message); }
+  try { S.learn = learnAll(D); console.log('навчання', JSON.stringify(S.learn.gates), '· порад', S.learn.tips.length); } catch (e) { console.log('навчання не вдалося', e.message); }
   const SF = FILE.replace(/[^\/\\]*$/, '') + 'stats.json';
   fs.writeFileSync(SF, JSON.stringify(S));
   console.log('stats.json', (fs.statSync(SF).size / 1024).toFixed(0), 'КБ · колекцій', cols.length, '· моделей', M.length);

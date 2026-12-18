@@ -55,8 +55,9 @@ export function learn(D, C = CFG) {
   };
   // 3) чесна перевірка: порада о t обрана лише за тим, що було відомо до t
   const tips = [], all = { n: 0, fill: 0, win: 0, sum: 0, pct: 0 }, gate = { ...all };
-  // «перевірена» колекція: щонайменше 3 спрацьовані ордери, ≥60% у плюс і плюс у середньому
-  const good = a => a.length >= 3 && a.filter(x => x > 0).length / a.length >= .6 && a.reduce((s, x) => s + x, 0) > 0;
+  // «перевірена» колекція: від 8 спрацьованих ордерів, ≥80% у плюс, плюс у середньому й за останні 4 —
+  // слабше правило (3 і 60%) не витримало просідання ринку 17 грудня
+  const sum = a => a.reduce((s, x) => s + x, 0), good = a => a.length >= 8 && a.filter(x => x > 0).length / a.length >= .8 && sum(a) > 0 && sum(a.slice(-4)) > 0;
   for (const k in per) {
     const past = []; // [коли стало відомо, результат]
     const R = per[k]; if (!R.length) continue; const h = { n: 0, fill: 0, win: 0, sum: 0, pct: 0, hrs: [] };
@@ -74,8 +75,15 @@ export function learn(D, C = CFG) {
   return { at: new Date(end * 6e4).toISOString(), from: new Date(beg * 6e4).toISOString(), all: { ...all, sum: r2(all.sum), pct: r2(all.pct) }, gate: { ...gate, sum: r2(gate.sum), pct: r2(gate.pct) }, tips };
 }
 
+// Дешеві (25–50 TON) і дорожчі (50–500) колекції вчаться окремо: поводяться вони по-різному
+export function learnAll(D) {
+  const a = learn(D, { ...CFG, LO: 25, HI: 49.99 }), b = learn(D), add = k => Object.fromEntries(Object.keys(b[k]).map(z => [z, r2(a[k][z] + b[k][z])]));
+  const key = x => x.c + '|' + x.m, have = new Set(b.tips.map(key));
+  return { ...b, all: add('all'), gate: add('gate'), gates: [a.gate, b.gate], tips: [...b.tips, ...a.tips.filter(x => !have.has(key(x)))] };
+}
+
 if (process.argv[1] && process.argv[1].endsWith('learn.mjs')) {
-  const L = learn(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')));
-  console.log(L.from, '→', L.at, 'усі', L.all, 'перевірені', L.gate);
+  const L = learnAll(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')));
+  console.log(L.from, '→', L.at, 'усі', L.all, 'перевірені', L.gate, L.gates);
   console.table(L.tips.sort((a, b) => (b.avg ?? -9) * b.f - (a.avg ?? -9) * a.f).slice(0, 30));
 }
