@@ -37,7 +37,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Manrope,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:absolute;inset:0 0 auto;height:420px;z-index:-1;pointer-events:none;background:radial-gradient(90% 70% at 50% -20%,rgba(0,152,234,.22),transparent 70%)}
 body.lock{overflow:hidden}
-.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) max(16px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:560px;margin:0 auto;padding:calc(var(--sat) + 14px) max(16px,env(safe-area-inset-right)) calc(110px + var(--sab)) max(16px,env(safe-area-inset-left))}
 input,select,button,textarea{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;border-radius:14px;border:0;padding:0 16px;font-weight:700;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s,opacity .12s,background-color .2s}
 button:active{transform:scale(.97);opacity:.85}
@@ -58,7 +58,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 <body>
 
 <style>
-.mini{position:fixed;z-index:20;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 6px) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--nav);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line);transform:translateY(-105%);transition:transform .25s;visibility:hidden}
+.mini{position:fixed;z-index:20;top:0;left:0;right:0;padding:calc(var(--sat) + 6px) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--nav);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line);transform:translateY(-105%);transition:transform .25s;visibility:hidden}
 .mini.show{transform:none;visibility:visible}
 .mini>div{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:8px}
 .mini #miniR{flex:1;justify-content:flex-start;background:transparent;padding:0 4px;font-weight:600;color:var(--mut);font-size:15px}
@@ -429,12 +429,12 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v74</p>
+<p class="ver">Подарунки · v75</p>
 </section>
 </main>
 
 <style>
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--nav);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--nav);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-right)) calc(6px + var(--sab)) max(6px,env(safe-area-inset-left))}
 .nav>div{display:flex;max-width:560px;margin:0 auto}
 .nav button{flex:1;position:relative;flex-direction:column;gap:3px;min-height:56px;padding:2px;background:transparent;color:var(--mut);font-size:10.5px;font-weight:700;border-radius:14px;white-space:nowrap}
 .nav button:active{transform:scale(.94)}
@@ -457,7 +457,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <style>
 /* форми — звичайна сторінка (не position:fixed): на iPhone з відкритою клавіатурою fixed-шторки «з'їдають» натискання */
 .sbg{display:none!important}
-.sheet{position:relative;width:calc(100% - max(24px,env(safe-area-inset-left) + env(safe-area-inset-right)));max-width:560px;margin:calc(env(safe-area-inset-top) + 14px) auto calc(24px + env(safe-area-inset-bottom));background:var(--card);border-radius:28px;padding:18px;box-shadow:var(--sh);border:1px solid var(--line);animation:sheetIn .3s cubic-bezier(.2,.9,.2,1) both}
+.sheet{position:relative;width:calc(100% - max(24px,env(safe-area-inset-left) + env(safe-area-inset-right)));max-width:560px;margin:calc(var(--sat) + 14px) auto calc(24px + var(--sab));background:var(--card);border-radius:28px;padding:18px;box-shadow:var(--sh);border:1px solid var(--line);animation:sheetIn .3s cubic-bezier(.2,.9,.2,1) both}
 @keyframes sheetIn{from{opacity:0;transform:translateY(28px)}}
 body.modal main,body.modal .nav,body.modal .mini{display:none!important}
 .grab{display:none}
@@ -474,7 +474,7 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
 .prev span{font-size:13px;font-weight:700;color:var(--mut)}
 .prev b{display:block;font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .prev small{font-size:14px;font-weight:600;color:var(--mut)}
-.toast{position:fixed;z-index:40;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:99px;font-weight:700;font-size:15px;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;transition:opacity .2s,transform .25s;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+.toast{position:fixed;z-index:40;left:50%;bottom:calc(86px + var(--sab));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:99px;font-weight:700;font-size:15px;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;transition:opacity .2s,transform .25s;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 <div class="sbg" id="sbg" hidden></div>
@@ -1129,6 +1129,8 @@ const tgOk=v=>{try{return !!(TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast(v))}ca
 function hap(t){if(!TG||!tgOk('6.1'))return;try{const H=TG.HapticFeedback;t==='ok'?H.notificationOccurred('success'):t==='err'?H.notificationOccurred('error'):t==='sel'?H.selectionChanged():H.impactOccurred('light')}catch(e){}}
 if(TG){document.documentElement.classList.add('tg');
   try{TG.ready();TG.expand()}catch(e){}
+  // планшет: на весь екран (на телефоні вікно й так майже повне)
+  if(tgOk('8.0')&&/^(ios|android)/.test(TG.platform||'')&&Math.min(screen.width,screen.height)>=700)try{if(!TG.isFullscreen)TG.requestFullscreen()}catch(e){}
   if(tgOk('7.7'))try{TG.disableVerticalSwipes()}catch(e){}
   if(tgOk('6.1'))try{const _b=document.documentElement.classList.contains('light')?'#f2f3f5':'#121214';TG.setHeaderColor(_b);TG.setBackgroundColor(_b)}catch(e){}
   if(tgOk('7.10'))try{TG.setBottomBarColor(document.documentElement.classList.contains('light')?'#f2f3f5':'#121214')}catch(e){}
@@ -2238,7 +2240,7 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .pok.bad i{background:var(--dn)}
 .pok.bad{gap:8px}.pok.bad button.pri{background:var(--ton);color:#fff}
 #plist.pbad .po span{opacity:.55}
-.pstick{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;margin:0 -16px;padding:8px 16px 0;background:var(--bg,#0d0a16)}
+.pstick{position:sticky;top:var(--sat);z-index:6;margin:0 -16px;padding:8px 16px 0;background:var(--bg,#0d0a16)}
 .pchips{display:flex;gap:6px}
 .isr{margin-bottom:10px}
 .inone{padding:24px 0;text-align:center;color:var(--mut);font-size:14px}
@@ -2322,6 +2324,7 @@ main [data-show]:not([hidden]){animation:fadeUp .28s ease both}
 .lbl{font-weight:700}
 </style>
 <style id="flat">
+:root{--sat:max(env(safe-area-inset-top,0px),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));--sab:max(env(safe-area-inset-bottom,0px),calc(var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px)))}
 /* ТЕМА: проста пласка, темно-сіра з жовтим акцентом */
 :root,html{--ton:#ffd23f;--ton2:#ffd23f;--tonS:rgba(255,210,63,.12);
   --bg:#121214;--card:#1c1d20;--card2:#25262a;--ink:#f2f2f3;--mut:#8e9096;--line:#2c2d32;
@@ -2452,7 +2455,7 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 @media(min-width:760px){.wrap,.mini>div,.nav>div{max-width:760px!important}.sheet{max-width:640px!important}.inv{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
 /* iPad лежачи: меню зліва, ширший вміст */
 @media (min-width:980px) and (orientation:landscape){
-.nav{top:0;bottom:0;right:auto!important;width:208px;border-top:0!important;border-right:1px solid var(--line)!important;padding:calc(env(safe-area-inset-top) + 18px) 10px 20px max(10px,env(safe-area-inset-left))!important}
+.nav{top:0;bottom:0;right:auto!important;width:208px;border-top:0!important;border-right:1px solid var(--line)!important;padding:calc(var(--sat) + 18px) 10px 20px max(10px,env(safe-area-inset-left))!important}
 .nav>div{flex-direction:column;max-width:none!important;gap:4px}
 .nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;min-height:46px;padding:0 12px;font-size:15px!important;border-radius:10px}
 .nav button.on{background:var(--card)!important}
@@ -2465,6 +2468,7 @@ body::before,body::after,.g::after,.hero::before,.hero::after,.bhero::before,.bh
 .inv{grid-template-columns:repeat(6,minmax(0,1fr))!important}
 #list:has(>.card){display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}#list:has(>.card)>:not(.card){grid-column:1/-1}
 #plist{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:start}#plist>:not(.pr){grid-column:1/-1}.phd{display:none!important}
+.tpbd{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.tpbd>:not(.tpr){grid-column:1/-1}.tps{max-width:520px}
 }
 .gsx{padding:12px 14px;margin-top:12px}.gsx h4,.gsh4{margin:14px 0 6px;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.gsx h4:first-of-type{margin-top:10px}
 .gsxh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.gsxh span{font-size:12px;color:var(--mut)}.gsxh b{font-size:16px}.gsxh small{width:100%;color:var(--mut);font-size:12px}
