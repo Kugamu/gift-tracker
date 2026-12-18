@@ -29,13 +29,14 @@ if (GS_KEY) {
   load = await gs('filters-load');
   console.log('ажіотаж: колекцій', load ? Object.keys(load).length : 'немає даних');
   if (load) {
-    const cols = [...new Set((S.bk || []).filter(x => x[3] >= 50 && x[3] <= 800).map(x => x[0]))], hit = []; let seen = 0, low = 0;
+    const cols = [...new Set((S.bk || []).filter(x => x[3] >= 50 && x[3] <= 800).map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
     for (const c of cols) {
       const nm = Object.keys(load).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, '');
       const res = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent('Black,Onyx Black'))));
       for (const x of res.flat()) {
         const p = x && +x.normalizedPrice; if (!(p > 0 && p <= 500) || !isBlack(x.backdropName)) continue; seen++;
         const ref = blackRef(S, c, x.modelName, x.backdropName); if (!ref) continue;
+        if (DRY) { const h = heat(load, c, x.modelName); if (h) near.push([c, x.modelName, x.backdropName, x.market, p, ref.p, ref.own ? 'мод' : 'кол', h.n, +h.avg.toFixed(1), p / ref.p]); }
         const pr = ref.p * (1 - FEE) - p; if (pr < Math.max(3, p * .07)) continue;
         const h = heat(load, c, x.modelName); if (!h || h.n < h.avg) { low++; continue; }
         hit.push({ c, x, p, ref, pr, h });
@@ -43,6 +44,7 @@ if (GS_KEY) {
       await sleep(600);
     }
     console.log('чорний фон: колекцій', cols.length, '· лотів', seen, '· дешеві, але без ажіотажу', low, '· знайдено', hit.length);
+    if (DRY) { for (const z of near.filter(z => z[7] >= z[8]).sort((x, y) => x[9] - y[9]).slice(0, 25)) console.log('близько', z.slice(0, 9).join(' | '), '×' + z[9].toFixed(2)); }
     let sent = 0;
     for (const { c, x, p, ref, pr, h } of hit.sort((a, b) => b.pr / b.p - a.pr / a.p)) {
       console.log('чорний', c, '|', x.modelName, '|', x.backdropName, '|', x.market, p, '→', ref.p, '(' + ref.n + (ref.own ? ' модель)' : ' колекція)'), 'ажіотаж', h.n, 'сер', h.avg.toFixed(1), 'місце', h.place + '/' + h.of);
@@ -86,6 +88,11 @@ if (DRY && load) {
   const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), hi = [], lo = [], med = a => a.sort((x, y) => x - y)[a.length >> 1];
   for (const x of D.s) { const b = D.bds[x[5]]; if (!isBlack(b)) continue; const r = S.bk.find(z => z[0] === D.cols[x[2]] && z[1] === b), h = heat(load, D.cols[x[2]], D.mods[x[3]]); if (r && h) (h.n >= h.avg ? hi : lo).push(x[4] / r[4]); }
   console.log('чорні продажі: ажіотаж ≥ середнього', hi.length, 'ціна ×' + med(hi)?.toFixed(2), '| нижче', lo.length, '×' + med(lo)?.toFixed(2), 'від медіани');
+  { const miss = {}; let ok = 0, no = 0; const B = {};
+    for (const x of D.s) { const b = D.bds[x[5]], c = D.cols[x[2]], m = D.mods[x[3]]; if (!isBlack(b)) continue; const key = Object.keys(load).find(k => nk(k) === nk(c)); if (!key) { miss['кол ' + c] = 1; continue; } const f = Object.keys(load[key].byModel || {}).some(k => nk(k) === nk(m)); f ? ok++ : (no++, miss[c + '/' + m] = 1);
+      const r = S.bk.find(z => z[0] === c && z[1] === b), h = heat(load, c, m); if (r && h) { const q = h.n / h.avg, g = q === 0 ? '0' : q < .5 ? '<0.5' : q < 1 ? '<1' : q < 1.5 ? '<1.5' : q < 2 ? '<2' : '2+'; (B[g] ||= []).push(x[4] / r[4]); } }
+    console.log('назви моделей: знайдено', ok, 'ні', no, Object.keys(miss).slice(0, 12).join('; '));
+    for (const g in B) { const v = B[g].sort((x, y) => x - y), q = p => v[Math.floor(v.length * p)].toFixed(2); console.log('ажіотаж/середній', g, 'n', v.length, 'p10', q(.1), 'p25', q(.25), 'мед', q(.5), 'p75', q(.75)); } }
   console.log('приклад', JSON.stringify(load[Object.keys(load)[0]]).slice(0, 300));
 }
 for (const text of msgs) {
