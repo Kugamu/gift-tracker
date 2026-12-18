@@ -32,7 +32,7 @@ export function heatFactors(D, S, load) {
   return g.map((v, i) => { v.sort((a, b) => a - b); return v.length >= 30 ? [STEPS[i], v.length, Math.round(v[Math.floor(v.length * .25)] * 100) / 100, Math.round(v[v.length >> 1] * 100) / 100] : [STEPS[i], v.length, 1, 1]; });
 }
 
-// Опорна ціна. Головне — реальні продажі цієї ж моделі на цьому ж фоні: від 3 — їх медіана, 1–2 — не вище за них.
+// Опорна ціна. Головне — реальні продажі цієї ж моделі на цьому ж фоні: від 3 — їх медіана; 1–2 замало, тож беремо нижчу з цін: їх медіана або звичайна ціна чорного в колекції.
 // Якщо таких не було — медіана чорного × множник за ажіотаж, але не вище верхньої чверті чорних цієї колекції:
 // надбавка за ажіотаж є не в кожній колекції.
 export function blackRef(S, hf, h, col, model, bd) {
@@ -41,15 +41,15 @@ export function blackRef(S, hf, h, col, model, bd) {
   if (!c || !h || !h.avg) return null;
   const f = hf.find(z => h.n / h.avg >= z[0]); if (!f) return null;
   const top = Math.min(c[4] * Math.max(1, f[2]), c[5]);
-  return a ? { p: Math.min(a[5], Math.max(top, a[4])), n: a[3], own: true } : { p: Math.round(top * 100) / 100, n: c[2], own: false };
+  return a ? { p: Math.round(Math.min(a[4], top) * 100) / 100, n: a[3], own: true } : { p: Math.round(top * 100) / 100, n: c[2], own: false };
 }
 
 // Чи влучає прогноз: для кожного продажу чорного з ажіотажем рахуємо опорну ціну лише з попередніх продажів
 export function backtest(D, load, hf) {
-  const s = D.s.filter(x => isBlack(D.bds[x[5]])).sort((a, b) => a[0] - b[0]), out = { own: [], col: [] };
+  const s = D.s.filter(x => isBlack(D.bds[x[5]])).sort((a, b) => a[0] - b[0]), out = { own3: [], own12: [], col: [] };
   for (let i = Math.floor(s.length / 2); i < s.length; i++) {
     const x = s[i], c = D.cols[x[2]], m = D.mods[x[3]], bd = D.bds[x[5]], h = heat(load, c, m); if (!h || !h.avg || h.n < h.avg) continue;
-    const r = blackRef(blackStats({ ...D, s: s.slice(0, i).filter(z => z[2] === x[2] && z[5] === x[5]) }), hf, h, c, m, bd); if (r) out[r.own ? 'own' : 'col'].push(x[4] / r.p);
+    const r = blackRef(blackStats({ ...D, s: s.slice(0, i).filter(z => z[2] === x[2] && z[5] === x[5]) }), hf, h, c, m, bd); if (r) out[r.own ? (r.n >= 3 ? 'own3' : 'own12') : 'col'].push(x[4] / r.p);
   }
   return Object.fromEntries(Object.entries(out).map(([k, v]) => { v.sort((a, b) => a - b); const q = p => v.length ? Math.round(v[Math.floor(v.length * p)] * 100) / 100 : null; return [k, { n: v.length, p10: q(.1), p25: q(.25), med: q(.5), above95: v.length ? Math.round(v.filter(z => z >= .95).length / v.length * 100) : null }]; }));
 }
