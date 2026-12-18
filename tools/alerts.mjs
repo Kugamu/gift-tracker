@@ -1,7 +1,7 @@
 // Сповіщення в Telegram від твого бота. Працює тільки якщо в Settings → Secrets репозиторію є BOT_TOKEN і CHAT_ID.
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
-import { nk, isBlack, heat, blackRef, heatFactors } from './black.mjs';
+import { nk, isBlack, heat, blackRef, heatFactors, backtest } from './black.mjs';
 
 const [, , DIR = 'd'] = process.argv;
 const { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env;
@@ -29,7 +29,8 @@ if (GS_KEY) {
   load = await gs('filters-load');
   console.log('ажіотаж: колекцій', load ? Object.keys(load).length : 'немає даних');
   if (load) {
-    hf = heatFactors(JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), S, load);
+    const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); hf = heatFactors(D, S, load);
+    if (DRY) console.log('перевірка прогнозу (ціна продажу / прогноз)', JSON.stringify(backtest(D, load, hf)));
     console.log('множники ажіотажу [рази від середнього, продажів, p25, медіана]', JSON.stringify(hf));
     S.hf = hf; fs.writeFileSync(DIR + '/stats.json', JSON.stringify(S)); // лише множники — для пошуку в додатку
     const cols = [...new Set((S.bk || []).filter(x => x[3] >= 50 && x[3] <= 800).map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
@@ -53,7 +54,7 @@ if (GS_KEY) {
     for (const { c, x, p, ref, pr, h } of hit.sort((a, b) => b.pr / b.p - a.pr / a.p)) {
       console.log('чорний', c, '|', x.modelName, '|', x.backdropName, '|', x.market, p, '→', ref.p, '(' + ref.n + (ref.own ? ' модель)' : ' колекція)'), 'ажіотаж', h.n, 'сер', h.avg.toFixed(1), 'місце', h.place + '/' + h.of);
       const k = 'b' + x.slug + '@' + p; if (st.seen[k] || sent >= 5) continue; sent++; if (!DRY) st.seen[k] = now;
-      msgs.push(`Чёрный фон: ${c} · ${x.modelName} · ${x.backdropName}\n${MKN[x.market] || x.market} за ${f2(p)} TON, ${ref.own ? 'такую модель на этом фоне продают по' : 'популярные модели на этом фоне — от'} ${f2(ref.p)} (продаж: ${ref.n})\nАжиотаж: ${h.n} — в среднем по коллекции ${f2(Math.round(h.avg * 10) / 10)}, место ${h.place} из ${h.of}\nЗаработок ≈ +${f2(pr)} TON${x.link ? '\n' + x.link : ''}`);
+      msgs.push(`Чёрный фон: ${c} · ${x.modelName} · ${x.backdropName}\n${MKN[x.market] || x.market} за ${f2(p)} TON, ${ref.own ? 'такую модель на этом фоне продают по' : 'эту модель на чёрном ещё не продавали, другие — до'} ${f2(ref.p)} (продаж: ${ref.n})\nАжиотаж: ${h.n} — в среднем по коллекции ${f2(Math.round(h.avg * 10) / 10)}, место ${h.place} из ${h.of}\nЗаработок ≈ +${f2(pr)} TON${x.link ? '\n' + x.link : ''}`);
     }
   }
 }
