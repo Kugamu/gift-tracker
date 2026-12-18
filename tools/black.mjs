@@ -21,8 +21,19 @@ export function heat(load, col, model) {
   return { n, avg: v.reduce((a, b) => a + b, 0) / v.length, place: v.filter(x => x > n).length + 1, of: v.length };
 }
 
-// Опорна ціна: та сама модель на тому ж фоні (≥3 продажі), інакше дешева чверть чорних продажів колекції
-export function blackRef(S, col, model, bd) {
+// Вчимось, наскільки дорожче продають модель залежно від ажіотажу (у скільки разів він вищий за середній по колекції).
+// Множник — нижня чверть: 75% таких продажів були дорожчі. Лише від 30 продажів у групі.
+export const STEPS = [2, 1.5, 1];
+export function heatFactors(D, S, load) {
+  const g = STEPS.map(() => []), memo = {};
+  for (const x of D.s) { const b = D.bds[x[5]]; if (!isBlack(b)) continue; const c = D.cols[x[2]], r = S.bk.find(z => z[0] === c && z[1] === b); if (!r) continue;
+    const k = x[2] + '|' + x[3], h = memo[k] === undefined ? (memo[k] = heat(load, c, D.mods[x[3]])) : memo[k]; if (!h || !h.avg) continue; const i = STEPS.findIndex(t => h.n / h.avg >= t); if (i >= 0) g[i].push(x[4] / r[4]); }
+  return g.map((v, i) => { v.sort((a, b) => a - b); return v.length >= 30 ? [STEPS[i], v.length, Math.round(v[Math.floor(v.length * .25)] * 100) / 100, Math.round(v[v.length >> 1] * 100) / 100] : [STEPS[i], v.length, 1, 1]; });
+}
+
+// Опорна ціна: та сама модель на тому ж фоні (≥3 продажі), інакше медіана чорного в колекції × множник за ажіотаж
+export function blackRef(S, hf, h, col, model, bd) {
   const a = (S.bm || []).find(x => x[0] === col && nk(x[1]) === nk(model) && nk(x[2]) === nk(bd)); if (a) return { p: a[4], n: a[3], own: true };
-  const c = (S.bk || []).find(x => x[0] === col && nk(x[1]) === nk(bd)); return c ? { p: c[3], n: c[2], own: false } : null;
+  const c = (S.bk || []).find(x => x[0] === col && nk(x[1]) === nk(bd)); if (!c || !h || !h.avg) return null;
+  const f = hf.find(z => h.n / h.avg >= z[0]); return f ? { p: c[4] * Math.max(1, f[2]), n: c[2], own: false } : null;
 }

@@ -1,7 +1,7 @@
 // Сповіщення в Telegram від твого бота. Працює тільки якщо в Settings → Secrets репозиторію є BOT_TOKEN і CHAT_ID.
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
-import { nk, isBlack, heat, blackRef } from './black.mjs';
+import { nk, isBlack, heat, blackRef, heatFactors } from './black.mjs';
 
 const [, , DIR = 'd'] = process.argv;
 const { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env;
@@ -24,32 +24,36 @@ if (S.ton && S.ton.d3 != null && Math.abs(S.ton.d3) >= 3 && now - st.ton > 6 * 3
 }
 
 // 2) чорний фон: дешевше, ніж зазвичай платять, і ажіотаж на модель середній або вищий
-let load = null;
+let load = null, hf = [];
 if (GS_KEY) {
   load = await gs('filters-load');
   console.log('ажіотаж: колекцій', load ? Object.keys(load).length : 'немає даних');
   if (load) {
+    hf = heatFactors(JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), S, load);
+    console.log('множники ажіотажу [рази від середнього, продажів, p25, медіана]', JSON.stringify(hf));
+    S.hf = hf; fs.writeFileSync(DIR + '/stats.json', JSON.stringify(S)); // лише множники — для пошуку в додатку
     const cols = [...new Set((S.bk || []).filter(x => x[3] >= 50 && x[3] <= 800).map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
     for (const c of cols) {
       const nm = Object.keys(load).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, '');
       const res = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent('Black,Onyx Black'))));
       for (const x of res.flat()) {
         const p = x && +x.normalizedPrice; if (!(p > 0 && p <= 500) || !isBlack(x.backdropName)) continue; seen++;
-        const ref = blackRef(S, c, x.modelName, x.backdropName); if (!ref) continue;
-        if (DRY) { const h = heat(load, c, x.modelName); if (h) near.push([c, x.modelName, x.backdropName, x.market, p, ref.p, ref.own ? 'мод' : 'кол', h.n, +h.avg.toFixed(1), p / ref.p]); }
-        const pr = ref.p * (1 - FEE) - p; if (pr < Math.max(3, p * .07)) continue;
-        const h = heat(load, c, x.modelName); if (!h || h.n < h.avg) { low++; continue; }
+        const h = heat(load, c, x.modelName); if (!h || !h.avg || h.n < h.avg) { low++; continue; } // ажіотаж нижчий за середній
+        const ref = blackRef(S, hf, h, c, x.modelName, x.backdropName); if (!ref) continue;
+        near.push([c, x.modelName, x.backdropName, x.market, p, Math.round(ref.p * 100) / 100, ref.own ? 'модель' : 'колекція', h.n, +h.avg.toFixed(1), p / ref.p]);
+        const pr = ref.p * (1 - FEE) - p; if (pr < Math.max(3, p * .05)) continue;
+        if (hit.some(z => z.c === c && z.x.modelName === x.modelName && z.x.backdropName === x.backdropName && z.p <= p)) continue; // однакові лоти — лише найдешевший
         hit.push({ c, x, p, ref, pr, h });
       }
       await sleep(600);
     }
-    console.log('чорний фон: колекцій', cols.length, '· лотів', seen, '· дешеві, але без ажіотажу', low, '· знайдено', hit.length);
-    if (DRY) { for (const z of near.filter(z => z[7] >= z[8]).sort((x, y) => x[9] - y[9]).slice(0, 25)) console.log('близько', z.slice(0, 9).join(' | '), '×' + z[9].toFixed(2)); }
+    console.log('чорний фон: колекцій', cols.length, '· лотів', seen, '· без ажіотажу', low, '· знайдено', hit.length);
+    if (DRY) { for (const z of near.sort((x, y) => x[9] - y[9]).slice(0, 12)) console.log('близько', z.slice(0, 9).join(' | '), '×' + z[9].toFixed(2)); }
     let sent = 0;
     for (const { c, x, p, ref, pr, h } of hit.sort((a, b) => b.pr / b.p - a.pr / a.p)) {
       console.log('чорний', c, '|', x.modelName, '|', x.backdropName, '|', x.market, p, '→', ref.p, '(' + ref.n + (ref.own ? ' модель)' : ' колекція)'), 'ажіотаж', h.n, 'сер', h.avg.toFixed(1), 'місце', h.place + '/' + h.of);
       const k = 'b' + x.slug + '@' + p; if (st.seen[k] || sent >= 5) continue; sent++; if (!DRY) st.seen[k] = now;
-      msgs.push(`Чёрный фон: ${c} · ${x.modelName} · ${x.backdropName}\n${MKN[x.market] || x.market} за ${f2(p)} TON, ${ref.own ? 'такую модель на этом фоне продают по' : 'на этом фоне обычно не дешевле'} ${f2(ref.p)} (продаж: ${ref.n})\nАжиотаж: ${h.n} — в среднем по коллекции ${f2(Math.round(h.avg * 10) / 10)}, место ${h.place} из ${h.of}\nЗаработок ≈ +${f2(pr)} TON${x.link ? '\n' + x.link : ''}`);
+      msgs.push(`Чёрный фон: ${c} · ${x.modelName} · ${x.backdropName}\n${MKN[x.market] || x.market} за ${f2(p)} TON, ${ref.own ? 'такую модель на этом фоне продают по' : 'популярные модели на этом фоне — от'} ${f2(ref.p)} (продаж: ${ref.n})\nАжиотаж: ${h.n} — в среднем по коллекции ${f2(Math.round(h.avg * 10) / 10)}, место ${h.place} из ${h.of}\nЗаработок ≈ +${f2(pr)} TON${x.link ? '\n' + x.link : ''}`);
     }
   }
 }
@@ -84,17 +88,6 @@ if (GS_KEY) {
   for (const [k, t] of Object.entries(st.seen)) if (now - t > 3 * 864e5) delete st.seen[k];
 }
 
-if (DRY && load) {
-  const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), hi = [], lo = [], med = a => a.sort((x, y) => x - y)[a.length >> 1];
-  for (const x of D.s) { const b = D.bds[x[5]]; if (!isBlack(b)) continue; const r = S.bk.find(z => z[0] === D.cols[x[2]] && z[1] === b), h = heat(load, D.cols[x[2]], D.mods[x[3]]); if (r && h) (h.n >= h.avg ? hi : lo).push(x[4] / r[4]); }
-  console.log('чорні продажі: ажіотаж ≥ середнього', hi.length, 'ціна ×' + med(hi)?.toFixed(2), '| нижче', lo.length, '×' + med(lo)?.toFixed(2), 'від медіани');
-  { const miss = {}; let ok = 0, no = 0; const B = {};
-    for (const x of D.s) { const b = D.bds[x[5]], c = D.cols[x[2]], m = D.mods[x[3]]; if (!isBlack(b)) continue; const key = Object.keys(load).find(k => nk(k) === nk(c)); if (!key) { miss['кол ' + c] = 1; continue; } const f = Object.keys(load[key].byModel || {}).some(k => nk(k) === nk(m)); f ? ok++ : (no++, miss[c + '/' + m] = 1);
-      const r = S.bk.find(z => z[0] === c && z[1] === b), h = heat(load, c, m); if (r && h) { const q = h.n / h.avg, g = q === 0 ? '0' : q < .5 ? '<0.5' : q < 1 ? '<1' : q < 1.5 ? '<1.5' : q < 2 ? '<2' : '2+'; (B[g] ||= []).push(x[4] / r[4]); } }
-    console.log('назви моделей: знайдено', ok, 'ні', no, Object.keys(miss).slice(0, 12).join('; '));
-    for (const g in B) { const v = B[g].sort((x, y) => x - y), q = p => v[Math.floor(v.length * p)].toFixed(2); console.log('ажіотаж/середній', g, 'n', v.length, 'p10', q(.1), 'p25', q(.25), 'мед', q(.5), 'p75', q(.75)); } }
-  console.log('приклад', JSON.stringify(load[Object.keys(load)[0]]).slice(0, 300));
-}
 for (const text of msgs) {
   if (DRY) { console.log('— повідомлення:\n' + text); continue; }
   const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
