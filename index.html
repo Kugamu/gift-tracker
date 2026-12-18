@@ -429,7 +429,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v76</p>
+<p class="ver">Подарунки · v77</p>
 </section>
 </main>
 
@@ -1026,7 +1026,15 @@ const RU_P=[
 ["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
 ["Купити","Купить"],
 ["Поради по ринку","Советы по рынку"],
-["щойно","только что"],["Поради","Советы"],
+["щойно","только что"],
+["Чорний фон","Чёрный фон"],
+["Шукає чорні подарунки до 500 TON, де ажіотаж на модель у Gift Satellite не нижчий за середній, а ціна нижча за звичайну. Триває 1–2 хвилини.","Ищет чёрные подарки до 500 TON, где ажиотаж на модель в Gift Satellite не ниже среднего, а цена ниже обычной. Занимает 1–2 минуты."],
+["Знайти чорний фон","Найти чёрный фон"],
+["ажіотаж","ажиотаж"],
+["середній","средний"],
+["Натисни — відкриється лот. Знайдено","Нажми — откроется лот. Найдено"],
+["Зараз вигідного чорного фону немає — спробуй пізніше.","Сейчас выгодного чёрного фона нет — попробуй позже."],
+["Gift Satellite не відповів — спробуй ще раз","Gift Satellite не ответил — попробуй ещё раз"],["Поради","Советы"],
 ["Навчання ще не завершилось — зайди пізніше.","Обучение ещё не завершилось — зайди позже."],
 ["Вчиться на продажах MRKT і Portals за","Учится на продажах MRKT и Portals за"],
 ["год. Кожну пораду перевіряє на минулому: чи спрацював би ордер і чи продався б подарунок. Чорний фон і рідкісні моделі не рахує.","ч. Каждый совет проверяет на прошлом: сработал бы ордер и продался бы подарок. Чёрный фон и редкие модели не считает."],
@@ -1576,11 +1584,27 @@ async function scan(){if(SCN.run||!gstok())return;SCN.run=true;SCN.v=[];const L=
     for(const x of (Array.isArray(j)?j:[]).slice(0,20)){const p=+x.normalizedPrice,mbr=M[c.c+'|'+x.modelName+'|'+x.backdropName],ref=mbr||(c.lo&&c.lo>=c.p*.85?Math.min(M[c.c+'|'+x.modelName]||c.p,c.lo):0),pr=fl2(ref*(1-FEE())-p);
       if(p>0&&ref>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:x.link||'',own:!!mbr})}}
   SCN.v.sort((a,b)=>b.pr-a.pr);SCN.v=SCN.v.slice(0,15);SCN.st='';SCN.at=Date.now();SCN.run=false;if(tab==='mkt')renderTips()}
+// Чорний фон + ажіотаж моделі в Gift Satellite. Правила ті самі, що в tools/black.mjs
+var BLK={st:'',v:null,at:0,run:false};
+async function scanBlack(){if(BLK.run||!gstok()||!MS.d||!MS.d.bk)return;BLK.run=true;BLK.v=[];BLK.st='Шукаю…';renderTips();const D=MS.d,hf=D.hf||[[2,0,1,1],[1.5,0,1,1],[1,0,1,1]];
+  const load=await gsJ('filters-load');if(!load){BLK.run=false;BLK.v=null;BLK.st='';renderTips();toast('Gift Satellite не відповів — спробуй ще раз');return}
+  const cols=[...new Set(D.bk.filter(x=>x[3]>=50&&x[3]<=800).sort((a,b)=>b[2]-a[2]).map(x=>x[0]))];let i=0;
+  for(const c of cols){const key=Object.keys(load).find(k=>nk(k)===nk(c)),by=key&&load[key].byModel;if(!by){i+=2;continue}const V=Object.values(by).map(Number),avg=V.reduce((a,b)=>a+b,0)/(V.length||1);
+    for(const mk of ['portals','mrkt']){i++;BLK.st=`Шукаю… ${i}/${cols.length*2}`;if(tab==='mkt')renderTips();
+      const j=await gsJ('search/'+mk+'/'+encodeURIComponent(key)+'?backdrops='+encodeURIComponent('Black,Onyx Black'));
+      for(const x of Array.isArray(j)?j:[]){const p=+x.normalizedPrice,bd=x.backdropName||'';if(!(p>0&&p<=500)||!/^(onyx )?black$/i.test(bd)||!avg)continue;const mn=Object.keys(by).find(k=>nk(k)===nk(x.modelName)),hn=mn?+by[mn]:0;if(hn<avg)continue;
+        const a=D.bm.find(z=>z[0]===c&&nk(z[1])===nk(x.modelName)&&nk(z[2])===nk(bd)),g=D.bk.find(z=>z[0]===c&&nk(z[1])===nk(bd)),f=hf.find(z=>hn/avg>=z[0]);let ref=0;
+        if(a&&a[3]>=3)ref=a[4];else if(g&&f){const top=Math.min(g[4]*Math.max(1,f[2]),g[5]);ref=a?Math.min(a[4],top):top}
+        const pr=fl2(ref*(1-FEE())-p),o=BLK.v.find(z=>z.c===c&&z.mo===x.modelName&&z.bd===bd);if(!ref||pr<Math.max(2,p*.03)||o&&o.p<=p)continue;if(o)BLK.v.splice(BLK.v.indexOf(o),1);
+        BLK.v.push({c,mo:x.modelName||'',bd,mk,p,ref,pr,hn,avg,link:x.link||''})}}}
+  BLK.v.sort((a,b)=>b.pr/b.p-a.pr/a.p);BLK.v=BLK.v.slice(0,15);BLK.st='';BLK.at=Date.now();BLK.run=false;if(tab==='mkt')renderTips()}
 function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажую статистику…</p>';
   if(TP==='lot'){if(!gstok())return '<p class="tph">Для пошуку лотів потрібен ключ Gift Satellite (вставляється вгорі Маркету).</p>';
     let h=`<p class="tph">Шукаю на Portals і MRKT лоти в ліквідних колекціях 50–500 TON, які коштують дешевше, ніж зазвичай продається така модель. Заробіток — після комісії ${nf(n(S.fee))}%.</p>
 <button type="button" class="tpb" data-scan ${SCN.run?'disabled':''}>${SCN.run?esc(SCN.st):'Знайти дешеві лоти'}</button>`;
     if(SCN.v&&!SCN.run)h+=SCN.v.length?SCN.v.map((x,i)=>`<div class="tpr lot" data-lot="${i}"><span>${esc(x.c)}<i>${esc(x.mo)}${x.bd?' · '+esc(x.bd):''}${x.own?'':' · за колекцією'}</i></span><small>${MKN[x.mk]} · ${fTn(x.p)}<br>зазвичай ${fTn(x.ref)}</small><b class="up">+${fTn(x.pr)}</b></div>`).join('')+`<p class="tpn">Натисни — відкриється лот. Перевір модель і фон перед покупкою. Знайдено ${hAgo(SCN.at)}.</p>`:'<p class="tpn">Зараз дешевих лотів немає — спробуй пізніше.</p>';
+    if(D.bk)h+=`<h4 class="gsh4">Чорний фон</h4><p class="tph">Шукає чорні подарунки до 500 TON, де ажіотаж на модель у Gift Satellite не нижчий за середній, а ціна нижча за звичайну. Триває 1–2 хвилини.</p><button type="button" class="tpb" data-black ${BLK.run?'disabled':''}>${BLK.run?esc(BLK.st):'Знайти чорний фон'}</button>`+
+      (BLK.v&&!BLK.run?BLK.v.length?BLK.v.map((x,i)=>`<div class="tpr lot" data-blk="${i}"><span>${esc(x.c)}<i>${esc(x.mo)} · ${esc(x.bd)}<br>ажіотаж ${x.hn}, середній ${nf(Math.round(x.avg*10)/10)}</i></span><small>${MKN[x.mk]} · ${fTn(x.p)}<br>зазвичай ${fTn(fl2(x.ref))}</small><b class="up">+${fTn(x.pr)}</b></div>`).join('')+`<p class="tpn">Натисни — відкриється лот. Знайдено ${hAgo(BLK.at)}.</p>`:'<p class="tpn">Зараз вигідного чорного фону немає — спробуй пізніше.</p>':'');
     return h}
   if(TP==='ord'){const Z=D.learn;if(!Z)return '<p class="pz">Навчання ще не завершилось — зайди пізніше.</p>';
     const days=Math.round((new Date(Z.at)-new Date(Z.from))/36e5),A=Z.tips.filter(x=>x.pr>=Math.max(.5,x.x*.008)&&x.s>0),
@@ -1617,11 +1641,12 @@ ${risk.map(([k,v])=>`<div class="crisk">Ризик: ${Math.round(v/tot*100)}% г
 <div class="capi"><label>Вільні TON<input class="inp" id="capF" inputmode="decimal" autocomplete="off" placeholder="0" value="${free||''}"></label><label>Ціль, TON<input class="inp" id="capG" inputmode="decimal" autocomplete="off" value="${G}"></label></div>`}
 function renderCap(hold){const e=$('cap');if(!e||e.hidden)return;if(e.contains(document.activeElement))return;e.innerHTML=capHTML(hold)}
 document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='capF'||t.id==='capG'){const v=t.value.replace(',','.').replace(/[^\d.]/g,'');LS.set(t.id==='capF'?'gifts.free':'gifts.capg',v);t.blur();render()}});
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-tp],[data-scan],[data-lot],#tips summary');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-tp],[data-scan],[data-black],[data-lot],[data-blk],#tips summary');if(!t)return;
   if(t.matches('#tips summary')){setTimeout(()=>LS.set('gifts.tipsO',t.parentElement.open),0);return}
   if(t.dataset.tp){TP=t.dataset.tp;LS.set('gifts.tp',TP);renderTips();return}
   if(t.hasAttribute('data-scan')){scan();return}
-  const x=SCN.v&&SCN.v[+t.dataset.lot];if(x&&x.link){const tg=window.Telegram&&Telegram.WebApp;if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(x.link))tg.openTelegramLink(x.link);else if(tg&&tg.openLink&&tg.initData)tg.openLink(x.link);else window.open(x.link,'_blank')}});
+  if(t.hasAttribute('data-black')){scanBlack();return}
+  const x=t.dataset.blk!=null?BLK.v&&BLK.v[+t.dataset.blk]:SCN.v&&SCN.v[+t.dataset.lot];if(x&&x.link){const tg=window.Telegram&&Telegram.WebApp;if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(x.link))tg.openTelegramLink(x.link);else if(tg&&tg.openLink&&tg.initData)tg.openLink(x.link);else window.open(x.link,'_blank')}});
 setTimeout(()=>msLoad(),2500);
 
 
