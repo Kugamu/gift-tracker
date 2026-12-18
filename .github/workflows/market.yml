@@ -1,7 +1,8 @@
 name: Збір ринку (продажі MRKT і Portals, курс TON)
 on:
   schedule:
-    - cron: '17 * * * *'   # щогодини
+    # GitHub часто пропускає запуски, тому просимо кожні пів години; пропущене наступний запуск докачує повністю
+    - cron: '11,41 * * * *'
   workflow_dispatch:
     inputs:
       test:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

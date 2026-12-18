@@ -429,7 +429,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v75</p>
+<p class="ver">Подарунки · v76</p>
 </section>
 </main>
 
@@ -1026,7 +1026,18 @@ const RU_P=[
 ["Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.","Нажми на коллекцию — увидишь ордера, флоры всех маркетов и расчёт."],
 ["Купити","Купить"],
 ["Поради по ринку","Советы по рынку"],
-["щойно","только что"],
+["щойно","только что"],["Поради","Советы"],
+["Навчання ще не завершилось — зайди пізніше.","Обучение ещё не завершилось — зайди позже."],
+["Вчиться на продажах MRKT і Portals за","Учится на продажах MRKT и Portals за"],
+["год. Кожну пораду перевіряє на минулому: чи спрацював би ордер і чи продався б подарунок. Чорний фон і рідкісні моделі не рахує.","ч. Каждый совет проверяет на прошлом: сработал бы ордер и продался бы подарок. Чёрный фон и редкие модели не считает."],
+["Перевірені","Проверенные"],
+["Перевірених порад поки немає.","Проверенных советов пока нет."],
+["Ще вчиться — обережно","Ещё учится — осторожно"],
+["ще перевіряю","ещё проверяю"],
+["Справа — заробіток після комісії 2%, якщо все спрацює. Чесна перевірка таких порад: ордер спрацював","Справа — заработок после комиссии 2%, если всё сработает. Честная проверка таких советов: ордер сработал"],["разів, у плюс","раз, в плюс"],["TON за угоду.","TON за сделку."],["≈ 1 год","≈ 1 ч"],
+[", ордер спрацював:",", ордер сработал:"],
+[", у плюс:",", в плюс:"],
+["Минуле не гарантує майбутнього.","Прошлое не гарантирует будущего."],
 ["за продажами MRKT і Portals","по продажам MRKT и Portals"],
 ["хв тому","мин назад"],
 ["год тому","ч назад"],
@@ -1571,9 +1582,13 @@ function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажу�
 <button type="button" class="tpb" data-scan ${SCN.run?'disabled':''}>${SCN.run?esc(SCN.st):'Знайти дешеві лоти'}</button>`;
     if(SCN.v&&!SCN.run)h+=SCN.v.length?SCN.v.map((x,i)=>`<div class="tpr lot" data-lot="${i}"><span>${esc(x.c)}<i>${esc(x.mo)}${x.bd?' · '+esc(x.bd):''}${x.own?'':' · за колекцією'}</i></span><small>${MKN[x.mk]} · ${fTn(x.p)}<br>зазвичай ${fTn(x.ref)}</small><b class="up">+${fTn(x.pr)}</b></div>`).join('')+`<p class="tpn">Натисни — відкриється лот. Перевір модель і фон перед покупкою. Знайдено ${hAgo(SCN.at)}.</p>`:'<p class="tpn">Зараз дешевих лотів немає — спробуй пізніше.</p>';
     return h}
-  if(TP==='ord'){const L=msLiq().filter(c=>c.lo&&c.lo>=c.p*.85).map(c=>({...c,pr:fl2(c.p*(1-FEE())-c.lo)})).filter(c=>c.pr>0).sort((a,b)=>b.pr*b.n24-a.pr*a.n24).slice(0,10);
-    return `<p class="tph">За продажами MRKT і Portals. Ставиш ордер на колекцію за ціною зліва — його виконують, коли хтось продає дешево. Потім продаєш на тому ж маркеті за звичайною ціною (без виводу).</p>`+
-      (L.length?L.map(c=>`<div class="tpr"><span>${esc(c.c)}<i>${c.n24} за добу · спрацює ≈ ${Math.max(1,Math.round(c.n24*.2))} раз</i></span><small>ордер ${fTn(c.lo)}<br>продаєш ${fTn(c.p)}</small><b class="up">+${fTn(c.pr)}</b></div>`).join(''):'<p class="pz">Даних ще мало — зачекай кілька годин.</p>')}
+  if(TP==='ord'){const Z=D.learn;if(!Z)return '<p class="pz">Навчання ще не завершилось — зайди пізніше.</p>';
+    const days=Math.round((new Date(Z.at)-new Date(Z.from))/36e5),A=Z.tips.filter(x=>x.pr>=Math.max(.5,x.x*.008)&&x.s>0),
+      ok=A.filter(x=>x.ok).sort((x,y)=>y.avg*y.f/y.n/y.x-x.avg*x.f/x.n/x.x).slice(0,12),nw=A.filter(x=>x.f<3).sort((x,y)=>y.d-x.d).slice(0,6);
+    const row=x=>`<div class="tpr"><span>${esc(x.c)}<i>${MKN[x.m]} · ${x.f>=3?'в плюс '+x.w+'/'+x.f+', в середньому +'+fTn(x.avg)+(x.h!=null?' · ≈ '+Math.max(1,x.h)+' год':''):'ще перевіряю'}</i></span><small>ордер ${fTn(x.x)}<br>продаєш ${fTn(x.y)}</small><b class="${x.ok?'up':''}">+${fTn(x.pr)}</b></div>`;
+    return `<p class="tph">Вчиться на продажах MRKT і Portals за ${days} год. Кожну пораду перевіряє на минулому: чи спрацював би ордер і чи продався б подарунок. Чорний фон і рідкісні моделі не рахує.</p>`+
+      (ok.length?'<h4 class="gsh4">Перевірені</h4>'+ok.map(row).join(''):'<p class="tpn">Перевірених порад поки немає.</p>')+(nw.length?'<h4 class="gsh4">Ще вчиться — обережно</h4>'+nw.map(row).join(''):'')+
+      `<p class="tpn">Справа — заробіток після комісії 2%, якщо все спрацює. Чесна перевірка таких порад: ордер спрацював ${Z.gate.fill}/${Z.gate.n} разів, у плюс ${Z.gate.win}, в середньому ${Z.gate.sum>=0?'+':'−'}${fTn(fl2(Math.abs(Z.gate.sum/(Z.gate.fill||1))))} TON за угоду. Минуле не гарантує майбутнього.</p>`}
   if(TP==='tr'){const A=D.cols.filter(c=>c.tr!=null&&c.n24>=8&&c.p>=20),up=A.filter(c=>c.tr>=3).sort((a,b)=>b.tr-a.tr).slice(0,6),dn=A.filter(c=>c.tr<=-3).sort((a,b)=>a.tr-b.tr).slice(0,6),lq=msLiq().slice(0,8);
     const R=c=>tpRow(esc(c.c),c.n24+' за добу',`${fTn(c.p)} <em class="${c.tr>0?'up':'dn'}">${c.tr>0?'+':''}${nf(c.tr)}%</em>`);
     return (D.hours<30?'<p class="tph">Зміну за добу побачиш, коли збереться 2 доби даних.</p>':'')+
@@ -1586,7 +1601,7 @@ function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажу�
   return ''}
 function renderTips(){const e=$('tips');if(!e)return;const D=MS.d,op=LS.get('gifts.tipsO',true);
   e.innerHTML=`<details class="card tips"${op?' open':''}><summary>Поради по ринку<small>${D?hAgo(D.upd):''}</small><svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-<div class="seg2 tps">${[['ord','Ордери'],['lot','Лоти'],['tr','Тренди'],['hr','Години']].map(([k,t])=>`<button type="button" data-tp="${k}" class="${TP===k?'on':''}">${t}</button>`).join('')}</div>
+<div class="seg2 tps">${[['ord','Поради'],['lot','Лоти'],['tr','Тренди'],['hr','Години']].map(([k,t])=>`<button type="button" data-tp="${k}" class="${TP===k?'on':''}">${t}</button>`).join('')}</div>
 <div class="tpbd">${tipsBody()}</div></details>`}
 function capHTML(hold){const free=n(LS.get('gifts.free','')),G=n(LS.get('gifts.capg','500'))||500;
   const val=g=>{const mf=typeof gMF==='function'?gMF(g):0,cc=pmCc(g);return mf||(cc&&cc.fl)||n(g.buyTon)};

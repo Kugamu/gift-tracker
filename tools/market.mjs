@@ -1,10 +1,12 @@
 // Збирач ринку: раз на годину читає публічні канали продажів MRKT і Portals та курс TON.
 // Зберігає: продажі 20–1000 TON за 7 днів (детально), погодинні підсумки всіх колекцій за 7 днів, курс TON за 14 днів.
 import fs from 'node:fs';
+import { learn } from './learn.mjs';
 
 const FILE = process.argv[2] || 'market.json';
 const CH = { m: 'mrktnotification', p: 'portals_notifications' };
-const KEEP_DAYS = 7, RAW_MIN = 20, RAW_MAX = 1000, MAX_PAGES = +process.env.PAGES || 150;
+const KEEP_DAYS = 7, RAW_MIN = 20, RAW_MAX = 1000, MAX_PAGES = +process.env.PAGES || 2000, FIRST_PAGES = 150, PAR = +process.env.PAR || 4;
+const SINCE = process.env.SINCE || ''; // разове докачування історії: SINCE=2026-12-16T00:00 (файл має бути порожній)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let D = {};
@@ -17,43 +19,50 @@ const mi = name => { let i = D.mods.indexOf(name); if (i < 0) { D.mods.push(name
 const strip = s => s.replace(/<br\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#33;/g, '!').replace(/&amp;/g, '&')
   .replace(/&quot;/g, '"').replace(/&#036;/g, '$').replace(/&#39;/g, "'");
 const parsePage = h => [...h.matchAll(/data-post="[^\/]+\/(\d+)"[\s\S]*?tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>[\s\S]*?datetime="([^"]+)"/g)]
-  .map(x => ({ id: +x[1], t: x[3], s: strip(x[2]) }));
+  .map(x => ({ id: +x[1], t: Buffer.from(x[3]).toString(), s: Buffer.from(strip(x[2])).toString() })); // копії, щоб не тримати в пам’яті всю сторінку
 const parseSale = s => {
+  if (/pinned «/.test(s)) return null; // закріплення дорогої покупки — це не другий продаж
   const nm = s.match(/Gift Sold\s*\n*\s*([^\n#]+?)\s*#(\d+)/), pr = s.match(/Price:\s*([\d.,]+)/);
   if (!nm || !pr) return null;
   const mo = s.match(/Model:\s*([^(\n]+?)\s*\(/), bd = s.match(/Backdrop:\s*([^(\n]+?)\s*\(/);
   return { c: nm[1].trim(), mo: mo ? mo[1].trim() : '', bd: bd ? bd[1].trim() : '', p: +pr[1].replace(',', '') };
 };
 
+// сторінка каналу; null — не вдалося завантажити (це не те саме, що «порожньо»)
 async function page(ch, before) {
-  for (let a = 0; a < 3; a++) {
+  for (let a = 0; a < 4; a++) {
     try {
-      const r = await fetch('https://t.me/s/' + ch + (before ? '?before=' + before : ''), { headers: { 'User-Agent': 'Mozilla/5.0 (market-stats)' } });
+      const r = await fetch('https://t.me/s/' + ch + (before ? '?before=' + before : ''), { headers: { 'User-Agent': 'Mozilla/5.0 (market-stats)' }, signal: AbortSignal.timeout(20000) });
       if (r.ok) return parsePage(await r.text());
     } catch (e) {}
-    await sleep(3000);
+    await sleep(2000 * (a + 1));
   }
-  return [];
+  return null;
 }
 
-// нові повідомлення каналу — від найновіших назад до останнього збереженого id
+// Усі нові повідомлення без пропусків. Одна сторінка = до 20 id перед before, тож діапазон ріжемо по 20.
+// Якщо сторінка не завантажилась — беремо лише те, що старше за неї; решту добере наступний запуск.
 async function fresh(ch, lastId) {
-  const out = new Map(); let before = '';
-  for (let i = 0; i < MAX_PAGES; i++) {
-    const m = await page(ch, before); if (!m.length) break;
-    let done = false;
-    for (const x of m) { if (lastId && x.id <= lastId) done = true; else out.set(x.id, x); }
-    before = Math.min(...m.map(x => x.id));
-    if (done) break;
-    await sleep(400);
+  const top = await page(ch); if (!top || !top.length) return [];
+  const out = new Map(top.map(x => [x.id, x])), hi = Math.max(...top.map(x => x.id)) + 1;
+  let from = lastId ? lastId + 1 : hi - FIRST_PAGES * 20, bad = Infinity, to = hi;
+  const run = async list => { let i = 0; await Promise.all(Array.from({ length: PAR }, async () => { while (i < list.length) { const b = list[i++], m = await page(ch, b); if (!m) bad = Math.min(bad, b - 20); else m.forEach(x => out.set(x.id, x)); await sleep(150); } })); };
+  if (!lastId && SINCE) { // назад порціями, доки не дійдемо до потрібного часу
+    for (let b = hi; ;) { const l = []; for (let i = 0; i < 100; i++, b -= 20) l.push(b); await run(l); const old = [...out.values()].reduce((a, x) => x.id < a.id ? x : a); console.log(ch, out.size, old.t); if (old.t < SINCE || b < 20) break; }
+    from = 0;
+  } else {
+    if (to - from > MAX_PAGES * 20) to = from + MAX_PAGES * 20; // дуже велика перерва: спершу старіше
+    const l = []; for (let b = to; b > from; b -= 20) l.push(b); await run(l);
   }
-  return [...out.values()].sort((a, b) => a.id - b.id);
+  if (bad < Infinity) console.log(ch, 'не завантажилась сторінка біля', bad, '— решту доберу наступного разу');
+  return [...out.values()].filter(x => x.id >= from && x.id < to && x.id < bad && (!SINCE || lastId || x.t >= SINCE)).sort((a, b) => a.id - b.id);
 }
 
 const now = Date.now(), cut = Math.floor((now - KEEP_DAYS * 864e5) / 6e4);
 let added = 0;
+const got = Object.fromEntries(await Promise.all(Object.entries(CH).map(async ([k, ch]) => [k, await fresh(ch, D.last[k] || 0)]))); // обидва канали одночасно
 for (const [k, ch] of Object.entries(CH)) {
-  const msgs = await fresh(ch, D.last[k] || 0);
+  const msgs = got[k];
   for (const x of msgs) {
     const s = parseSale(x.s); if (!s || !(s.p > 0)) continue;
     const tm = Math.floor(new Date(x.t).getTime() / 6e4), c = ci(s.c), hk = x.t.slice(0, 13);
@@ -67,7 +76,9 @@ for (const [k, ch] of Object.entries(CH)) {
 
 // курс TON: останні ~60 повідомлень, середнє за годину
 {
-  const m1 = await page('tonusdprices'), m = m1.length ? [...m1, ...await page('tonusdprices', Math.min(...m1.map(x => x.id)))] : [];
+  // ~1 повідомлення на хвилину: 20 на сторінку, тож беремо по одній сторінці на кожну пропущену годину
+  const m1 = await page('tonusdprices') || [], m = [...m1], lastT = D.ton.length ? D.ton[D.ton.length - 1][0] : (SINCE || '').slice(0, 13);
+  if (m1.length) { const gap = lastT ? Math.ceil((now - new Date(lastT + ':00:00Z')) / 36e5) : 1; for (let i = 1, b = Math.min(...m1.map(x => x.id)); i <= Math.min(80, gap); i++, b -= 60) { m.push(...(await page('tonusdprices', b) || [])); await sleep(150); } }
   const by = {};
   for (const x of m) { const p = +(x.s.match(/([\d.]+)\s*\$/) || [])[1]; if (p > 0) (by[x.t.slice(0, 13)] = by[x.t.slice(0, 13)] || []).push(p); }
   for (const [hk, v] of Object.entries(by)) {
@@ -120,20 +131,21 @@ console.log('додано детальних продажів', added, '· вс�
   for (const x of D.s) { const k = x[2] + '|' + x[3]; (mods[k] || (mods[k] = [])).push(x); }
   const M = [];
   for (const [k, v] of Object.entries(mods)) {
-    if (v.length < 2) continue; const [c, m] = k.split('|').map(Number), p = v.map(x => x[4]), last = v.reduce((a, x) => x[0] > a[0] ? x : a);
+    if (v.length < 3) continue; const [c, m] = k.split('|').map(Number), p = v.map(x => x[4]), last = v.reduce((a, x) => x[0] > a[0] ? x : a);
     M.push([D.cols[c], D.mods[m], v.length, r2(med(p)), r2(Math.min(...p)), r2(last[4])]);
   }
   // модель + фон за 7 днів (фон сильно впливає на ціну)
   const mb = {};
   for (const x of D.s) if (x[5] != null) { const k = x[2] + '|' + x[3] + '|' + x[5]; (mb[k] || (mb[k] = [])).push(x[4]); }
   const MB = [];
-  for (const [k, p] of Object.entries(mb)) if (p.length >= 2) { const [c, m, b] = k.split('|').map(Number); MB.push([D.cols[c], D.mods[m], D.bds[b], p.length, r2(med(p))]); }
+  for (const [k, p] of Object.entries(mb)) if (p.length >= 3) { const [c, m, b] = k.split('|').map(Number); MB.push([D.cols[c], D.mods[m], D.bds[b], p.length, r2(med(p))]); }
   // активність по годинах (UTC) за 7 днів
   const hrs = Array(24).fill(0); for (const [h, row] of Object.entries(D.h)) for (const a of Object.values(row)) hrs[+h.slice(11, 13)] += a[0] + a[3];
   const T = D.ton, tl = T.length ? T[T.length - 1][1] : null, tAt = h => { const f = T.filter(z => z[0] <= h); return f.length ? f[f.length - 1][1] : null; };
   const t24v = tAt(H24), t3 = tAt(hk(now - 3 * 36e5));
   const S = { upd: D.upd, hours: Object.keys(D.h).length, ton: { p: tl, d24: tl && t24v ? Math.round((tl / t24v - 1) * 1000) / 10 : null, d3: tl && t3 ? Math.round((tl / t3 - 1) * 1000) / 10 : null, s: T.slice(-48).map(z => z[1]) },
     hrs, cols, mods: M, mb: MB };
+  try { S.learn = learn(D); console.log('навчання', JSON.stringify(S.learn.gate), '· порад', S.learn.tips.length); } catch (e) { console.log('навчання не вдалося', e.message); }
   const SF = FILE.replace(/[^\/\\]*$/, '') + 'stats.json';
   fs.writeFileSync(SF, JSON.stringify(S));
   console.log('stats.json', (fs.statSync(SF).size / 1024).toFixed(0), 'КБ · колекцій', cols.length, '· моделей', M.length);
