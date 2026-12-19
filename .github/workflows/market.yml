@@ -30,8 +30,11 @@ jobs:
       - name: Взяти попередні дані
         run: |
           mkdir -p d
-          echo '{}' > d/market.json
-          if git fetch -q --depth=1 origin data 2>/dev/null; then git show FETCH_HEAD:market.json > d/market.json; git show FETCH_HEAD:alerts.json > d/alerts.json 2>/dev/null || true; fi
+          # Якщо дані не завантажились — зупиняємось. Не можна починати з порожнього файлу: він перезаписав би всю історію (так сталося 18 грудня)
+          for i in 1 2 3 4; do git fetch -q --depth=1 origin data && ok=1 && break; sleep $((i*10)); done
+          [ "$ok" = 1 ] || { echo "Гілка data не завантажилась — пропускаю цей запуск, дані не чіпаю"; exit 1; }
+          git show FETCH_HEAD:market.json > d/market.json
+          git show FETCH_HEAD:alerts.json > d/alerts.json 2>/dev/null || rm -f d/alerts.json
       - run: node tools/market.mjs d/market.json
       - name: Сповіщення в Telegram
         env:

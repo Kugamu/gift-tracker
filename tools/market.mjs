@@ -11,7 +11,7 @@ const SINCE = process.env.SINCE || ''; // разове докачування і
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let D = {};
-try { D = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {}
+if (fs.existsSync(FILE)) D = JSON.parse(fs.readFileSync(FILE, 'utf8')); // зіпсований файл — помилка, а не порожня історія
 D = Object.assign({ v: 1, last: {}, cols: [], mods: [], bds: [], s: [], h: {}, ton: [] }, D);
 const ci = name => { let i = D.cols.indexOf(name); if (i < 0) { D.cols.push(name); i = D.cols.length - 1; } return i; };
 const bi = name => { let i = D.bds.indexOf(name); if (i < 0) { D.bds.push(name); i = D.bds.length - 1; } return i; };

@@ -54,7 +54,7 @@ export function learn(D, C = CFG) {
     return bi < 0 ? null : { i: bi, s: bs };
   };
   // 3) чесна перевірка: порада о t обрана лише за тим, що було відомо до t
-  const tips = [], all = { n: 0, fill: 0, win: 0, sum: 0, pct: 0 }, gate = { ...all };
+  const tips = [], all = { n: 0, fill: 0, win: 0, sum: 0, pct: 0 }, gate = { ...all }, hb = [0, 1, 2, 3].map(() => [0, 0, 0]); // hb — по 6-годинних блоках UTC: [спрацювало, у плюс, сума %]
   // «перевірена» колекція: від 8 спрацьованих ордерів, ≥80% у плюс, плюс у середньому й за останні 4 —
   // слабше правило (3 і 60%) не витримало просідання ринку 17 грудня
   const sum = a => a.reduce((s, x) => s + x, 0), good = a => a.length >= 8 && a.filter(x => x > 0).length / a.length >= .8 && sum(a) > 0 && sum(a.slice(-4)) > 0;
@@ -63,7 +63,7 @@ export function learn(D, C = CFG) {
     const R = per[k]; if (!R.length) continue; const h = { n: 0, fill: 0, win: 0, sum: 0, pct: 0, hrs: [] };
     for (const r of R) { const p = pick(k, r.t); if (!p || p.s <= 0) continue; const v = r.v[p.i]; if (v.o === null || v.o === '-') continue;
       const g = good(past.filter(z => z[0] <= r.t && z[1] !== 0).map(z => z[1])); past.push([r.t + HOR, v.o === 0 ? 0 : v.o[0]]);
-      if (g) { gate.n++; if (v.o !== 0) { gate.fill++; gate.sum += v.o[0]; gate.pct += v.o[0] / v.X * 100; if (v.o[0] > 0) gate.win++; } }
+      if (g) { gate.n++; if (v.o !== 0) { gate.fill++; gate.sum += v.o[0]; gate.pct += v.o[0] / v.X * 100; if (v.o[0] > 0) gate.win++; const z = hb[Math.floor(r.t / 360) % 4]; z[0]++; if (v.o[0] > 0) z[1]++; z[2] += v.o[0] / v.X * 100; } }
       h.n++; if (v.o !== 0) { h.fill++; h.sum += v.o[0]; h.pct += v.o[0] / v.X * 100; if (v.o[0] > 0) { h.win++; h.hrs.push((v.o[1] + v.o[2]) / 60); } } }
     for (const z of ['n', 'fill', 'win', 'sum', 'pct']) all[z] += h[z];
     const r = R[R.length - 1], p = pick(k, end + 1); if (r.t < end || !p) continue;
@@ -72,14 +72,14 @@ export function learn(D, C = CFG) {
     tips.push({ c: D.cols[c], m: m ? 'portals' : 'mrkt', x: v.X, y: v.Y, pr: r2(v.Y * (1 - C.FEE) - v.X), n: h.n, f: h.fill, w: h.win, avg: h.fill ? r2(h.sum / h.fill) : null,
       h: h.hrs.length ? Math.round(q(h.hrs, .5)) : null, d: G[k].filter(x => x.t > end - 24 * 60).length, s: r2(p.s), ok: good(past.filter(z => z[1] !== 0).map(z => z[1])) ? 1 : 0 });
   }
-  return { at: new Date(end * 6e4).toISOString(), from: new Date(beg * 6e4).toISOString(), all: { ...all, sum: r2(all.sum), pct: r2(all.pct) }, gate: { ...gate, sum: r2(gate.sum), pct: r2(gate.pct) }, tips };
+  return { at: new Date(end * 6e4).toISOString(), from: new Date(beg * 6e4).toISOString(), all: { ...all, sum: r2(all.sum), pct: r2(all.pct) }, gate: { ...gate, sum: r2(gate.sum), pct: r2(gate.pct) }, hb, tips };
 }
 
 // Дешеві (25–50 TON) і дорожчі (50–500) колекції вчаться окремо: поводяться вони по-різному
 export function learnAll(D) {
   const a = learn(D, { ...CFG, LO: 25, HI: 49.99 }), b = learn(D), add = k => Object.fromEntries(Object.keys(b[k]).map(z => [z, r2(a[k][z] + b[k][z])]));
   const key = x => x.c + '|' + x.m, have = new Set(b.tips.map(key));
-  return { ...b, all: add('all'), gate: add('gate'), gates: [a.gate, b.gate], tips: [...b.tips, ...a.tips.filter(x => !have.has(key(x)))] };
+  return { ...b, all: add('all'), gate: add('gate'), gates: [a.gate, b.gate], hb: b.hb.map((z, i) => z.map((v, j) => r2(v + a.hb[i][j]))), tips: [...b.tips, ...a.tips.filter(x => !have.has(key(x)))] };
 }
 
 if (process.argv[1] && process.argv[1].endsWith('learn.mjs')) {
