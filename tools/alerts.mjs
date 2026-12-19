@@ -55,13 +55,13 @@ if (GS_KEY) {
     if (DRY) console.log('перевірка прогнозу (ціна продажу / прогноз)', JSON.stringify(backtest(D, load, hf)));
     console.log('множники ажіотажу [рази від середнього, продажів, p25, медіана]', JSON.stringify(hf));
     S.hf = hf; fs.writeFileSync(DIR + '/stats.json', JSON.stringify(S)); // лише множники — для пошуку в додатку
-    const cols = [...new Set((S.bk || []).filter(x => x[3] <= 800 && (x[3] >= 50 || x[3] >= 24 && x[2] >= 45) && x[0] !== 'Myth Mask').map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
+    const cols = [...new Set((S.bk || []).filter(x => x[3] <= 800 && (x[3] >= 50 || x[3] >= 24 && x[2] >= 45) && x[0] !== 'Myth Mask').map(x => x[0]))], hit = []; let seen = 0, low = 0, extra = 0; const near = [];
     for (const c of cols) {
       const nm = Object.keys(load).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, '');
       const res = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent('Black,Onyx Black'))));
-      for (let i = 0; i < 2; i++) if (res[i] && res[i].length >= 50) { // видача обмежена 50 — питаємо кожен фон окремо
-        const a = []; for (const b of ['Black', 'Onyx Black']) { a.push(await gs('search/' + ['portals', 'mrkt'][i] + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent(b))); await sleep(400); }
-        if (a.every(Array.isArray)) res[i] = a.flat();
+      for (let i = 0; i < 2; i++) if (res[i] && res[i].length >= 50) { // видача обмежена 50 найдешевшими: фон, до звичайної ціни якого вона не дійшла, питаємо окремо
+        const mx = Math.max(...res[i].map(x => +x.normalizedPrice || 0));
+        for (const r of S.bk.filter(r => r[0] === c && r[5] * 1.1 > mx)) { const l = await gs('search/' + ['portals', 'mrkt'][i] + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent(r[1])); extra++; await sleep(400); if (Array.isArray(l)) res[i] = [...res[i].filter(x => nk(x.backdropName) !== nk(r[1])), ...l]; }
       }
       res.forEach((l, i) => { for (const x of l || []) if (x && x.slug && +x.normalizedPrice > 0 && isBlack(x.backdropName)) { x.market ||= ['portals', 'mrkt'][i]; blackAll.push({ c, mk: x.market, x }); } });
       for (const x of res.flat()) {
@@ -75,7 +75,7 @@ if (GS_KEY) {
       }
       await sleep(600);
     }
-    console.log('чорний фон: колекцій', cols.length, '· лотів', seen, '· без ажіотажу', low, '· знайдено', hit.length);
+    console.log('чорний фон: колекцій', cols.length, '· лотів', seen, '· дозапитів', extra, '· без ажіотажу', low, '· знайдено', hit.length);
     if (DRY) { for (const z of near.sort((x, y) => x[9] - y[9]).slice(0, 12)) console.log('близько', z.slice(0, 9).join(' | '), '×' + z[9].toFixed(2)); }
     let sent = 0;
     for (const { c, x, p, ref, pr, h } of hit.sort((a, b) => b.pr / b.p - a.pr / a.p)) {
