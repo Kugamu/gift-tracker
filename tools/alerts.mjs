@@ -16,7 +16,21 @@ const now = Date.now(), FEE = 0.02, sleep = ms => new Promise(r => setTimeout(r,
 const f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU');
 // про той самий лот — удруге лише тоді, коли він подешевшав щонайменше на 5%
 const again = (slug, p) => { const o = st.seen[slug]; if (o && p > o.p * .95) return false; if (process.env.DRY !== 'true') st.seen[slug] = { t: Date.now(), p }; return true; };
-const lotMsg = (text, x) => { const l = lotLink(x), nft = x.slug ? 'https://t.me/nft/' + encodeURIComponent(x.slug) : ''; return { text: text + (l ? '\n' + l : ''), kb: [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l }, nft && { text: 'Подарок', url: nft }].filter(Boolean)] }; };
+// текст «Вид: подарунок \n Маркет за N TON, деталі» → картинка, назва й ціна жирним, під нею флор цього фону (lotSend)
+const lotMsg = (text, x) => { const l = lotLink(x), nft = x.slug ? 'https://t.me/nft/' + encodeURIComponent(x.slug) : ''; return { text, x, kb: [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l }, nft && { text: 'Подарок', url: nft }].filter(Boolean)] }; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), cap = s => s[0].toUpperCase() + s.slice(1), flC = {};
+// два найдешевші лоти колекції на цьому фоні з обох маркетів; null — якийсь маркет не відповів, тож флор був би неточним
+async function floorOf(x) {
+  const c = x.collectionName, b = x.backdropName; if (!GS_KEY || !c || !b) return null; const k = nk(c) + '|' + nk(b);
+  if (!(k in flC)) { const r = []; for (const mk of ['portals', 'mrkt']) { r.push(await gs('search/' + mk + '/' + encodeURIComponent(c) + '?backdrops=' + encodeURIComponent(b))); await sleep(600); }
+    flC[k] = r.every(Array.isArray) ? r.flatMap((l, i) => l.filter(z => +z.normalizedPrice > 0 && nk(z.backdropName) === nk(b)).map(z => ({ slug: z.slug, p: +z.normalizedPrice, mk: i ? 'MRKT' : 'Portals' }))).sort((u, v) => u.p - v.p) : null; }
+  return flC[k];
+}
+async function lotHtml({ text, x }) {
+  const [h, pl, ...rest] = text.split('\n'), i = h.indexOf(': '), m = pl.match(/^(\S+) за (.+? TON)(?:, (.*))?$/), p = +x.normalizedPrice, F = await floorOf(x), o = F && F.find(z => z.slug !== x.slug);
+  const fl = !F ? [] : !o ? ['Других лотов на этом фоне нет'] : [`<b>Флор на ${esc(x.backdropName)}${p < o.p ? ' без этого лота' : ''}: ${f2(o.p)} TON</b> · ${o.mk}`, p < o.p ? 'Этот лот самый дешёвый на этом фоне' : p === o.p ? 'Цена равна флору' : `Дороже флора на ${f2(p - o.p)} TON`];
+  return [`<b>${esc(h.slice(i + 2))}</b>`, esc(h.slice(0, i)), '', `<b>Цена: ${esc(m[2])}</b> · ${m[1]}`, ...fl, '', ...(m[3] ? [esc(cap(m[3]))] : []), ...rest.map(esc)].join('\n').trim();
+}
 const msgs = [], DRY = process.env.DRY === 'true'; // DRY — лише журнал, без повідомлень
 const gs = async p => { for (let i = 0; i < 2; i++) { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); if (r.status !== 429) { console.log('GS', p.split('?')[0], r.status); return null; } } catch (e) {} await sleep(2500); } return null; };
 const MKN = { mrkt: 'MRKT', portals: 'Portals' };
@@ -82,7 +96,7 @@ if (GS_KEY && S.mask) {
   for (const { x, b, p, ref, pr } of hit.sort((a, b) => b.pr / b.p - a.pr / a.p)) {
     console.log('маска', x.modelName, '|', b, '|', x.market, p, '→', ref.p); if (sent >= 5 || !again(x.slug, p)) continue; sent++;
     const h = heat(load, 'Myth Mask', x.modelName);
-    msgs.push(lotMsg(`Недооценённая маска: ${x.modelName} · ${b}\n${MKN[x.market]} за ${f2(p)} TON, ${ref.own ? 'эту модель на таком фоне обычно покупают за' : 'маски на таком фоне обычно покупают за'} ${f2(ref.p)} (продаж: ${ref.n})${h ? `\nАжиотаж: ${h.n}, в среднем ${f2(Math.round(h.avg * 10) / 10)}` : ''}\nЗаработок ≈ +${f2(pr)} TON`, x));
+    msgs.push(lotMsg(`Недооценённая маска: Myth Mask · ${x.modelName} · ${b}\n${MKN[x.market]} за ${f2(p)} TON, ${ref.own ? 'эту модель на таком фоне обычно покупают за' : 'маски на таком фоне обычно покупают за'} ${f2(ref.p)} (продаж: ${ref.n})${h ? `\nАжиотаж: ${h.n}, в среднем ${f2(Math.round(h.avg * 10) / 10)}` : ''}\nЗаработок ≈ +${f2(pr)} TON`, x));
   }
 }
 
@@ -95,6 +109,7 @@ if (GS_KEY && load) {
     const lots = all.flatMap(z => z[1]), fresh = goldNew(st.gold, mk, all.flatMap(z => z[0]), lots, now);
     console.log('золото на чорному', mk, '· моделей', names.length, '· лотів', lots.length, '· нових', fresh.length, ok ? '' : '· частина не перевірена');
     if (DRY) for (const x of lots.slice(0, 6)) console.log('  золото', x.collectionName, '|', x.modelName, '|', x.backdropName, x.normalizedPrice);
+    if (TEST && lots.length) { const x = lots[0]; tested.add(mk); msgs.push(lotMsg(`ТЕСТ, не совет покупать: ${x.collectionName} · ${x.modelName} · ${x.backdropName}\n${MKN[mk]} за ${f2(+x.normalizedPrice)} TON`, x)); }
     for (const x of fresh) {
       const p = +x.normalizedPrice, a = (S.bm || []).find(z => nk(z[0]) === nk(x.collectionName) && nk(z[1]) === nk(x.modelName) && nk(z[2]) === nk(x.backdropName)), c = (S.bk || []).find(z => nk(z[0]) === nk(x.collectionName) && nk(z[1]) === nk(x.backdropName));
       msgs.push(lotMsg(`Новый золотой на чёрном: ${c ? c[0] : x.collectionName} · ${x.modelName} · ${x.backdropName}\n${MKN[mk]} за ${f2(p)} TON${a ? `\nТакой же покупали за ${f2(a[4])} (продаж: ${a[3]})` : c ? `\nДругие модели на этом фоне обычно покупают за ${f2(c[4])}` : ''}`, x));
@@ -119,7 +134,7 @@ if (GS_KEY) {
       for (const nm of [c.c, c.c.replace(/[^A-Za-z0-9]/g, '')]) { r = await fetch(`https://gift-satellite.dev/api/search/${mk}/${encodeURIComponent(nm)}`, { headers: { Authorization: 'Token ' + GS_KEY } }); if (r.ok) break; await sleep(700); }
       if (r.ok) for (const x of (await r.json()).slice(0, 15)) {
         x.market ||= mk;
-        if (TEST && !tested.has(mk)) { tested.add(mk); msgs.push(lotMsg(`ТЕСТ — это не совет покупать, просто проверь ссылку\n${c.c} · ${x.modelName} · ${x.backdropName}\n${MKN[mk]} за ${f2(+x.normalizedPrice)} TON`, x)); }
+        if (TEST && !tested.has(mk)) { tested.add(mk); msgs.push(lotMsg(`ТЕСТ, не совет покупать: ${c.c} · ${x.modelName} · ${x.backdropName}\n${MKN[mk]} за ${f2(+x.normalizedPrice)} TON`, x)); }
         if (!shown) { shown = true; console.log('приклад силки', x.market, lotLink(x), '| link від Satellite:', x.link || 'немає'); }
         if (isBlack(x.backdropName)) continue; // чорний фон перевіряється окремо
         const p = +x.normalizedPrice, ref = refOf(c, x), pr = ref * (1 - FEE) - p;
@@ -137,11 +152,13 @@ if (GS_KEY) {
   for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
 }
 
-for (const m of msgs) { const { text, kb } = typeof m === 'string' ? { text: m } : m;
+const tg = (method, body) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT_ID, ...body }) });
+for (const m of msgs) {
+  const lot = typeof m !== 'string', text = lot ? await lotHtml(m) : m;
   if (DRY) { console.log('— повідомлення:\n' + text); continue; }
-  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: CHAT_ID, text, disable_web_page_preview: true, ...(kb && kb[0].length ? { reply_markup: { inline_keyboard: kb } } : {}) }) });
-  console.log('надіслано', r.status);
+  const extra = lot ? { parse_mode: 'HTML', ...(m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r = null;
+  if (lot && m.x.slug) { r = await tg('sendPhoto', { photo: 'https://nft.fragment.com/gift/' + encodeURIComponent(m.x.slug.toLowerCase()) + '.large.jpg', caption: text, ...extra }); console.log('фото', r.status); }
+  if (!r || !r.ok) { r = await tg('sendMessage', { text, link_preview_options: { is_disabled: true }, ...extra }); console.log('текст', r.status); } // без картинки, якщо її немає
   await sleep(400);
 }
 console.log('сповіщень', msgs.length);
