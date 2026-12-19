@@ -54,7 +54,7 @@ if (GS_KEY) {
     if (DRY) console.log('перевірка прогнозу (ціна продажу / прогноз)', JSON.stringify(backtest(D, load, hf)));
     console.log('множники ажіотажу [рази від середнього, продажів, p25, медіана]', JSON.stringify(hf));
     S.hf = hf; fs.writeFileSync(DIR + '/stats.json', JSON.stringify(S)); // лише множники — для пошуку в додатку
-    const cols = [...new Set((S.bk || []).filter(x => x[3] >= 50 && x[3] <= 800 && x[0] !== 'Myth Mask').map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
+    const cols = [...new Set((S.bk || []).filter(x => x[3] <= 800 && (x[3] >= 50 || x[3] >= 24 && x[2] >= 45) && x[0] !== 'Myth Mask').map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
     for (const c of cols) {
       const nm = Object.keys(load).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, '');
       const res = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent('Black,Onyx Black'))));
@@ -63,7 +63,7 @@ if (GS_KEY) {
         const h = heat(load, c, x.modelName); if (!h || !h.avg || h.n < h.avg) { low++; continue; } // ажіотаж нижчий за середній
         const ref = blackRef(S, hf, h, c, x.modelName, x.backdropName); if (!ref) continue;
         near.push([c, x.modelName, x.backdropName, x.market, p, Math.round(ref.p * 100) / 100, ref.own ? 'модель' : 'колекція', h.n, +h.avg.toFixed(1), p / ref.p]);
-        const pr = ref.p * (1 - FEE) - p; if (pr < Math.max(3, p * .05)) continue;
+        const pr = ref.p * (1 - FEE) - p; if (pr < Math.max(1.5, p * .05)) continue;
         if (hit.some(z => z.c === c && z.x.modelName === x.modelName && z.x.backdropName === x.backdropName && z.p <= p)) continue; // однакові лоти — лише найдешевший
         hit.push({ c, x, p, ref, pr, h });
       }
@@ -118,8 +118,9 @@ if (GS_KEY && load) {
   }
 }
 
-// 5) дешеві лоти в ліквідних колекціях 50–500 TON
-if (GS_KEY) {
+// 5) звичайні дешеві лоти — вимкнено 19.12: оцінюючи добірку, користувач відкинув усі лоти не на чорному фоні («нічого такого немає»)
+const PLAIN = false;
+if (GS_KEY && PLAIN) {
   const liq = S.cols.filter(c => c.p >= 50 && c.p <= 500 && c.n24 >= 8).slice(0, 10);
   const mod = {}, mb = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
   for (const [c, m, b, n, md] of S.mb || []) if (n >= 3) mb[c + '|' + m + '|' + b] = md;
@@ -150,8 +151,8 @@ if (GS_KEY) {
     const h = heat(load, x.c, x.mo);
     msgs.push(lotMsg(`Дешёвый лот: ${x.c} · ${x.mo}${x.bd ? ' · ' + x.bd : ''}\n${x.mk === 'mrkt' ? 'MRKT' : 'Portals'} за ${f2(x.p)} TON, обычно продают по ${f2(x.ref)}${h ? `\nАжиотаж: ${h.n}, в среднем ${f2(Math.round(h.avg * 10) / 10)}` : ''}\nЗаработок ≈ +${f2(x.pr)} TON`, x.x));
   }
-  for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
 }
+for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
 
 const tg = (method, body) => tgSend(BOT_TOKEN, method, { chat_id: CHAT_ID, ...body });
 for (const m of msgs) {

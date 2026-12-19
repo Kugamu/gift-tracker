@@ -15,8 +15,7 @@ const load = await gs('filters-load'), G = (f, l) => { const o = {}; for (const 
 const blk = x => isBlack(D.bds[x[5]]);
 // групи: чорний фон — колекція+фон; звичайні — колекція
 const B = G(x => blk(x) ? x[2] + '|' + x[5] : null, rec), N = G(x => blk(x) ? null : x[2], rec), allM = G(x => x[2] + '|' + x[3] + '|' + (blk(x) ? x[5] : '-'), D.s);
-const bl = Object.entries(B).filter(([, v]) => v.length >= 12 && q(P(v), .1) >= 24 && q(P(v), .5) <= MAXP * 1.1), bc = [...new Set(bl.sort((a, b) => b[1].length - a[1].length).map(([k]) => +k.split('|')[0]))].slice(0, 24);
-const nc = Object.entries(N).filter(([, v]) => v.length >= 40 && q(P(v), .1) >= 24 && q(P(v), .1) <= MAXP).sort((a, b) => b[1].length - a[1].length).slice(0, 22).map(([k]) => +k);
+const bl = Object.entries(B).filter(([, v]) => v.length >= 12 && q(P(v), .1) >= 24 && q(P(v), .5) <= MAXP * 1.1), bc = [...new Set(bl.sort((a, b) => b[1].length - a[1].length).map(([k]) => +k.split('|')[0]))].slice(0, 45);
 const cand = [], flo = {}; // flo — найдешевший живий лот групи: історія містить лише продажі від 20 TON, тож дешевші групи мають завищену ціну
 const take = (c, x, mk) => {
   const p = +x.normalizedPrice; if (!(p > 0 && p <= MAXP)) return; x.market ||= mk; const b = isBlack(x.backdropName), bi = D.bds.findIndex(z => nk(z) === nk(x.backdropName)), mi = D.mods.findIndex(z => nk(z) === nk(x.modelName));
@@ -25,19 +24,20 @@ const take = (c, x, mk) => {
   const ref = own.length >= 3 ? (b ? (om > base * 1.15 ? om : Math.min(om * 1.05, base)) : om) : base;
   cand.push({ gk, c: D.cols[c], mo: x.modelName, bd: x.backdropName, mk, p, ref: r2(ref), own: own.length, pr: r2(ref * .98 - p), t: r2(grp.length / days), black: b ? 1 : 0, slug: x.slug, link: lotLink(x), nm: x.collectionName });
 };
-for (const [list, qs] of [[bc, '?backdrops=' + encodeURIComponent('Black,Onyx Black')], [nc, '']]) for (const c of list) {
+for (const [list, qs] of [[bc, '?backdrops=' + encodeURIComponent('Black,Onyx Black')]]) for (const c of list) {
   const nm = Object.keys(load || {}).find(k => nk(k) === nk(D.cols[c])) || D.cols[c];
   const r = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + qs))); r.forEach((l, i) => (l || []).forEach(x => { if (!qs && isBlack(x.backdropName)) return; take(c, x, i ? 'mrkt' : 'portals'); })); await sleep(700);
 }
-// чорний фон — лише з ажіотажем не нижче середнього; по одному лоту з колекції; явний мінус не беремо (чорний — до 15%, бо вигідних часто немає)
+// смак за оцінками 19.12: добре — чорний фон і модель з ажіотажем не нижче середнього, ціна до +12% від звичайної; звичайні лоти не цікаві
+const sentB = new Set((st.picks || []).map(x => x.slug));
 for (const x of cand) { const h = heat(load, x.c, x.mo); if (h) { x.heat = h.n; x.heatAvg = r2(h.avg); } }
-const uniq = a => { const seen = new Set(); return a.filter(x => flo[x.gk] >= 22 && x.pr >= -x.p * (x.black ? .15 : .04)).sort((x, y) => y.pr / y.p - x.pr / x.p).filter(x => !seen.has(x.c) && seen.add(x.c)); };
-const top = [...uniq(cand.filter(x => x.black && x.heat && x.heat >= x.heatAvg)).slice(0, 10), ...uniq(cand.filter(x => !x.black)).slice(0, 10)];
+const uniq = a => { const seen = new Set(); return a.filter(x => flo[x.gk] >= 22 && !sentB.has(x.slug) && x.p <= x.ref * 1.12).sort((x, y) => y.pr / y.p - x.pr / x.p).filter(x => !seen.has(x.c) && seen.add(x.c)); };
+const top = uniq(cand.filter(x => x.black && x.heat && x.heat >= x.heatAvg)).slice(0, 14);
 for (const x of top) { // найвищий ордер саме на цей подарунок — за скільки можна віддати одразу
   const j = await gs('history/orders?collection=' + encodeURIComponent(x.nm || x.c) + '&model=' + encodeURIComponent(x.mo) + '&backdrop=' + encodeURIComponent(x.bd)); x.ord = Array.isArray(j) && j.length ? r2(Math.max(...j.map(o => +o.normalizedPrice || 0))) : null; await sleep(550);
 }
-console.log('лотів переглянуто', cand.length, '· чорний фон', bc.length, 'кол. · звичайні', nc.length, 'кол.');
-const nb = Math.min(5, top.filter(x => x.black).length), sc = x => x.pr / x.p + (x.ord ? Math.max(-.1, (x.ord * .98 - x.p) / x.p) * .5 : -.05), pick = [...top.filter(x => x.black).sort((a, b) => sc(b) - sc(a)).slice(0, 5), ...top.filter(x => !x.black).sort((a, b) => sc(b) - sc(a)).slice(0, 10 - nb)];
+console.log('лотів переглянуто', cand.length, '· чорний фон', bc.length, 'кол.');
+const sc = x => x.pr / x.p + (x.ord ? Math.max(-.1, (x.ord * .98 - x.p) / x.p) * .5 : -.05), pick = [...top].sort((a, b) => sc(b) - sc(a)).slice(0, 10);
 for (const x of top) console.log(pick.includes(x) ? '+' : ' ', x.black ? 'Ч' : 'З', x.c, '|', x.mo, '|', x.bd, '|', x.mk, x.p, '→', x.ref, '(' + x.own + ')', 'зар', x.pr, '· ордер', x.ord, '· прод/добу', x.t, '· ажіотаж', x.heat + '/' + x.heatAvg);
 for (const x of pick) { // флор колекції на цьому фоні, без самого лота
   const r = []; for (const mk of ['portals', 'mrkt']) { r.push(await gs('search/' + mk + '/' + encodeURIComponent(x.nm || x.c) + '?backdrops=' + encodeURIComponent(x.bd))); await sleep(550); }
