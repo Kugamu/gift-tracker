@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { tgSend } from './tg.mjs';
 import { maskRef } from './mask.mjs';
+import { tasteRef, niceNew } from './nice.mjs';
 import { goldNames, goldLots, goldNew } from './gold.mjs';
 import { nk, isBlack, heat, blackRef, heatFactors, backtest, lotLink } from './black.mjs';
 
@@ -45,12 +46,12 @@ if (S.ton && S.ton.d3 != null && Math.abs(S.ton.d3) >= 3 && now - st.ton > 6 * 3
 }
 
 // 2) чорний фон: дешевше, ніж зазвичай платять, і ажіотаж на модель середній або вищий
-let load = null, hf = [];
+let load = null, hf = [], DD = null; const blackAll = []; // blackAll — усі чорні лоти запуску для «гарних»
 if (GS_KEY) {
   load = await gs('filters-load');
   console.log('ажіотаж: колекцій', load ? Object.keys(load).length : 'немає даних');
   if (load) {
-    const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); hf = heatFactors(D, S, load);
+    const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); DD = D; hf = heatFactors(D, S, load);
     if (DRY) console.log('перевірка прогнозу (ціна продажу / прогноз)', JSON.stringify(backtest(D, load, hf)));
     console.log('множники ажіотажу [рази від середнього, продажів, p25, медіана]', JSON.stringify(hf));
     S.hf = hf; fs.writeFileSync(DIR + '/stats.json', JSON.stringify(S)); // лише множники — для пошуку в додатку
@@ -58,6 +59,11 @@ if (GS_KEY) {
     for (const c of cols) {
       const nm = Object.keys(load).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, '');
       const res = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent('Black,Onyx Black'))));
+      for (let i = 0; i < 2; i++) if (res[i] && res[i].length >= 50) { // видача обмежена 50 — питаємо кожен фон окремо
+        const a = []; for (const b of ['Black', 'Onyx Black']) { a.push(await gs('search/' + ['portals', 'mrkt'][i] + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent(b))); await sleep(400); }
+        if (a.every(Array.isArray)) res[i] = a.flat();
+      }
+      res.forEach((l, i) => { for (const x of l || []) if (x && x.slug && +x.normalizedPrice > 0 && isBlack(x.backdropName)) { x.market ||= ['portals', 'mrkt'][i]; blackAll.push({ c, mk: x.market, x }); } });
       for (const x of res.flat()) {
         const p = x && +x.normalizedPrice; if (!(p > 0 && p <= 500) || !isBlack(x.backdropName)) continue; seen++;
         const h = heat(load, c, x.modelName); if (!h || !h.avg || h.n < h.avg) { low++; continue; } // ажіотаж нижчий за середній
@@ -85,7 +91,7 @@ if (GS_KEY && S.mask) {
   const hit = []; let seen = 0;
   for (const b in S.mask) for (const mk of ['portals', 'mrkt']) {
     for (const x of await gs('search/' + mk + '/' + encodeURIComponent('Myth Mask') + '?backdrops=' + encodeURIComponent(b)) || []) {
-      const p = +x.normalizedPrice; if (!(p > 0 && p <= 500) || nk(x.backdropName) !== nk(b)) continue; seen++; x.market ||= mk;
+      const p = +x.normalizedPrice; if (!(p > 0 && p <= 500) || nk(x.backdropName) !== nk(b)) continue; seen++; x.market ||= mk; if (x.slug) blackAll.push({ c: 'Myth Mask', mk, x });
       const ref = maskRef(S.mask[b], x.modelName), pr = ref.p * (1 - FEE) - p; if (DRY) hit.near = [...(hit.near || []), [pr / p, x.modelName, b, mk, p, ref.p]];
       if (pr >= Math.max(1, p * .03)) hit.push({ x, b, p, ref, pr });
     }
@@ -118,7 +124,18 @@ if (GS_KEY && load) {
   }
 }
 
-// 5) звичайні дешеві лоти — вимкнено 19.12: оцінюючи добірку, користувач відкинув усі лоти не на чорному фоні («нічого такого немає»)
+// 5) новий «гарний» лот на чорному фоні — за смаком користувача, навіть якщо заробітку немає (це чесно пишемо)
+if (GS_KEY && load && DD && blackAll.length) {
+  st.nice ||= {}; const had = Object.keys(st.nice.known || {}).length, fresh = niceNew(st.nice, blackAll, tasteRef(DD), load, now), sent = new Set(msgs.filter(m => m.x).map(m => m.x.slug));
+  console.log('гарні на чорному: лотів', blackAll.length, '· відомих груп', had, '· нових гарних', fresh.length);
+  for (const { c, mk, x, p, h, r } of fresh) {
+    const pr = r.p * (1 - FEE) - p; console.log('гарний', c, '|', x.modelName, '|', x.backdropName, '|', mk, p, '→', r.p, 'ажіотаж', h.n + '/' + h.avg.toFixed(1));
+    if (sent.has(x.slug)) continue; // про нього вже є інше повідомлення
+    msgs.push(lotMsg(`Новый хороший на чёрном: ${c} · ${x.modelName} · ${x.backdropName}\n${MKN[mk]} за ${f2(p)} TON, обычно покупают за ${f2(r.p)}\nАжиотаж: ${h.n}, в среднем ${f2(Math.round(h.avg * 10) / 10)}\n${pr >= 0 ? 'Заработок ≈ +' : 'Если продать по обычной цене: −'}${f2(Math.abs(pr))} TON`, x));
+  }
+}
+
+// 6) звичайні дешеві лоти — вимкнено 19.12: оцінюючи добірку, користувач відкинув усі лоти не на чорному фоні («нічого такого немає»)
 const PLAIN = false;
 if (GS_KEY && PLAIN) {
   const liq = S.cols.filter(c => c.p >= 50 && c.p <= 500 && c.n24 >= 8).slice(0, 10);
@@ -163,7 +180,7 @@ for (const m of msgs) {
   const nft = lot && m.x.slug ? 'https://t.me/nft/' + encodeURIComponent(m.x.slug) : '';
   r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...extra });
   const j = r.json; console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
-  if (r.unsent && lot) { delete st.seen[m.x.slug]; if (st.gold?.seen) delete st.gold.seen[m.x.slug]; } // не дійшло — спробуємо наступного разу
+  if (r.unsent && lot) { delete st.seen[m.x.slug]; if (st.gold?.seen) delete st.gold.seen[m.x.slug]; if (st.nice?.seen) delete st.nice.seen[m.x.slug]; } // не дійшло — спробуємо наступного разу
   await sleep(400);
 }
 console.log('сповіщень', msgs.length);

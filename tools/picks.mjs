@@ -2,6 +2,7 @@
 // щоб на відповідях «гарний / не гарний» можна було вчитися. Запускається лише вручну: workflow → pick.
 import fs from 'node:fs';
 import { tgSend } from './tg.mjs';
+import { tasteRef, OVER } from './nice.mjs';
 import { nk, isBlack, heat, lotLink } from './black.mjs';
 const DIR = process.argv[2] || 'd', { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true';
 if (!GS_KEY) { console.log('немає GS_KEY'); process.exit(0); }
@@ -16,13 +17,13 @@ const blk = x => isBlack(D.bds[x[5]]);
 // групи: чорний фон — колекція+фон; звичайні — колекція
 const B = G(x => blk(x) ? x[2] + '|' + x[5] : null, rec), N = G(x => blk(x) ? null : x[2], rec), allM = G(x => x[2] + '|' + x[3] + '|' + (blk(x) ? x[5] : '-'), D.s);
 const bl = Object.entries(B).filter(([, v]) => v.length >= 12 && q(P(v), .1) >= 24 && q(P(v), .5) <= MAXP * 1.1), bc = [...new Set(bl.sort((a, b) => b[1].length - a[1].length).map(([k]) => +k.split('|')[0]))].slice(0, 45);
-const cand = [], flo = {}; // flo — найдешевший живий лот групи: історія містить лише продажі від 20 TON, тож дешевші групи мають завищену ціну
+const REF = tasteRef(D), cand = [], flo = {}; // flo — найдешевший живий лот групи: історія містить лише продажі від 20 TON, тож дешевші групи мають завищену ціну
 const take = (c, x, mk) => {
   const p = +x.normalizedPrice; if (!(p > 0 && p <= MAXP)) return; x.market ||= mk; const b = isBlack(x.backdropName), bi = D.bds.findIndex(z => nk(z) === nk(x.backdropName)), mi = D.mods.findIndex(z => nk(z) === nk(x.modelName));
   const gk = c + '|' + (b ? bi : '-'); flo[gk] = Math.min(flo[gk] ?? 1e9, p);
-  const grp = b ? B[c + '|' + bi] : N[c]; if (!grp || grp.length < 10) return; const base = b ? q(P(grp), .5) : q(P(grp), .2), own = allM[c + '|' + mi + '|' + (b ? bi : '-')] || [], om = own.length ? q(P(own), .5) : null;
-  const ref = own.length >= 3 ? (b ? (om > base * 1.15 ? om : Math.min(om * 1.05, base)) : om) : base;
-  cand.push({ gk, c: D.cols[c], mo: x.modelName, bd: x.backdropName, mk, p, ref: r2(ref), own: own.length, pr: r2(ref * .98 - p), t: r2(grp.length / days), black: b ? 1 : 0, slug: x.slug, link: lotLink(x), nm: x.collectionName });
+  const grp = b ? B[c + '|' + bi] : N[c]; if (!grp || grp.length < 10) return;
+  if (!b) return; const z = REF(D.cols[c], x.modelName, x.backdropName); if (!z) return; const ref = z.p;
+  cand.push({ gk, c: D.cols[c], mo: x.modelName, bd: x.backdropName, mk, p, ref: r2(ref), own: z.own, pr: r2(ref * .98 - p), t: r2(z.day), black: b ? 1 : 0, slug: x.slug, link: lotLink(x), nm: x.collectionName });
 };
 for (const [list, qs] of [[bc, '?backdrops=' + encodeURIComponent('Black,Onyx Black')]]) for (const c of list) {
   const nm = Object.keys(load || {}).find(k => nk(k) === nk(D.cols[c])) || D.cols[c];
@@ -31,7 +32,7 @@ for (const [list, qs] of [[bc, '?backdrops=' + encodeURIComponent('Black,Onyx Bl
 // смак за оцінками 19.12: добре — чорний фон і модель з ажіотажем не нижче середнього, ціна до ~+10% від звичайної (+10,9% — вже «трохи дорого»); звичайні лоти не цікаві
 const sentB = new Set((st.picks || []).map(x => x.slug));
 for (const x of cand) { const h = heat(load, x.c, x.mo); if (h) { x.heat = h.n; x.heatAvg = r2(h.avg); } }
-const uniq = a => { const seen = new Set(); return a.filter(x => flo[x.gk] >= 22 && !sentB.has(x.slug) && x.p <= x.ref * 1.105).sort((x, y) => y.pr / y.p - x.pr / x.p).filter(x => !seen.has(x.c) && seen.add(x.c)); };
+const uniq = a => { const seen = new Set(); return a.filter(x => flo[x.gk] >= 22 && !sentB.has(x.slug) && x.p <= x.ref * OVER).sort((x, y) => y.pr / y.p - x.pr / x.p).filter(x => !seen.has(x.c) && seen.add(x.c)); };
 const top = uniq(cand.filter(x => x.black && x.heat && x.heat >= x.heatAvg)).slice(0, 14);
 for (const x of top) { // найвищий ордер саме на цей подарунок — за скільки можна віддати одразу
   const j = await gs('history/orders?collection=' + encodeURIComponent(x.nm || x.c) + '&model=' + encodeURIComponent(x.mo) + '&backdrop=' + encodeURIComponent(x.bd)); x.ord = Array.isArray(j) && j.length ? r2(Math.max(...j.map(o => +o.normalizedPrice || 0))) : null; await sleep(550);
