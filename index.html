@@ -430,7 +430,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v81</p>
+<p class="ver">Подарунки · v82</p>
 </section>
 </main>
 
@@ -678,11 +678,13 @@ ${lad}
 </article>`}
 
 function pmCc(g){if(typeof PM==='undefined'||!PM||!PM.cols||!g.slug&&!g.col)return null;const cc=PM.cols.find(x=>x.sn===(g.col||snOf(g.slug)));return cc&&cc.fl?cc:null}
-function pmPt(g){const mf=gMF(g);if(mf)return fl2(listFor(mf-STEP))*KN()-n(g.buyTon);const cc=pmCc(g);return cc?fl2(listFor(cc.fl-STEP))*KN()-n(g.buyTon):null}
-function tileHTML(g){const cc=pmCc(g),mf=gMF(g),[nm,no]=split(g.name),img=g.slug?NFTIMG(g.slug):g.col?'https://nft.fragment.com/gift/'+g.col+'-1.medium.jpg':'',d=daysOf(g),pt=pmPt(g);
-  return `<button type="button" class="tile" data-g="${esc(g.id)}" aria-label="${esc(g.name)}"><div class="tim"><span class="tini">${esc(ini(g.name))}</span>${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}${no?`<i class="tno">${esc(no)}</i>`:''}${d!==null?`<i class="tdy">${d} дн.</i>`:''}</div><div class="tin"><b>${esc(nm||g.name)}</b>${mf?`<span class="tfl">флор моделі ${fTn(mf)}</span>`:cc?`<span class="tfl">флор ${fTn(cc.fl)}${pmArrow(cc)}</span>`:''}<span><em>${fTn(n(g.buyTon))} TON</em>${pt!==null?`<em class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))}</em>`:''}</span></div></button>`}
+/* з чим порівнювати подарунок: Black і Onyx Black — з флором свого фону, інші — з флором моделі або колекції. null — даних ще немає */
+function gFL(g){const b=typeof blFl==='function'?blFl(g):null;if(b){const s=b.bd.split(' ')[0];return b.p?{p:b.p,lb:b.live?'флор '+s:s+' ≈',bd:b.bd}:{p:0,lb:s,bd:b.bd}}const mf=gMF(g);if(mf)return {p:mf,lb:'флор моделі'};const cc=pmCc(g);return cc?{p:cc.fl,lb:'флор',cc}:null}
+function pmPt(g){const f=gFL(g);return f&&f.p?fl2(listFor(f.p-STEP))*KN()-n(g.buyTon):null}
+function tileHTML(g){const fl=gFL(g),[nm,no]=split(g.name),img=g.slug?NFTIMG(g.slug):g.col?'https://nft.fragment.com/gift/'+g.col+'-1.medium.jpg':'',d=daysOf(g),pt=pmPt(g);
+  return `<button type="button" class="tile" data-g="${esc(g.id)}" aria-label="${esc(g.name)}"><div class="tim"><span class="tini">${esc(ini(g.name))}</span>${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}${no?`<i class="tno">${esc(no)}</i>`:''}${d!==null?`<i class="tdy">${d} дн.</i>`:''}</div><div class="tin"><b>${esc(nm||g.name)}</b>${fl?`<span class="tfl">${fl.lb} ${fl.p?fTn(fl.p):'—'}${fl.cc?pmArrow(fl.cc):''}</span>`:''}<span><em>${fTn(n(g.buyTon))}</em>${pt!==null?`<em class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))}</em>`:''}</span></div></button>`}
 var gSid=null;
-function gsUpd(){const g=items.find(x=>x.id===gSid);if(!g||g.sold){gSid=null;if(openS==='gSheet')closeSheet(false);return}$('gsH').innerHTML=title(g.name);$('gsC').innerHTML=holdCard(g,!n(S.rate))+gsGiftHTML(g);gsGiftLoad(g)}
+function gsUpd(){const g=items.find(x=>x.id===gSid);if(g&&!g.sold&&g.slug&&!BDG[g.slug.toLowerCase()])setTimeout(blLoad,0);if(!g||g.sold){gSid=null;if(openS==='gSheet')closeSheet(false);return}$('gsH').innerHTML=title(g.name);$('gsC').innerHTML=holdCard(g,!n(S.rate))+gsGiftHTML(g);gsGiftLoad(g)}
 function soldCard(g){const c=calc(g),id=esc(g.id),pct=c.cost?c.sold/c.cost*100:0,tonD=n(g.sellTon)*sNf(g)-n(g.buyTon);
   return `<article class="g card">
 <div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>Продав${g.sellDate?' '+fD(g.sellDate):''} за ${fT(n(g.sellTon))}</p></div><div class="gc"><b class="${cl(c.sold)}">${pm(c.sold)}</b><span class="pct ${cl(pct)}">${pc(pct)}</span></div></div>
@@ -1615,11 +1617,34 @@ function gsGiftHTML(g){if(!g.slug)return '';
   let s=`<div class="gsx card"><div class="gsxh"><span>Модель</span><b>${esc(i.mo)}</b>${i.bd||i.sy?`<small>${esc([i.bd,i.sy].filter(Boolean).join(' · '))}</small>`:''}</div>`;
   const O=(x.ord||[]).slice().sort((a,c)=>c.p-a.p);
   s+=`<h4>Продати зараз в ордер</h4>`+(O.length?O.map((o,k)=>`<div class="gsr${k?'':' top'}"><span>${MKN[o.mk]||esc(o.mk)}</span><b>${fTn(o.p)} TON</b>${pe(o.p)}</div>`).join(''):`<p class="pz">Ордерів, що підходять під цей подарунок, немає</p>`);
-  const F=GSM.map(m=>({m,p:x.mf&&x.mf[m]})).filter(y=>y.p).sort((a,c)=>a.p-c.p);
-  if(F.length)s+=`<h4>Флор моделі</h4>`+F.map((f,k)=>`<div class="gsr${k?'':' top'}"><span>${MKN[f.m]}</span><b>${fTn(f.p)} TON</b>${pe(f.p)}</div>`).join('');
+  const bf=blFl(g),F=(bf?['portals','mrkt'].map(m=>({m,p:blMin(g,m)})):GSM.map(m=>({m,p:x.mf&&x.mf[m]}))).filter(y=>y.p).sort((a,c)=>a.p-c.p);
+  if(F.length)s+=`<h4>${bf?'Флор '+bf.bd:'Флор моделі'}</h4>`+F.map((f,k)=>`<div class="gsr${k?'':' top'}"><span>${MKN[f.m]}</span><b>${fTn(f.p)} TON</b>${pe(f.p)}</div>`).join('');
   const Z=x.sales||[];
   s+=`<h4>Останні продажі моделі</h4>`+(Z.length?Z.map(z=>`<div class="gsr"><span>${dAgo(z.t)}</span><small>${MKN[z.mk]||esc(z.mk||'')}${z.bd?' · '+esc(z.bd):''}</small><b>${fTn(z.p)} TON</b></div>`).join(''):`<p class="pz">Продажів цієї моделі не знайшов</p>`);
   return s+`<p class="pft">Справа — скільки заробиш після комісії ${nf(n(S.fee))}%${x.at?' · оновлено '+hm(x.at):''}</p></div>`}
+/* ---- чорний фон: подарунки на Black і Onyx Black коштують у кілька разів дорожче, тому рахуємо їх за своїм фоном ----
+   фон беремо з Gift Satellite, а без ключа — з кольору фону у файлі анімації подарунка; флор — найдешевший лот на цьому фоні з Portals і MRKT */
+var BDG=LS.get('gifts.bdg',{}),BFL=LS.get('gifts.bfl',{}),BLQ={on:false,bad:{}};
+function blBd(g){if(typeof BDG==='undefined'||!BDG||!g.slug)return '';const k=g.slug.toLowerCase(),i=GSG&&GSG[k],b=i&&i.bd||BDG[k]||'';return /^onyx black$/i.test(b)?'Onyx Black':/^black$/i.test(b)?'Black':''}
+const blK=g=>nk(snOf(g.slug))+'|'+blBd(g);
+function blMin(g,m){const o=BFL[blK(g)],s=g.slug.toLowerCase(),a=o&&o.L?o.L.filter(x=>x[1]!==s&&(!m||x[2]===m)):[];return a.length?a.reduce((x,y)=>y[0]<x?y[0]:x,1e9):0}
+function blFl(g){const bd=blBd(g);if(!bd)return null;const p=blMin(g);if(p)return {p,bd,live:true,mk:['portals','mrkt'].find(m=>blMin(g,m)===p)};
+  const r=MS&&MS.d&&(MS.d.bk||[]).find(x=>nk(x[0])===nk(snOf(g.slug))&&x[1]===bd);return {p:r?r[4]:0,bd,live:false}}
+async function blBack(g){const k=g.slug.toLowerCase();if(BLQ.bad[k]>Date.now())return false;BLQ.bad[k]=Date.now()+600000;
+  try{const r=await fetch('https://nft.fragment.com/gift/'+encodeURIComponent(k)+'.lottie.json');if(!r.ok)return false;const j=await r.json(),l=(j.layers||[]).find(x=>x.nm==='Background');let c=null;
+    (function w(o){if(c||!o||typeof o!=='object')return;if(o.ty==='gf'&&o.g&&o.g.k&&Array.isArray(o.g.k.k)){c=o.g.k.k.slice(1,4).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');return}for(const q in o)w(o[q])})(l);
+    if(!c)return false;BDG[k]=c==='363738'?'Black':c==='4d5254'?'Onyx Black':'-';LS.set('gifts.bdg',BDG);return true}catch(e){return false}}
+async function blLoad(){if(BLQ.on)return;BLQ.on=true;let ch=false;
+  try{const H=items.filter(x=>!x.sold&&x.slug);
+    for(const g of H){const k=g.slug.toLowerCase();if(!BDG[k]&&!(GSG[k]&&GSG[k].bd)&&await blBack(g))ch=true}
+    const B=H.filter(blBd);if(B.length&&!MS.d){await msLoad();ch=true}
+    if(gstok()&&!GS.bad)for(const g of B){const k=blK(g),o=BFL[k];if(o&&Date.now()-o.at<600000)continue;const bd=blBd(g),sn=snOf(g.slug),r=MS.d&&(MS.d.bk||[]).find(x=>nk(x[0])===nk(sn)),nm=gsNm(sn)||(r?r[0]:g.slug.replace(/-\d+$/,'')),L=[];let ok=0;
+      for(const m of ['portals','mrkt']){const j=await gsJ('search/'+m+'/'+encodeURIComponent(nm)+'?backdrops='+encodeURIComponent(bd));if(!Array.isArray(j))continue;ok++;
+        L.push(...j.filter(x=>x&&x.slug&&+x.normalizedPrice>0&&nk(x.backdropName)===nk(bd)).sort((a,b)=>a.normalizedPrice-b.normalizedPrice).slice(0,10).map(x=>[+(+x.normalizedPrice).toFixed(2),String(x.slug).toLowerCase(),m]))}
+      if(ok===2){BFL[k]={at:Date.now(),L};LS.set('gifts.bfl',BFL);ch=true}else if(o)o.at=Date.now()-480000}
+  }catch(e){}
+  BLQ.on=false;if(ch&&tab==='hold')render();if(ch&&openS==='gSheet')gsUpd()}
+setTimeout(blLoad,1500);setInterval(()=>{if(!document.hidden)blLoad()},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)blLoad()});
 async function gsColSales(id){const c=(PM.cols||[]).find(x=>x.id===id);if(!c||!gstok()||GS.bad)return;const k=c.sn,o=GSCS[k];if(o&&(o.ld||Date.now()-o.at<180000))return;GSCS[k]={...(o||{}),ld:true};
   const nm=gsNm(c.sn)||String(c.name||'').replace(/[^A-Za-z0-9]/g,'');const j=await gsJ('history/'+encodeURIComponent(nm),{pageSize:10});
   GSCS[k]={ld:false,at:Date.now(),v:j&&Array.isArray(j.content)?j.content.map(z=>({p:+z.normalizedPrice,mk:z.market,mo:z.modelName||'',t:z.soldAt})):(o&&o.v)||[]};if(openS==='pmSheet'&&pmSid===id)pmSheetUpd()}
@@ -1737,7 +1762,7 @@ function renderTips(){const e=$('tips');if(!e)return;const D=MS.d,op=LS.get('gif
 <div class="seg2 tps">${[['ord','Поради'],['lot','Лоти'],['tr','Тренди'],['hr','Години']].map(([k,t])=>`<button type="button" data-tp="${k}" class="${TP===k?'on':''}">${t}</button>`).join('')}</div>
 <div class="tpbd">${tipsBody()}</div></details>`}
 function capHTML(hold){const free=n(LS.get('gifts.free','')),G=n(LS.get('gifts.capg','500'))||500;
-  const val=g=>{const mf=typeof gMF==='function'?gMF(g):0,cc=pmCc(g);return mf||(cc&&cc.fl)||n(g.buyTon)};
+  const val=g=>{const f=gFL(g);return f&&f.p||n(g.buyTon)};
   const inv=hold.reduce((a,g)=>a+val(g),0),tot=inv+free,pct=Math.max(0,Math.min(100,tot/G*100));
   const sold=items.filter(g=>g.sold&&g.sellDate),first=sold.reduce((a,g)=>g.sellDate<a?g.sellDate:a,today()),span=Math.max(1,Math.min(30,Math.round((new Date(today())-new Date(first))/864e5)+1));
   const since=new Date(Date.now()-span*864e5).toISOString().slice(0,10),pd=sold.filter(g=>g.sellDate>=since).reduce((a,g)=>a+n(g.sellTon)*sNf(g)-n(g.buyTon),0)/span;
@@ -1905,9 +1930,9 @@ function pmChart(c){const x=PH[c.sn],H=x&&x.h||[];
 <svg viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none"><path d="${d}L${W},${HH}L0,${HH}Z" fill="${col}" opacity=".12"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
 <div class="pchf"><span>мін ${fTn(mn)}</span><span>макс ${fTn(mx)}</span></div></div>`}
 /* флор Portals у картці покупки */
-function pmHoldHTML(g,c){if(typeof PM==='undefined'||!PM||!PM.cols||!g.slug&&!g.col)return '';const cc=PM.cols.find(x=>x.sn===(g.col||snOf(g.slug)));if(!cc||!cc.fl)return '';
-  const L=fl2(listFor(cc.fl-STEP)),N=L*KN(),pt=N-n(g.buyTon),r=n(S.rate);
-  return `<div class="phold"><div><span>Флор Portals</span><b>${fTn(cc.fl)}${pmArrow(cc)}</b></div><div><span>Вистав під флор</span><button type="button" class="cpx" data-copy="${L}">${fTn(L)}</button></div><div><span>Заробиш</span><b class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))} TON</b>${r?`<small>${pm(N*r-c.cost)}</small>`:''}</div></div>`}
+function pmHoldHTML(g,c){if(typeof PM==='undefined'||!PM||!g.slug&&!g.col)return '';const cc=(PM.cols||[]).find(x=>x.sn===(g.col||snOf(g.slug)));const bf=blFl(g);if(bf?!bf.p:!cc||!cc.fl)return '';
+  const fv=bf?bf.p:cc.fl,L=fl2(listFor(fv-STEP)),N=L*KN(),pt=N-n(g.buyTon),r=n(S.rate);
+  return `<div class="phold"><div><span>${bf?bf.live?`Флор ${bf.bd} · ${MKN[bf.mk]}`:bf.bd+' зазвичай':'Флор Portals'}</span><b>${fTn(fv)}${bf?'':pmArrow(cc)}</b></div><div><span>Вистав під флор</span><button type="button" class="cpx" data-copy="${L}">${fTn(L)}</button></div><div><span>Заробиш</span><b class="${cl(pt)}">${pt>=0?'+':'−'}${fTn(Math.abs(pt))} TON</b>${r?`<small>${pm(N*r-c.cost)}</small>`:''}</div></div>`}
 $('pso').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ps==='df'&&!gstok()){PM.edit='gs';renderMkt();window.scrollTo({top:0});toast('Для «Різниці» встав ключ Gift Satellite');return}if(b.dataset.ps)PSO.s=b.dataset.ps;else if(b.dataset.pp)PSO.p=!PSO.p;else if(b.dataset.pm)PSO.m=!PSO.m;LS.set('gifts.pso',PSO);pmRows();window.scrollTo({top:0})});
 
 function renderMkt(){
@@ -2382,7 +2407,7 @@ body::before{position:fixed;inset:0;height:auto;z-index:-1;background:
 .tin b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tin span{display:flex;justify-content:space-between;gap:6px;margin-top:3px;font-size:12px;font-weight:700}
 .tin em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tin em:first-child{color:var(--mut)}
+.tin em:first-child{color:var(--mut)}.tin em+em{flex:none}.tfl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gsh #gsC .card{margin:0}
 </style>
 <style id="v52">
