@@ -36,6 +36,7 @@ async function lotHtml({ text, x }) {
 const msgs = [], DRY = process.env.DRY === 'true'; // DRY — лише журнал, без повідомлень
 const gs = async p => { for (let i = 0; i < 2; i++) { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); if (r.status !== 429) { console.log('GS', p.split('?')[0], r.status); return null; } } catch (e) {} await sleep(2500); } return null; };
 const MKN = { mrkt: 'MRKT', portals: 'Portals' };
+const LIGHT = process.env.LIGHT === 'true';
 const TEST = process.env.ALERT_TEST === 'true', tested = new Set(); // тест: по одному справжньому лоту з кожного маркету
 if (TEST && !GS_KEY) msgs.push('Бот подключён. Буду писать, когда TON резко изменится' + (GS_KEY ? ' или появится дешёвый лот 50–500 TON.' : '. Добавь GS_KEY — буду искать и дешёвые лоты.'));
 
@@ -55,7 +56,9 @@ if (GS_KEY) {
     if (DRY) console.log('перевірка прогнозу (ціна продажу / прогноз)', JSON.stringify(backtest(D, load, hf)));
     console.log('множники ажіотажу [рази від середнього, продажів, p25, медіана]', JSON.stringify(hf));
     S.hf = hf; fs.writeFileSync(DIR + '/stats.json', JSON.stringify(S)); // лише множники — для пошуку в додатку
-    const cols = [...new Set((S.bk || []).filter(x => x[3] <= 800 && (x[3] >= 50 || x[3] >= 24 && x[2] >= 45) && x[0] !== 'Myth Mask').map(x => x[0]))], hit = []; let seen = 0, low = 0, extra = 0; const near = [];
+    const tn = {}; for (const r of S.bk || []) tn[r[0]] = (tn[r[0]] || 0) + r[2];
+    let cols = [...new Set((S.bk || []).filter(x => x[3] <= 800 && (x[3] >= 50 || x[3] >= 24 && x[2] >= 45) && x[0] !== 'Myth Mask').map(x => x[0]))], hit = []; if (LIGHT) cols = cols.sort((a, b) => tn[b] - tn[a]).slice(0, 25); // швидка перевірка — лише найактивніші
+    let seen = 0, low = 0, extra = 0; const near = [];
     for (const c of cols) {
       const nm = Object.keys(load).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, '');
       const res = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent('Black,Onyx Black'))));

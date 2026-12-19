@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -59,10 +60,23 @@ jobs:
       - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/save.sh "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+      # таймер запускає нас раз на 15 хвилин; між повними перевірками — дві швидкі, на 5-й і 10-й хвилині
+      - name: Швидкі перевірки
+        if: ${{ !inputs.test && !inputs.dry && !inputs.pick }}
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          GS_KEY: ${{ secrets.GS_KEY }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIGHT: 'true'
         run: |
-          cd d
-          git init -q
-          git checkout -q -b data
-          git add market.json stats.json; [ -f alerts.json ] && git add alerts.json
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Дані ринку"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+          for m in 5 10; do
+            w=$((T0 + m*60 - $(date +%s))); [ $w -lt -120 ] && { echo "перевірка $m хв: запізно, пропускаю"; continue; }
+            [ $w -gt 0 ] && sleep $w
+            echo "== швидка перевірка, $(date -u +%H:%M:%S)"
+            node tools/market.mjs d/market.json || { echo "дані не оновились"; continue; }
+            timeout 200 node tools/alerts.mjs d || echo "перевірка не завершилась"
+            bash tools/save.sh "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            echo "== готово, $(date -u +%H:%M:%S)"
+          done
