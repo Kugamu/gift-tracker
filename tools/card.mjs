@@ -15,8 +15,10 @@ export function profit(d, now = Date.now()) {
   const rec = (d.own || []).filter(x => now - x.t < 14 * DAY).slice(0, 8), usual = rec.length >= 3 ? med(rec.map(x => x.p)) : null, base = usual ?? d.ref?.p ?? null, next = d.lots && d.lots[0], min = Math.max(1, d.p * .03), fast = !!d.orders?.[0] && d.orders[0].p * (1 - FEE) - d.p >= min; // fast — вигідно одразу віддати в ордер
   if (base == null) return { usual, sell: null, pr: null, good: fast };
   const sell = next ? Math.min(base, next.p) : base, pr = sell * (1 - FEE) - d.p;
-  return { usual, sell, pr, guess: usual == null && !d.ref.own, good: fast || pr >= min };
+  return { usual, sell, pr, guess: usual == null && !d.ref.own, good: fast || pr >= min, mid: pr > -min || base * (1 - FEE) - d.p >= min };
 }
+// позначка зверху. Средне — приблизно в нуль (±3%, від 1 TON) або вигідно за звичайною ціною, але поруч стоїть такий самий дешевий лот
+export const verdict = F => F.good ? '🟢 Выгодно' : F.pr == null ? '⚪️ Мало данных' : F.mid ? '🟡 Средне' : '🔴 Невыгодно';
 function speed(d, now) {
   if (!d.own) return [];
   const wk = d.own.filter(x => now - x.t < 7 * DAY), n = wk.length, cap = d.own.length >= 20 && n === d.own.length; // історія віддає не більше 20 покупок: тоді рахуємо за час, який вони покривають
@@ -32,7 +34,7 @@ export function card(d, now = Date.now()) {
   const pp = v => v ? ` <b>${String(v).replace('.', ',')}%</b>` : '', hy = d.h && d.h.avg ? d.h.n / d.h.avg : null;
   const fast = [...speed(d, now), hy != null && `Интерес к модели: <b>${hy >= 1.1 ? 'выше среднего' : hy <= .9 ? 'ниже среднего' : 'средний'}</b>`].filter(Boolean);
   const gift = [[X.mo && 'Модель' + pp(X.mo), X.bd && 'Фон' + pp(X.bd), X.sy && 'Узор ' + esc(X.sy) + pp(X.syp)].filter(Boolean).join(' · '), X.crafted == null ? '' : X.crafted ? 'Скрафчен' : 'Не скрафчен'].filter(Boolean);
-  return (d.test ? '<b>ТЕСТ, не совет покупать</b>\n' : '') + `<b>${f0(d.p)} TON</b> · ${mn(d.mk)}${d.gold ? ' · <b>золотая модель</b>' : ''}\n<b>${[d.c, d.m, d.b].filter(Boolean).map(esc).join(' · ')}</b>\n`
+  return (d.test ? '<b>ТЕСТ, не совет покупать</b>\n' : '') + `<b>${verdict(F)}</b>\n\n<b>${f0(d.p)} TON</b> · ${mn(d.mk)}${d.gold ? ' · <b>золотая модель</b>' : ''}\n<b>${[d.c, d.m, d.b].filter(Boolean).map(esc).join(' · ')}</b>\n`
     + (d.floor ? `Флор ${B}: <b>${f0(d.floor)}</b> (лот ${pc(d.p, d.floor)})\n` : '') + (F.pr != null ? `Если продать за ${f0(F.sell)}${F.guess ? ' (цена других моделей)' : ''}: <b>${sg(F.pr)} TON</b>\n` : '')
     + block(['Ордера', O && O.length ? ' · продать сразу' : ''], O && O.slice(0, 4).map(o => `<b>${f0(o.p)}</b> · ${mn(o.mk)} · ${o.mod ? 'на эту модель' : o.bd ? 'на ' + B : 'на коллекцию'}${o.n > 1 ? ` · ${o.n} шт` : ''} · <b>${sg(o.p * (1 - FEE) - d.p)}</b>`), 'не нашёл')
     + block([mine || !d.own ? 'Покупали' : 'Покупали другие на ' + B, F.usual ? ` · обычно <b>${f0(F.usual)}</b>` : ''], d.own && buy.map(x => `<b>${f0(x.p)}</b> · ${mine || !x.m ? mn(x.mk) : esc(x.m)} · ${ago(x.t, now)}`), 'не нашёл')
