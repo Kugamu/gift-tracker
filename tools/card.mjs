@@ -10,9 +10,9 @@ const ago = (t, now) => { const m = Math.max(1, Math.round((now - t) / 6e4)); re
 const pc = (a, b) => { const v = Math.round((a / b - 1) * 100); return v ? (v > 0 ? '+' : '−') + Math.abs(v) + '%' : 'столько же'; };
 const w = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
 
-// за скільки реально продати: звичайна ціна моделі (від 3 покупок), інакше — ціна, за якою бот знайшов лот; не дорожче за найдешевший такий самий
-export function profit(d) {
-  const usual = d.own && d.own.length >= 3 ? med(d.own.slice(0, 8).map(x => x.p)) : null, base = usual ?? d.ref?.p ?? null, next = d.lots && d.lots[0], min = Math.max(1, d.p * .03), fast = !!d.orders?.[0] && d.orders[0].p * (1 - FEE) - d.p >= min; // fast — вигідно одразу віддати в ордер
+// за скільки реально продати: звичайна ціна моделі (від 3 покупок за 14 днів: старіші ціни вже не показові), інакше — ціна, за якою бот знайшов лот; не дорожче за найдешевший такий самий
+export function profit(d, now = Date.now()) {
+  const rec = (d.own || []).filter(x => now - x.t < 14 * DAY).slice(0, 8), usual = rec.length >= 3 ? med(rec.map(x => x.p)) : null, base = usual ?? d.ref?.p ?? null, next = d.lots && d.lots[0], min = Math.max(1, d.p * .03), fast = !!d.orders?.[0] && d.orders[0].p * (1 - FEE) - d.p >= min; // fast — вигідно одразу віддати в ордер
   if (base == null) return { usual, sell: null, pr: null, good: fast };
   const sell = next ? Math.min(base, next.p) : base, pr = sell * (1 - FEE) - d.p;
   return { usual, sell, pr, guess: usual == null && !d.ref.own, good: fast || pr >= min };
@@ -27,7 +27,7 @@ function speed(d, now) {
     !n && d.x?.day && `Все ${esc(d.c)} на ${esc(d.b)}: <b>${d.x.day}</b> ${w(d.x.day, 'покупка', 'покупки', 'покупок')} за сутки`];
 }
 export function card(d, now = Date.now()) {
-  const F = profit(d), B = esc(d.b), X = d.x || {}, L = d.lots, O = d.orders, mine = d.own && d.own.length > 0, buy = (mine ? d.own : d.oth || []).slice(0, 5), NO = 'не удалось проверить';
+  const F = profit(d, now), B = esc(d.b), X = d.x || {}, L = d.lots, O = d.orders, mine = d.own && d.own.length > 0, buy = (mine ? d.own : d.oth || []).slice(0, 5), NO = 'не удалось проверить';
   const block = (t, a, none) => `\n<b>${t[0]}</b>${t[1] || ''}\n` + (a && a.length ? `<blockquote>${a.join('\n')}</blockquote>` : (a ? none : NO) + '\n');
   const pp = v => v ? ` <b>${String(v).replace('.', ',')}%</b>` : '', hy = d.h && d.h.avg ? d.h.n / d.h.avg : null;
   const fast = [...speed(d, now), hy != null && `Интерес к модели: <b>${hy >= 1.1 ? 'выше среднего' : hy <= .9 ? 'ниже среднего' : 'средний'}</b>`].filter(Boolean);

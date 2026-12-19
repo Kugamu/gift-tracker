@@ -12,7 +12,7 @@ export function lotInfo({ gs, sleep, load, D, late = () => false, page = u => fe
   });
   const sales = (c, b, m) => once(['s', c, b, m || ''].join('|'), async () => {
     const r = await ask('history/' + E(name(c)), { ...(m ? { models: [m] } : {}), backdrops: [b], pageSize: 20 }); if (!Array.isArray(r?.content)) return undefined;
-    return num(r.content).filter(({ z }) => nk(z.backdropName) === nk(b) && (!m || nk(z.modelName) === nk(m))).map(({ z, p }) => ({ p, mk: z.market, m: z.modelName, t: Date.parse(z.soldAt) })).filter(x => x.t).sort((x, y) => y.t - x.t);
+    return num(r.content).filter(({ z }) => nk(z.backdropName) === nk(b) && (!m || nk(z.modelName) === nk(m))).map(({ z, p }) => ({ p, mk: z.market, m: z.modelName, t: Date.parse(z.soldAt) })).filter(x => x.t).sort((x, y) => y.t - x.t).filter((x, i, a) => x.p > a.map(v => v.p).sort((u, v) => u - v)[a.length >> 1] * .3); // передачі за символічну ціну — не покупки
   });
   const orders = (c, b, m) => once(['o', c, b, m].join('|'), async () => {
     const r = await ask(`history/orders?collection=${E(name(c))}&model=${E(m)}&backdrop=${E(b)}`); return Array.isArray(r) ? num(r).map(({ z, p }) => ({ p, mk: z.market, n: +z.quantity || 0, mod: !!z.models?.length, bd: !!z.backdrops?.length, sy: z.symbols || [] })).sort((x, y) => y.p - x.p) : undefined;
