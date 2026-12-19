@@ -13,6 +13,10 @@ on:
         description: 'Лише перевірка: нічого не надсилати'
         type: boolean
         default: false
+      pick:
+        description: 'Надіслати добірку лотів для оцінки'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -44,6 +48,14 @@ jobs:
           ALERT_TEST: ${{ inputs.test }}
           DRY: ${{ inputs.dry }}
         run: node tools/alerts.mjs d || true
+      - name: Добірка для оцінки
+        if: ${{ inputs.pick }}
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          GS_KEY: ${{ secrets.GS_KEY }}
+          DRY: ${{ inputs.dry }}
+        run: node tools/picks.mjs d || true
       - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
