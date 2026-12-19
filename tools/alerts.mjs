@@ -16,7 +16,7 @@ const now = Date.now(), FEE = 0.02, sleep = ms => new Promise(r => setTimeout(r,
 const f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU');
 // про той самий лот — удруге лише тоді, коли він подешевшав щонайменше на 5%
 const again = (slug, p) => { const o = st.seen[slug]; if (o && p > o.p * .95) return false; if (process.env.DRY !== 'true') st.seen[slug] = { t: Date.now(), p }; return true; };
-// текст «Вид: подарунок \n Маркет за N TON, деталі» → картинка, назва й ціна жирним, під нею флор цього фону (lotSend)
+// текст «Вид: подарунок \n Маркет за N TON, деталі» → картка подарунка, назва й ціна жирним, під нею флор цього фону (lotSend)
 const lotMsg = (text, x) => { const l = lotLink(x), nft = x.slug ? 'https://t.me/nft/' + encodeURIComponent(x.slug) : ''; return { text, x, kb: [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l }, nft && { text: 'Подарок', url: nft }].filter(Boolean)] }; };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), cap = s => s[0].toUpperCase() + s.slice(1), flC = {};
 // два найдешевші лоти колекції на цьому фоні з обох маркетів; null — якийсь маркет не відповів, тож флор був би неточним
@@ -156,9 +156,11 @@ const tg = (method, body) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${m
 for (const m of msgs) {
   const lot = typeof m !== 'string', text = lot ? await lotHtml(m) : m;
   if (DRY) { console.log('— повідомлення:\n' + text); continue; }
-  const extra = lot ? { parse_mode: 'HTML', ...(m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r = null;
-  if (lot && m.x.slug) { r = await tg('sendPhoto', { photo: 'https://nft.fragment.com/gift/' + encodeURIComponent(m.x.slug.toLowerCase()) + '.large.jpg', caption: text, ...extra }); console.log('фото', r.status); }
-  if (!r || !r.ok) { r = await tg('sendMessage', { text, link_preview_options: { is_disabled: true }, ...extra }); console.log('текст', r.status); } // без картинки, якщо її немає
+  const extra = lot ? { parse_mode: 'HTML', ...(m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r;
+  // посилання t.me/nft — Telegram сам показує за ним картку подарунка
+  const nft = lot && m.x.slug ? 'https://t.me/nft/' + encodeURIComponent(m.x.slug) : '';
+  r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...extra });
+  const j = await r.json().catch(() => ({})); console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
   await sleep(400);
 }
 console.log('сповіщень', msgs.length);
