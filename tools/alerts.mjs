@@ -2,6 +2,7 @@
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
 import { maskRef } from './mask.mjs';
+import { goldNames, goldLots, goldNew } from './gold.mjs';
 import { nk, isBlack, heat, blackRef, heatFactors, backtest, lotLink } from './black.mjs';
 
 const [, , DIR = 'd'] = process.argv;
@@ -85,7 +86,23 @@ if (GS_KEY && S.mask) {
   }
 }
 
-// 4) дешеві лоти в ліквідних колекціях 50–500 TON
+// 4) новий лот із золотою моделлю на чорному фоні — будь-яка колекція й ціна
+if (GS_KEY && load) {
+  const names = goldNames(load, (S.mods || []).map(x => x[1]).concat((S.bm || []).map(x => x[1]))); st.gold ||= {};
+  for (const mk of ['portals', 'mrkt']) {
+    const all = []; let ok = true;
+    for (let i = 0; i < names.length; i += 40) { const part = names.slice(i, i + 40), l = await goldLots(gs, mk, part, sleep); if (l) all.push([part, l]); else ok = false; }
+    const lots = all.flatMap(z => z[1]), fresh = goldNew(st.gold, mk, all.flatMap(z => z[0]), lots, now);
+    console.log('золото на чорному', mk, '· моделей', names.length, '· лотів', lots.length, '· нових', fresh.length, ok ? '' : '· частина не перевірена');
+    if (DRY) for (const x of lots.slice(0, 6)) console.log('  золото', x.collectionName, '|', x.modelName, '|', x.backdropName, x.normalizedPrice);
+    for (const x of fresh) {
+      const p = +x.normalizedPrice, a = (S.bm || []).find(z => nk(z[0]) === nk(x.collectionName) && nk(z[1]) === nk(x.modelName) && nk(z[2]) === nk(x.backdropName)), c = (S.bk || []).find(z => nk(z[0]) === nk(x.collectionName) && nk(z[1]) === nk(x.backdropName));
+      msgs.push(lotMsg(`Новый золотой на чёрном: ${c ? c[0] : x.collectionName} · ${x.modelName} · ${x.backdropName}\n${MKN[mk]} за ${f2(p)} TON${a ? `\nТакой же покупали за ${f2(a[4])} (продаж: ${a[3]})` : c ? `\nДругие модели на этом фоне обычно покупают за ${f2(c[4])}` : ''}`, x));
+    }
+  }
+}
+
+// 5) дешеві лоти в ліквідних колекціях 50–500 TON
 if (GS_KEY) {
   const liq = S.cols.filter(c => c.p >= 50 && c.p <= 500 && c.n24 >= 8).slice(0, 10);
   const mod = {}, mb = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
