@@ -1,22 +1,41 @@
-// Текст сповіщення про лот. Перший рядок — висновок (його видно в самому сповіщенні), далі подарунок, ціна і з чим її порівняти.
-const FEE = 0.02, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Текст сповіщення про лот (вигляд узгоджено з користувачем 20.12): ціна, флор, заробіток, ордери, покупки, такі самі лоти, швидкість продажу, подарунок.
+// d: { c, m, b, p, mk, floor, lots:[{p,mk,url}], own:[{p,mk,t}], oth:[{p,mk,t,m}], orders:[{p,mk,n,mod,bd}], ref:{p,own}, h:{n,avg}, x:{crafted,mo,bd,sy,syp,day}, gold, test }
+// undefined у lots/own/orders/floor — не вдалося перевірити, порожній список або null — справді немає
+const FEE = 0.02, DAY = 864e5, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU');
-// ref: { p, own, n } — звичайна ціна; own: за продажами саме цієї моделі на цьому фоні, інакше за іншими моделями
-// next: найдешевший інший лот тієї самої моделі на цьому фоні, floor: найдешевший інший лот на цьому фоні; null — немає, undefined — не вдалося перевірити
-export function verdict({ p, ref, next, gold, test }) {
-  if (test) return 'ТЕСТ, не совет покупать';
-  // 1–2 продажі моделі — слабка підказка: дорожче за такий самий лот, що вже стоїть на маркеті, не продати
-  const few = ref && ref.own && ref.n < 3, us = ref ? few && next ? Math.min(ref.p, next.p) : ref.p : null, pr = ref ? us * (1 - FEE) - p : null, pn = next ? next.p * (1 - FEE) - p : null, g = gold ? 'Золотая модель. ' : '';
-  if (pr != null && pr >= Math.max(1, p * .03)) return `${g}${few ? 'Возможно, выгодно: до' : 'Выгодно: ≈'} +${f2(pr)} TON`;
-  if (!(ref && ref.own) && pn != null && pn >= Math.max(2, p * .04)) return `${g}Есть запас: такая же от ${f2(next.p)} TON`;
-  if (ref && p > us * 1.03) return `${g || 'Хорошая модель. '}Дороже обычного на ${f2(p - us)} TON`;
-  return ref ? `${g || 'Хорошая модель. '}Обычная цена` : gold ? 'Новая золотая модель' : 'Новый лот';
+const f1 = v => (Math.round(v * 10) / 10).toLocaleString('ru-RU'), f0 = v => v >= 100 ? String(Math.round(v)) : f1(v), sg = v => (v >= 0 ? '+' : '−') + f1(Math.abs(v)); // від 100 TON — без копійок
+const MN = { mrkt: 'MRKT', portals: 'Portals', telegram: 'Telegram', tonnel: 'Tonnel' }, mn = m => MN[String(m).toLowerCase()] || esc(m);
+const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const ago = (t, now) => { const m = Math.max(1, Math.round((now - t) / 6e4)); return m < 60 ? m + ' мин' : m < 1440 ? Math.round(m / 60) + ' ч' : Math.round(m / 1440) + ' дн'; };
+const pc = (a, b) => { const v = Math.round((a / b - 1) * 100); return v ? (v > 0 ? '+' : '−') + Math.abs(v) + '%' : 'столько же'; };
+const w = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
+
+// за скільки реально продати: звичайна ціна моделі (від 3 покупок), інакше — ціна, за якою бот знайшов лот; не дорожче за найдешевший такий самий
+export function profit(d) {
+  const usual = d.own && d.own.length >= 3 ? med(d.own.slice(0, 8).map(x => x.p)) : null, base = usual ?? d.ref?.p ?? null, next = d.lots && d.lots[0], min = Math.max(1, d.p * .03), fast = !!d.orders?.[0] && d.orders[0].p * (1 - FEE) - d.p >= min; // fast — вигідно одразу віддати в ордер
+  if (base == null) return { usual, sell: null, pr: null, good: fast };
+  const sell = next ? Math.min(base, next.p) : base, pr = sell * (1 - FEE) - d.p;
+  return { usual, sell, pr, guess: usual == null && !d.ref.own, good: fast || pr >= min };
 }
-export function card(o) {
-  const { c, m, b, mk, p, ref, next, floor, h } = o, v = verdict(o), B = esc(b), L = [];
-  if (floor !== undefined) L.push(floor ? `<b>Флор ${B}: ${f2(floor.p)}</b> · ${floor.mk}` : `Флор ${B}: других лотов нет`);
-  if (next !== undefined) L.push(next ? `Такая же модель: от ${f2(next.p)} · ${next.mk}` : 'Такая же модель: других лотов нет');
-  if (ref) L.push(ref.own ? `Эту модель покупают за ${f2(ref.p)} (продаж: ${ref.n})` : `${ref.hot ? 'Похожие по ажиотажу' : 'Другие модели'} покупают за ${f2(ref.p)}`);
-  const room = v.includes('Есть запас') ? ['', `Продашь по цене такой же: до +${f2(next.p * (1 - FEE) - p)} TON`, '<i>Это цена продавца: продаж этой модели пока мало</i>'] : [];
-  return [`<b>${esc(v)}</b>`, `<b>${esc([c, m, b].filter(Boolean).join(' · '))}</b>`, '', `<b>Цена: ${f2(p)} TON</b> · ${mk}`, ...L, ...room, ...(h && h.avg ? ['', `Ажиотаж: ${h.n} (средний ${f2(Math.round(h.avg * 10) / 10)})`] : [])].join('\n');
+function speed(d, now) {
+  if (!d.own) return [];
+  const wk = d.own.filter(x => now - x.t < 7 * DAY), n = wk.length, cap = d.own.length >= 20 && n === d.own.length; // історія віддає не більше 20 покупок: тоді рахуємо за час, який вони покривають
+  const rate = n / (cap ? Math.max(.25, (now - Math.min(...wk.map(x => x.t))) / DAY) : 7), r = Math.round(rate), per = Math.round(1 / rate), ps = wk.map(x => x.p);
+  return [!n ? '<b>Медленно</b>: за неделю такую не купили ни разу' : rate >= 2 ? `<b>Быстро</b>: покупают ~${r} ${w(r, 'раз', 'раза', 'раз')} в день` : rate >= .75 ? '<b>Нормально</b>: покупают примерно раз в день' : `<b>Медленно</b>: покупают раз в ${per} ${w(per, 'день', 'дня', 'дней')}`,
+    d.own.length && `Последняя покупка: <b>${ago(d.own[0].t, now)} назад</b>`,
+    n > 1 && `${cap ? `В последних ${n} покупках` : 'За неделю'} платили от <b>${f0(Math.min(...ps))}</b> до <b>${f0(Math.max(...ps))}</b>`,
+    !n && d.x?.day && `Все ${esc(d.c)} на ${esc(d.b)}: <b>${d.x.day}</b> ${w(d.x.day, 'покупка', 'покупки', 'покупок')} за сутки`];
+}
+export function card(d, now = Date.now()) {
+  const F = profit(d), B = esc(d.b), X = d.x || {}, L = d.lots, O = d.orders, mine = d.own && d.own.length > 0, buy = (mine ? d.own : d.oth || []).slice(0, 5), NO = 'не удалось проверить';
+  const block = (t, a, none) => `\n<b>${t[0]}</b>${t[1] || ''}\n` + (a && a.length ? `<blockquote>${a.join('\n')}</blockquote>` : (a ? none : NO) + '\n');
+  const pp = v => v ? ` <b>${String(v).replace('.', ',')}%</b>` : '', hy = d.h && d.h.avg ? d.h.n / d.h.avg : null;
+  const fast = [...speed(d, now), hy != null && `Интерес к модели: <b>${hy >= 1.1 ? 'выше среднего' : hy <= .9 ? 'ниже среднего' : 'средний'}</b>`].filter(Boolean);
+  const gift = [[X.mo && 'Модель' + pp(X.mo), X.bd && 'Фон' + pp(X.bd), X.sy && 'Узор ' + esc(X.sy) + pp(X.syp)].filter(Boolean).join(' · '), X.crafted == null ? '' : X.crafted ? 'Скрафчен' : 'Не скрафчен'].filter(Boolean);
+  return (d.test ? '<b>ТЕСТ, не совет покупать</b>\n' : '') + `<b>${f0(d.p)} TON</b> · ${mn(d.mk)}${d.gold ? ' · <b>золотая модель</b>' : ''}\n<b>${[d.c, d.m, d.b].filter(Boolean).map(esc).join(' · ')}</b>\n`
+    + (d.floor ? `Флор ${B}: <b>${f0(d.floor)}</b> (лот ${pc(d.p, d.floor)})\n` : '') + (F.pr != null ? `Если продать за ${f0(F.sell)}${F.guess ? ' (цена других моделей)' : ''}: <b>${sg(F.pr)} TON</b>\n` : '')
+    + block(['Ордера', O && O.length ? ' · продать сразу' : ''], O && O.slice(0, 4).map(o => `<b>${f0(o.p)}</b> · ${mn(o.mk)} · ${o.mod ? 'на эту модель' : o.bd ? 'на ' + B : 'на коллекцию'}${o.n > 1 ? ` · ${o.n} шт` : ''} · <b>${sg(o.p * (1 - FEE) - d.p)}</b>`), 'не нашёл')
+    + block([mine || !d.own ? 'Покупали' : 'Покупали другие на ' + B, F.usual ? ` · обычно <b>${f0(F.usual)}</b>` : ''], d.own && buy.map(x => `<b>${f0(x.p)}</b> · ${mine || !x.m ? mn(x.mk) : esc(x.m)} · ${ago(x.t, now)}`), 'не нашёл')
+    + block(['Продают', L && L.length ? ` · ещё <b>${L.length}</b>` : ''], L && L.slice(0, 5).map(l => `<b>${l.url ? `<a href="${esc(l.url)}">${f0(l.p)}</a>` : f0(l.p)}</b> · ${mn(l.mk)} · ${pc(l.p, d.p)}`), 'других таких нет')
+    + (fast.length ? block(['Быстро ли продастся'], fast) : '') + (gift.length ? block(['Подарок'], gift) : '');
 }

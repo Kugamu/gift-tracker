@@ -2,7 +2,8 @@
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
 import { tgSend } from './tg.mjs';
-import { card, f2 } from './card.mjs';
+import { card, profit, f2 } from './card.mjs';
+import { lotInfo } from './lotinfo.mjs';
 import { maskRef } from './mask.mjs';
 import { tasteRef, niceNew } from './nice.mjs';
 import { goldNames, goldLots, goldNew } from './gold.mjs';
@@ -15,25 +16,18 @@ if (!BOT_TOKEN || !CHAT_ID) { console.log('BOT_TOKEN/CHAT_ID не задані �
 const S = JSON.parse(fs.readFileSync(DIR + '/stats.json', 'utf8'));
 let st = {}; try { st = JSON.parse(fs.readFileSync(DIR + '/alerts.json', 'utf8')); } catch (e) {}
 st = Object.assign({ ton: 0, seen: {} }, st);
-const now = Date.now(), FEE = 0.02, sleep = ms => new Promise(r => setTimeout(r, ms));
+const T0 = Date.now(), now = T0, FEE = 0.02, sleep = ms => new Promise(r => setTimeout(r, ms));
 // про той самий лот — удруге лише тоді, коли він подешевшав щонайменше на 5%
 const again = (slug, p) => { const o = st.seen[slug]; if (o && p > o.p * .95) return false; if (process.env.DRY !== 'true') st.seen[slug] = { t: Date.now(), p }; return true; };
-// info — дані для картки (card.mjs): c, ref, h, gold, test; флор і ціну такої самої моделі додаємо перед відправкою
+// info — дані для картки (card.mjs): c, ref, h, gold, test; решту (такі самі лоти, покупки, ордери, рідкість) додає lotinfo.mjs перед відправкою
 const lotMsg = (info, x) => { const l = lotLink(x), nft = x.slug ? 'https://t.me/nft/' + encodeURIComponent(x.slug) : ''; return { info, x, kb: [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l }, nft && { text: 'Подарок', url: nft }].filter(Boolean)] }; };
-const flC = {};
-// найдешевші лоти колекції на цьому фоні (mo — лише ця модель) з обох маркетів; null — якийсь маркет не відповів, тож ціна була б неточною
-async function lotsOf(x, mo) {
-  const c = x.collectionName, b = x.backdropName; if (!GS_KEY || !c || !b) return null; const k = [c, b, mo || ''].map(nk).join('|');
-  if (!(k in flC)) { const r = []; for (const mk of ['portals', 'mrkt']) { r.push(await gs('search/' + mk + '/' + encodeURIComponent(c) + '?backdrops=' + encodeURIComponent(b) + (mo ? '&models=' + encodeURIComponent(mo) : ''))); await sleep(600); }
-    flC[k] = r.every(Array.isArray) ? r.flatMap((l, i) => l.filter(z => +z.normalizedPrice > 0 && nk(z.backdropName) === nk(b) && (!mo || nk(z.modelName) === nk(mo))).map(z => ({ slug: z.slug, p: +z.normalizedPrice, mk: i ? 'MRKT' : 'Portals' }))).sort((u, v) => u.p - v.p) : null; }
-  return flC[k];
-}
-async function lotHtml({ info, x }) {
-  const other = l => l ? l.find(z => z.slug !== x.slug) || null : undefined;
-  return card({ c: x.collectionName, m: x.modelName, b: x.backdropName, mk: MKN[x.market] || x.market, p: +x.normalizedPrice, floor: other(await lotsOf(x)), next: x.modelName ? other(await lotsOf(x, x.modelName)) : undefined, ...info });
+let askLot = null; // швидка перевірка має 200 с, тож після 135-ї секунди нових запитів не робимо: сповіщення піде з тим, що вже відомо
+async function lotData({ info, x }) {
+  askLot ||= lotInfo({ gs, sleep, load, D: DD, late: () => Date.now() - T0 > (LIGHT ? 135e3 : 420e3) }); let more = {}; try { more = GS_KEY ? await askLot(x) : {}; } catch (e) { console.log('дані лота', x.slug, e.message); }
+  return { c: x.collectionName, m: x.modelName, b: x.backdropName, mk: x.market, p: +x.normalizedPrice, ...more, ...info };
 }
 const msgs = [], DRY = process.env.DRY === 'true'; // DRY — лише журнал, без повідомлень
-const gs = async p => { for (let i = 0; i < 2; i++) { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); if (r.status !== 429) { console.log('GS', p.split('?')[0], r.status); return null; } } catch (e) {} await sleep(2500); } return null; };
+const gs = async (p, body) => { for (let i = 0; i < 2; i++) { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Token ' + GS_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); if (r.status !== 429) { console.log('GS', p.split('?')[0], r.status); return null; } } catch (e) {} await sleep(2500); } return null; };
 const MKN = { mrkt: 'MRKT', portals: 'Portals' };
 const LIGHT = process.env.LIGHT === 'true';
 const TEST = process.env.ALERT_TEST === 'true', tested = new Set(); // тест: по одному справжньому лоту з кожного маркету
@@ -41,7 +35,7 @@ if (TEST && !GS_KEY) msgs.push('Бот подключён. Буду писать
 
 // 1) курс TON різко змінився (±3% за 3 години), не частіше ніж раз на 6 годин
 if (S.ton && S.ton.d3 != null && Math.abs(S.ton.d3) >= 3 && now - st.ton > 6 * 36e5) {
-  msgs.push(`TON ${S.ton.d3 > 0 ? 'вырос' : 'упал'} на ${f2(Math.abs(S.ton.d3))}% за 3 часа — сейчас ${S.ton.p} $`);
+  msgs.push({ html: `<b>TON: ${f2(S.ton.p)} $</b>\nЗа 3 часа: <b>${S.ton.d3 > 0 ? '+' : '−'}${f2(Math.abs(S.ton.d3))}%</b>` });
   st.ton = now;
 }
 
@@ -174,18 +168,20 @@ if (GS_KEY && PLAIN) {
 for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
 
 // перевірка без відправки: як виглядали б справжні лоти
-if (DRY) for (const { c, x } of [...new Map(blackAll.map(z => [z.c, z])).values()].slice(0, 3)) { const t = tasteRef(DD)(c, x.modelName, x.backdropName); console.log('— приклад:\n' + await lotHtml(lotMsg({ c, ref: t && { p: t.p, own: t.own >= 3, n: t.own }, h: heat(load, c, x.modelName) }, x))); }
+if (DRY) for (const { c, x } of [...new Map(blackAll.map(z => [z.c, z])).values()].slice(0, 3)) { const t = tasteRef(DD)(c, x.modelName, x.backdropName); console.log('— приклад:\n' + card(await lotData(lotMsg({ c, ref: t && { p: t.p, own: t.own >= 3, n: t.own }, h: heat(load, c, x.modelName) }, x)))); }
 const tg = (method, body) => tgSend(BOT_TOKEN, method, { chat_id: CHAT_ID, ...body });
 for (const m of msgs) {
-  const lot = typeof m !== 'string', text = lot ? await lotHtml(m) : m;
+  const lot = !!m.x, d = lot ? await lotData(m) : null, text = lot ? card(d) : m.html || m;
+  if (lot && m.kb[0][0] && profit(d).good) m.kb[0][0].style = 'success'; // зелена кнопка — лише коли видно заробіток
   if (DRY) { console.log('— повідомлення:\n' + text); continue; }
-  const extra = lot ? { parse_mode: 'HTML', ...(m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r;
+  const extra = lot || m.html ? { parse_mode: 'HTML', ...(lot && m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r;
   // посилання t.me/nft — Telegram сам показує за ним картку подарунка
   const nft = lot && m.x.slug ? 'https://t.me/nft/' + encodeURIComponent(m.x.slug) : '';
   r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...extra });
   const j = r.json; console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
   if (r.unsent && lot) { delete st.seen[m.x.slug]; if (st.gold?.seen) delete st.gold.seen[m.x.slug]; if (st.nice?.seen) delete st.nice.seen[m.x.slug]; } // не дійшло — спробуємо наступного разу
+  fs.writeFileSync(DIR + '/alerts.json', JSON.stringify(st)); // якщо перевірку обірве ліміт часу, надіслане не прийде вдруге
   await sleep(400);
 }
 console.log('сповіщень', msgs.length);
-fs.writeFileSync(DIR + '/alerts.json', JSON.stringify(st));
+if (!DRY) fs.writeFileSync(DIR + '/alerts.json', JSON.stringify(st));
