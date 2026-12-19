@@ -101,7 +101,7 @@ console.log('додано детальних продажів', added, '· вс�
 
 // ---------- аналітика для додатку: stats.json поруч ----------
 {
-  const med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+  const med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[(a.length - 1) >> 1] : null; }; // з двох середніх — нижча, щоб не завищувати ціну
   const pct = (a, q) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * q))] : null; };
   const r2 = v => v == null ? null : Math.round(v * 100) / 100;
   const hk = t => new Date(t).toISOString().slice(0, 13);

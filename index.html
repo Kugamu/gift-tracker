@@ -430,7 +430,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v79</p>
+<p class="ver">Подарунки · v80</p>
 </section>
 </main>
 
@@ -1609,7 +1609,8 @@ var MSU='https://raw.githubusercontent.com/Kugamu/gift-tracker/data/stats.json',
 async function msLoad(force){if(MS.ld||(!force&&Date.now()-MS.at<15*60e3))return;MS.ld=true;
   try{const r=await fetch(MSU+'?'+Math.floor(Date.now()/6e5),{cache:'no-store'});if(r.ok){MS.d=await r.json();LS.set('gifts.ms',MS.d)}}catch(e){}
   MS.at=Date.now();MS.ld=false;if(tab==='mkt')renderTips()}
-const msMod=()=>{const o={};if(MS.d){for(const [c,m,n,md] of MS.d.mods)if(n>=3)o[c+'|'+m]=md;for(const [c,m,b,n,md] of MS.d.mb||[])if(n>=3)o[c+'|'+m+'|'+b]=md}return o};
+const msMod=()=>{const o={};if(MS.d){for(const [c,m,n,md] of MS.d.mods)if(n>=3)o[c+'|'+m]=md;for(const [c,m,b,n,md] of MS.d.mb||[])if(n>=3)o[c+'|'+m+'|'+b]=Math.min(md,o[c+'|'+m]||md)}return o};
+const lotLk=(mk,x)=>x.giftId&&mk==='mrkt'?'https://t.me/mrkt/app?startapp='+encodeURIComponent(x.giftId):x.giftId&&mk==='portals'?'https://t.me/portals/market?startapp=gift_'+encodeURIComponent(x.giftId):x.link||(x.slug?'https://t.me/nft/'+encodeURIComponent(x.slug):'');
 const msLiq=()=>MS.d?MS.d.cols.filter(c=>c.p>=50&&c.p<=500&&c.n24>=8):[];
 const hAgo=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?'щойно':m<60?m+' хв тому':Math.round(m/60)+' год тому'};
 const tpRow=(a,b,c,cls)=>`<div class="tpr${cls?' '+cls:''}"><span>${a}</span><small>${b}</small><b>${c}</b></div>`;
@@ -1617,7 +1618,7 @@ async function scan(){if(SCN.run||!gstok())return;SCN.run=true;SCN.v=[];const L=
   for(const c of L)for(const mk of ['portals','mrkt']){i++;SCN.st=`Шукаю… ${i}/${L.length*2}`;if(tab==='mkt')renderTips();
     const nm=gsNm(c.c)||c.c,nm2=c.c.replace(/[^A-Za-z0-9]/g,'');let j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm));if(!Array.isArray(j)&&nm2!==nm)j=await gsJ('search/'+mk+'/'+encodeURIComponent(nm2));
     for(const x of (Array.isArray(j)?j:[]).slice(0,20)){const p=+x.normalizedPrice,mbr=M[c.c+'|'+x.modelName+'|'+x.backdropName],ref=mbr||(c.lo&&c.lo>=c.p*.85?Math.min(M[c.c+'|'+x.modelName]||c.p,c.lo):0),pr=fl2(ref*(1-FEE())-p);
-      if(p>0&&ref>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:x.link||'',own:!!mbr})}}
+      if(p>0&&ref>0&&pr>=Math.max(1,p*.03))SCN.v.push({c:c.c,mo:x.modelName||'',bd:x.backdropName||'',mk,p,ref,pr,link:lotLk(mk,x),own:!!mbr})}}
   SCN.v.sort((a,b)=>b.pr-a.pr);SCN.v=SCN.v.slice(0,15);SCN.st='';SCN.at=Date.now();SCN.run=false;if(tab==='mkt')renderTips()}
 // Чорний фон + ажіотаж моделі в Gift Satellite. Правила ті самі, що в tools/black.mjs
 var BLK={st:'',v:null,at:0,run:false};
@@ -1631,7 +1632,7 @@ async function scanBlack(){if(BLK.run||!gstok()||!MS.d||!MS.d.bk)return;BLK.run=
         const a=D.bm.find(z=>z[0]===c&&nk(z[1])===nk(x.modelName)&&nk(z[2])===nk(bd)),g=D.bk.find(z=>z[0]===c&&nk(z[1])===nk(bd)),f=hf.find(z=>hn/avg>=z[0]);let ref=0;
         if(a&&a[3]>=3)ref=a[4];else if(g&&f){const top=Math.min(g[4]*Math.max(1,f[2]),g[5]);ref=a?Math.min(a[4],top):top}
         const pr=fl2(ref*(1-FEE())-p),o=BLK.v.find(z=>z.c===c&&z.mo===x.modelName&&z.bd===bd);if(!ref||pr<Math.max(2,p*.03)||o&&o.p<=p)continue;if(o)BLK.v.splice(BLK.v.indexOf(o),1);
-        BLK.v.push({c,mo:x.modelName||'',bd,mk,p,ref,pr,hn,avg,link:x.link||''})}}}
+        BLK.v.push({c,mo:x.modelName||'',bd,mk,p,ref,pr,hn,avg,link:lotLk(mk,x)})}}}
   BLK.v.sort((a,b)=>b.pr/b.p-a.pr/a.p);BLK.v=BLK.v.slice(0,15);BLK.st='';BLK.at=Date.now();BLK.run=false;if(tab==='mkt')renderTips()}
 /* слабкі години: за перевіркою минулого поради, дані в цей час доби, заробляли менше ніж удвічі від решти */
 function hbWarn(){const Z=MS.d&&MS.d.learn,H=Z&&Z.hb;if(!H)return '';const b=Math.floor(new Date().getUTCHours()/6),z=H[b],o=H.filter((_,i)=>i!==b).reduce((a,x)=>[a[0]+x[0],a[1]+x[2]],[0,0]);if(z[0]<20||o[0]<40||z[2]/z[0]>=o[1]/o[0]/2)return '';

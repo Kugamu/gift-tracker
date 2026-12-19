@@ -1,5 +1,9 @@
 // Чорний фон: скільки зазвичай платять і чи є на модель ажіотаж.
 export const nk = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Посилання одразу на лот у маркеті (Satellite не завжди віддає link)
+export const lotLink = x => x.giftId && x.market === 'mrkt' ? 'https://t.me/mrkt/app?startapp=' + encodeURIComponent(x.giftId)
+  : x.giftId && x.market === 'portals' ? 'https://t.me/portals/market?startapp=gift_' + encodeURIComponent(x.giftId)
+  : x.link || (x.slug ? 'https://t.me/nft/' + encodeURIComponent(x.slug) : '');
 export const isBlack = b => /^(black|onyx black)$/i.test(b || '');
 
 // Продажі на чорному фоні за 7 днів, окремо Black і Onyx Black: [колекція, фон, n, p25, медіана, p75]; і по моделі: [колекція, модель, фон, n, медіана, найдорожчий].
@@ -10,7 +14,7 @@ export function blackStats(D) {
   const bk = [], bm = [];
   for (const [k, a] of Object.entries(c)) { s(a); if (a.length < 5 || a[0] < 25) continue; const [i, b] = k.split('|'); bk.push([D.cols[i], b, a.length, r2(q(a, .25)), r2(q(a, .5)), r2(q(a, .75))]); }
   const okc = new Set(bk.map(x => x[0] + '|' + x[1]));
-  for (const [k, a] of Object.entries(m)) { s(a); const [i, j, b] = k.split('|'); if (okc.has(D.cols[i] + '|' + b)) bm.push([D.cols[i], D.mods[j], b, a.length, r2(q(a, .5)), a[a.length - 1]]); }
+  for (const [k, a] of Object.entries(m)) { s(a); const [i, j, b] = k.split('|'); if (okc.has(D.cols[i] + '|' + b)) bm.push([D.cols[i], D.mods[j], b, a.length, r2(a[(a.length - 1) >> 1]), a[a.length - 1]]); }
   return { bk, bm };
 }
 
