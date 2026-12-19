@@ -18,7 +18,8 @@ const lotMsg = (text, x) => { const l = lotLink(x), nft = x.slug ? 'https://t.me
 const msgs = [], DRY = process.env.DRY === 'true'; // DRY — лише журнал, без повідомлень
 const gs = async p => { for (let i = 0; i < 2; i++) { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); if (r.status !== 429) { console.log('GS', p.split('?')[0], r.status); return null; } } catch (e) {} await sleep(2500); } return null; };
 const MKN = { mrkt: 'MRKT', portals: 'Portals' };
-if (process.env.ALERT_TEST === 'true') msgs.push('Бот подключён. Буду писать, когда TON резко изменится' + (GS_KEY ? ' или появится дешёвый лот 50–500 TON.' : '. Добавь GS_KEY — буду искать и дешёвые лоты.'));
+const TEST = process.env.ALERT_TEST === 'true', tested = new Set(); // тест: по одному справжньому лоту з кожного маркету
+if (TEST && !GS_KEY) msgs.push('Бот подключён. Буду писать, когда TON резко изменится' + (GS_KEY ? ' или появится дешёвый лот 50–500 TON.' : '. Добавь GS_KEY — буду искать и дешёвые лоты.'));
 
 // 1) курс TON різко змінився (±3% за 3 години), не частіше ніж раз на 6 годин
 if (S.ton && S.ton.d3 != null && Math.abs(S.ton.d3) >= 3 && now - st.ton > 6 * 36e5) {
@@ -78,7 +79,9 @@ if (GS_KEY) {
       let r;
       for (const nm of [c.c, c.c.replace(/[^A-Za-z0-9]/g, '')]) { r = await fetch(`https://gift-satellite.dev/api/search/${mk}/${encodeURIComponent(nm)}`, { headers: { Authorization: 'Token ' + GS_KEY } }); if (r.ok) break; await sleep(700); }
       if (r.ok) for (const x of (await r.json()).slice(0, 15)) {
-        x.market ||= mk; if (!shown) { shown = true; console.log('приклад силки', x.market, lotLink(x), '| link від Satellite:', x.link || 'немає'); }
+        x.market ||= mk;
+        if (TEST && !tested.has(mk)) { tested.add(mk); msgs.push(lotMsg(`ТЕСТ — это не совет покупать, просто проверь ссылку\n${c.c} · ${x.modelName} · ${x.backdropName}\n${MKN[mk]} за ${f2(+x.normalizedPrice)} TON`, x)); }
+        if (!shown) { shown = true; console.log('приклад силки', x.market, lotLink(x), '| link від Satellite:', x.link || 'немає'); }
         if (isBlack(x.backdropName)) continue; // чорний фон перевіряється окремо
         const p = +x.normalizedPrice, ref = refOf(c, x), pr = ref * (1 - FEE) - p;
         if (p > 0 && ref > 0 && pr >= Math.max(2, p * .05)) found.push({ c: c.c, mo: x.modelName, bd: x.backdropName, mk, p, ref, pr, slug: x.slug, x });
