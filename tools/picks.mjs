@@ -28,10 +28,10 @@ for (const [list, qs] of [[bc, '?backdrops=' + encodeURIComponent('Black,Onyx Bl
   const nm = Object.keys(load || {}).find(k => nk(k) === nk(D.cols[c])) || D.cols[c];
   const r = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + qs))); r.forEach((l, i) => (l || []).forEach(x => { if (!qs && isBlack(x.backdropName)) return; take(c, x, i ? 'mrkt' : 'portals'); })); await sleep(700);
 }
-// смак за оцінками 19.12: добре — чорний фон і модель з ажіотажем не нижче середнього, ціна до +12% від звичайної; звичайні лоти не цікаві
+// смак за оцінками 19.12: добре — чорний фон і модель з ажіотажем не нижче середнього, ціна до ~+10% від звичайної (+10,9% — вже «трохи дорого»); звичайні лоти не цікаві
 const sentB = new Set((st.picks || []).map(x => x.slug));
 for (const x of cand) { const h = heat(load, x.c, x.mo); if (h) { x.heat = h.n; x.heatAvg = r2(h.avg); } }
-const uniq = a => { const seen = new Set(); return a.filter(x => flo[x.gk] >= 22 && !sentB.has(x.slug) && x.p <= x.ref * 1.12).sort((x, y) => y.pr / y.p - x.pr / x.p).filter(x => !seen.has(x.c) && seen.add(x.c)); };
+const uniq = a => { const seen = new Set(); return a.filter(x => flo[x.gk] >= 22 && !sentB.has(x.slug) && x.p <= x.ref * 1.105).sort((x, y) => y.pr / y.p - x.pr / x.p).filter(x => !seen.has(x.c) && seen.add(x.c)); };
 const top = uniq(cand.filter(x => x.black && x.heat && x.heat >= x.heatAvg)).slice(0, 14);
 for (const x of top) { // найвищий ордер саме на цей подарунок — за скільки можна віддати одразу
   const j = await gs('history/orders?collection=' + encodeURIComponent(x.nm || x.c) + '&model=' + encodeURIComponent(x.mo) + '&backdrop=' + encodeURIComponent(x.bd)); x.ord = Array.isArray(j) && j.length ? r2(Math.max(...j.map(o => +o.normalizedPrice || 0))) : null; await sleep(550);
