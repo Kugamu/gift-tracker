@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { learnAll } from './learn.mjs';
 import { blackStats } from './black.mjs';
+import { maskStats } from './mask.mjs';
 
 const FILE = process.argv[2] || 'market.json';
 const CH = { m: 'mrktnotification', p: 'portals_notifications' };
@@ -146,6 +147,7 @@ console.log('додано детальних продажів', added, '· вс�
   const t24v = tAt(H24), t3 = tAt(hk(now - 3 * 36e5));
   const S = { upd: D.upd, hours: Object.keys(D.h).length, ton: { p: tl, d24: tl && t24v ? Math.round((tl / t24v - 1) * 1000) / 10 : null, d3: tl && t3 ? Math.round((tl / t3 - 1) * 1000) / 10 : null, s: T.slice(-48).map(z => z[1]) },
     hrs, cols, mods: M, mb: MB, ...blackStats(D) };
+  try { S.mask = maskStats(D); console.log('маски', Object.entries(S.mask).map(([b, v]) => b + ' ' + v.md + ' ' + JSON.stringify(v.ord)).join(' | ')); } catch (e) { console.log('маски: помилка', e.message); }
   try { S.learn = learnAll(D); console.log('навчання', JSON.stringify(S.learn.gates), '· порад', S.learn.tips.length); } catch (e) { console.log('навчання не вдалося', e.message); }
   const SF = FILE.replace(/[^\/\\]*$/, '') + 'stats.json';
   fs.writeFileSync(SF, JSON.stringify(S));

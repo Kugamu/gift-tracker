@@ -397,7 +397,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .ver{font-size:12px;color:var(--mut);text-align:center;opacity:.7;margin-top:6px}
 </style>
 <section data-show="mkt">
-<button type="button" class="tpb recb" id="recBtn">Рекомендовані ордери</button>
+<div class="rec2"><button type="button" class="tpb recb" id="recBtn">Рекомендовані ордери</button><button type="button" class="tpb recb" id="mskBtn">Маски на чорному</button></div>
 <div id="tips"></div>
 <div id="pAuth"></div>
 <div class="pstick"><div class="ptl"><input class="inp" id="pq" type="search" placeholder="Пошук подарунка" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="prf psrt" id="psrt" aria-label="Сортувати за флором"><svg class="i" viewBox="0 0 24 24"><g class="au"><path d="M8 19V5M4 9l4-4 4 4"/></g><g class="ad"><path d="M16 5v14M12 15l4 4 4-4"/></g></svg></button><button type="button" class="prf" id="prf" aria-label="Оновити"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button></div>
@@ -430,7 +430,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v80</p>
+<p class="ver">Подарунки · v81</p>
 </section>
 </main>
 
@@ -519,6 +519,13 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
   <span class="lbl recl">Де ставити</span><div class="seg2 recm" id="recM"><button type="button" data-rm="mrkt">MRKT</button><button type="button" data-rm="portals">Portals</button></div>
   <button class="tpb" type="button" id="recGo">Підібрати ордери</button>
   <div id="recR" aria-live="polite"></div>
+</div>
+<div class="sheet" id="mskSheet" hidden role="dialog" aria-labelledby="mskH">
+  <div class="shd"><h2 id="mskH">Маски на чорному</h2><button class="x" type="button" id="mskX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="tph">Впиши баланс — аппка знайде маски на чорному фоні, які коштують менше, ніж їх зазвичай купують.</p>
+  <label class="lbl" for="mskB">Скільки є балансу, TON</label><input class="inp" id="mskB" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="search" placeholder="0">
+  <button class="tpb mskg" type="button" id="mskGo">Знайти маски</button>
+  <div id="mskR" aria-live="polite"></div>
 </div>
 <div class="sheet gsh" id="gSheet" hidden role="dialog" aria-labelledby="gsH">
   <div class="shd"><h2 id="gsH">Подарунок</h2><button class="x" type="button" id="gsX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1036,6 +1043,21 @@ const RU_P=[
 ["Купити","Купить"],
 ["Поради по ринку","Советы по рынку"],
 ["щойно","только что"],
+["Маски на чорному","Маски на чёрном"],
+["Впиши баланс — аппка знайде маски на чорному фоні, які коштують менше, ніж їх зазвичай купують.","Впиши баланс — приложение найдёт маски на чёрном фоне, которые стоят меньше, чем их обычно покупают."],
+["Знайти маски","Найти маски"],
+["Шукаю маски…","Ищу маски…"],
+["Недооцінені зараз","Недооценённые сейчас"],
+["зазвичай купують за","обычно покупают за"],
+["Недооцінених масок на твій баланс зараз немає.","Недооценённых масок на твой баланс сейчас нет."],
+["Краще постав ордер:","Лучше поставь ордер:"],
+["Ордер теж краще не ставити: зараз він не дає плюса або не вистачає балансу. Спробуй пізніше.","Ордер тоже лучше не ставить: сейчас он не даёт плюса или не хватает баланса. Попробуй позже."],
+["Найближчі за ціною","Ближайшие по цене"],
+["Для пошуку масок потрібен ключ Gift Satellite (вставляється вгорі Маркету).","Для поиска масок нужен ключ Gift Satellite (вставляется вверху Маркета)."],
+["Не вдалося перевірити маркети — спробуй ще раз","Не удалось проверить маркеты — попробуй ещё раз"],
+["ордер на цей фон","ордер на этот фон"],
+["Ордер став саме на колекцію Myth Mask і цей фон. Перевірка на минулих продажах, не гарантія: даних лише за кілька днів, а ціни можуть впасти.","Ордер ставь именно на коллекцию Myth Mask и этот фон. Проверка на прошлых продажах, не гарантия: данных лишь за несколько дней, а цены могут упасть."],
+["Звичайна ціна — за продажами останніх 48 годин. Заробіток — після комісії маркету, не гарантія. Перед покупкою звір модель і фон.","Обычная цена — по продажам последних 48 часов. Заработок — после комиссии маркета, не гарантия. Перед покупкой сверь модель и фон."],
 ["Слабкий час: ордери, поставлені з","Слабое время: ордера, поставленные с"],
 ["раніше заробляли менше","раньше зарабатывали меньше"],
 ["% замість","% вместо"],
@@ -1635,6 +1657,28 @@ async function scanBlack(){if(BLK.run||!gstok()||!MS.d||!MS.d.bk)return;BLK.run=
         BLK.v.push({c,mo:x.modelName||'',bd,mk,p,ref,pr,hn,avg,link:lotLk(mk,x)})}}}
   BLK.v.sort((a,b)=>b.pr/b.p-a.pr/a.p);BLK.v=BLK.v.slice(0,15);BLK.st='';BLK.at=Date.now();BLK.run=false;if(tab==='mkt')renderTips()}
 /* слабкі години: за перевіркою минулого поради, дані в цей час доби, заробляли менше ніж удвічі від решти */
+/* ---- маски (Myth Mask) на чорному фоні: недооцінені лоти, а якщо їх немає — ордер ---- */
+var MSK={run:false,r:null};
+/* звичайна ціна: рівень фону за 48 год; дорожча модель — за її власними продажами (від 3) */
+function mskRef(Z,model){const o=Z.mods.find(m=>nk(m[0])===nk(model));return o&&o[1]>=3&&o[2]>Z.md*1.15?o[2]:Z.md}
+function mskOrd(b,mk,o,top,B){if(!o||!o.ok||!o.x)return null;const put=top>=o.x?ce2(top+STEP):o.x,pr=fl2(o.y*(1-FEE())-put);return put<=B&&pr>=put*.015?{b,mk,put,y:o.y,pr,top:top||null,f:o.f,w:o.w}:null}
+async function mskRun(){if(MSK.run)return;const B=n($('mskB').value),K=MS.d&&MS.d.mask;if(!(B>0)){toast('Впиши баланс');$('mskB').focus();return}if(!gstok()||GS.bad){toast('Для пошуку масок потрібен ключ Gift Satellite (вставляється вгорі Маркету).');return}if(!K||!Object.keys(K).length){msLoad(true);toast('Статистика ще не завантажилась — спробуй за хвилину');return}
+  LS.set('gifts.recB',B);$('mskB').blur();MSK.run=true;mskShow();const L=[],O=[],nm=encodeURIComponent(gsNm('Myth Mask')||'MythMask');let got=0;const load=await gsJ('filters-load'),lk=load&&Object.keys(load).find(k=>nk(k)==='mythmask'),by=lk&&load[lk].byModel||{};
+  for(const b in K){for(const mk of ['mrkt','portals']){const j=await gsJ('search/'+mk+'/'+nm+'?backdrops='+encodeURIComponent(b));if(!Array.isArray(j))continue;got++;
+      for(const x of j){const p=+x.normalizedPrice;if(!(p>0)||nk(x.backdropName)!==nk(b))continue;const ref=mskRef(K[b],x.modelName),h=Object.keys(by).find(k=>nk(k)===nk(x.modelName));L.push({mo:x.modelName||'',b,mk,p,ref,pr:fl2(ref*(1-FEE())-p),hn:h?+by[h]:null,link:lotLk(mk,x)})}}}
+  const fit=L.filter(x=>x.p<=B),v=fit.filter(x=>x.pr>=Math.max(1,x.p*.03)).sort((a,b)=>b.pr/b.p-a.pr/a.p).slice(0,12);
+  if(got&&!v.length)for(const b in K){if(!Object.values(K[b].ord).some(o=>o.ok))continue;const j=await gsJ('history/orders?collection='+nm+'&backdrop='+encodeURIComponent(b));for(const mk of ['mrkt','portals']){const t=Array.isArray(j)?j.filter(o=>o&&o.market===mk&&!(o.models||[]).length&&!(o.symbols||[]).length).reduce((a,o)=>Math.max(a,+o.normalizedPrice||0),0):0,o=mskOrd(b,mk,K[b].ord[mk],t,B);if(o)O.push(o)}}
+  MSK.r=got?{B,v,O:O.sort((a,b)=>b.pr/b.put-a.pr/a.put),near:fit.sort((a,b)=>b.pr/b.p-a.pr/a.p).slice(0,3)}:null;MSK.run=false;mskShow();if(!got)toast('Не вдалося перевірити маркети — спробуй ще раз')}
+function mskShow(){const e=$('mskR'),g=$('mskGo'),R=MSK.r;g.disabled=MSK.run;g.textContent=MSK.run?'Шукаю маски…':'Знайти маски';if(MSK.run||!R){e.innerHTML='';return}
+  const row=x=>`<div class="tpr rec lot" data-msk="${esc(x.link)}"><span>${esc(x.mo)}<i>${esc(x.b)} · ${MKN[x.mk]}${x.hn!=null?'<br>ажіотаж '+x.hn:''}</i></span><small><strong>${fTn(x.p)}</strong><br>зазвичай купують за ${fTn(x.ref)}</small><b class="${x.pr>0?'up':'dn'}">${x.pr>0?'+':'−'}${fTn(Math.abs(x.pr))}</b></div>`;
+  const note='<p class="tpn">Звичайна ціна — за продажами останніх 48 годин. Заробіток — після комісії маркету, не гарантія. Перед покупкою звір модель і фон.</p>';
+  if(R.v.length){e.innerHTML='<h4 class="gsh4">Недооцінені зараз</h4>'+R.v.map(row).join('')+note;return}
+  e.innerHTML='<p class="pz">Недооцінених масок на твій баланс зараз немає.</p>'+(R.O.length?'<h4 class="gsh4">Краще постав ордер:</h4>'+hbWarn()+R.O.map(o=>`<div class="tpr rec"><span>Myth Mask · ${o.b}<i>${MKN[o.mk]} · ${o.top===null?'поточний ордер не перевірено':'найвищий зараз '+fTn(o.top)}<br>в плюс ${o.w}/${o.f}</i></span><small>Постав ордер <strong>${fTn(o.put)}</strong><br>потім продай за ${fTn(o.y)}</small><b class="up">+${fTn(o.pr)}</b></div>`).join('')+'<p class="tpn">Ордер став саме на колекцію Myth Mask і цей фон. Перевірка на минулих продажах, не гарантія: даних лише за кілька днів, а ціни можуть впасти.</p>':'<p class="tpn">Ордер теж краще не ставити: зараз він не дає плюса або не вистачає балансу. Спробуй пізніше.</p>')+
+    (R.near.length?'<h4 class="gsh4">Найближчі за ціною</h4>'+R.near.map(row).join('')+note:'')}
+function openTg(l){const tg=window.Telegram&&Telegram.WebApp;if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(l))tg.openTelegramLink(l);else if(tg&&tg.openLink&&tg.initData)tg.openLink(l);else window.open(l,'_blank')}
+$('mskBtn').onclick=()=>{msLoad();const v=n(LS.get('gifts.recB',''))||n(LS.get('gifts.free',''));if(!$('mskB').value&&v)$('mskB').value=String(v).replace('.',',');openSheet('mskSheet');mskShow()};
+$('mskX').onclick=()=>closeSheet();$('mskGo').onclick=()=>mskRun();$('mskB').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();mskRun()}});
+$('mskR').onclick=e=>{const r=e.target.closest('[data-msk]');if(r&&r.dataset.msk)openTg(r.dataset.msk)};
 function hbWarn(){const Z=MS.d&&MS.d.learn,H=Z&&Z.hb;if(!H)return '';const b=Math.floor(new Date().getUTCHours()/6),z=H[b],o=H.filter((_,i)=>i!==b).reduce((a,x)=>[a[0]+x[0],a[1]+x[2]],[0,0]);if(z[0]<20||o[0]<40||z[2]/z[0]>=o[1]/o[0]/2)return '';
   const L=h=>new Date(Date.UTC(2026,0,1,h)-new Date().getTimezoneOffset()*6e4).getUTCHours()+':00';return `<p class="tpn hbw">Слабкий час: ордери, поставлені з ${L(b*6)} до ${L(b*6+6)}, раніше заробляли менше — ${nf(z[2]/z[0],2)}% замість ${nf(o[1]/o[0],2)}% в інший час. Краще зачекай.</p>`}
 function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажую статистику…</p>';
@@ -2594,7 +2638,7 @@ html.light .av,html.light .tim{background:#e6e8ec!important}html.light .toast{ba
 .tpbd{padding:0 14px 12px}.tph{margin:2px 0 8px;font-size:12px;line-height:1.35;color:var(--mut)}.tpn{margin:8px 0 0;font-size:11.5px;color:var(--mut)}
 .tpr{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.tpr span{min-width:0;font-weight:700}.tpr span i{display:block;font-style:normal;font-weight:500;font-size:11px;color:var(--mut)}.tpr small{font-size:11.5px;line-height:1.3;text-align:right;color:var(--mut)}.tpr b{font-size:13.5px;text-align:right;white-space:nowrap}.tpr b em{margin-left:4px;font-style:normal;font-size:11px}.tpr.lot{cursor:pointer}
 .tpb{width:100%;height:38px;margin-bottom:6px;border:0;border-radius:10px;background:var(--acc);color:#111;font:inherit;font-size:14px;font-weight:800}.tpb[disabled]{opacity:.7}
-.recb{margin:0 0 10px;height:44px}.hbw{margin:0 0 10px;color:var(--gold)}.recl{display:block;margin-top:12px}.recm{margin-bottom:12px}#recR{margin-top:8px}.recs{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 0 12px}.recs small{display:block;font-size:11.5px;color:var(--mut)}.recs b{font-size:16px}.recs i{display:block;font-style:normal;font-size:11.5px;color:var(--mut)}.tpr.rec strong{color:var(--ink);font-size:14px}
+.recb{margin:0 0 10px;height:44px}.rec2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rec2 .tpb{height:auto;min-height:44px;line-height:1.2;padding:6px 8px}.mskg{margin-top:12px}.hbw{margin:0 0 10px;color:var(--gold)}.recl{display:block;margin-top:12px}.recm{margin-bottom:12px}#recR{margin-top:8px}.recs{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 0 12px}.recs small{display:block;font-size:11.5px;color:var(--mut)}.recs b{font-size:16px}.recs i{display:block;font-style:normal;font-size:11.5px;color:var(--mut)}.tpr.rec strong{color:var(--ink);font-size:14px}
 .hbars{display:flex;align-items:flex-end;gap:2px;height:60px;margin-top:6px}.hbars i{flex:1;border-radius:2px 2px 0 0;background:var(--card2)}.hbars i.on{background:var(--acc)}.hlab{display:flex;justify-content:space-between;margin-top:3px;font-size:10px;color:var(--mut)}
 html.light .nav button{color:#8a8d94!important}html.light .nav button.on{color:var(--ink)!important}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
