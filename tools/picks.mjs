@@ -1,6 +1,7 @@
 // Добірка для оцінки: найкращі живі лоти (чорний фон і звичайні) з номерами. Параметри зберігаються в alerts.json → picks,
 // щоб на відповідях «гарний / не гарний» можна було вчитися. Запускається лише вручну: workflow → pick.
 import fs from 'node:fs';
+import { tgSend } from './tg.mjs';
 import { nk, isBlack, heat, lotLink } from './black.mjs';
 const DIR = process.argv[2] || 'd', { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true';
 if (!GS_KEY) { console.log('немає GS_KEY'); process.exit(0); }
@@ -49,7 +50,7 @@ for (const x of pick) {
   const text = [`<b>№${x.no} · ${esc(x.c)} · ${esc(x.mo)} · ${esc(x.bd)}</b>`, '', `<b>Цена: ${f2(x.p)} TON</b> · ${x.mk === 'mrkt' ? 'MRKT' : 'Portals'}`, x.fl && `<b>Флор на ${esc(x.bd)}${x.p < x.fl ? ' без этого лота' : ''}: ${f2(x.fl)} TON</b> · ${x.flm}`, '',
     `Обычно покупают за ${f2(x.ref)}`, x.ord && `Самый высокий ордер на него: ${f2(x.ord)}`, x.heat != null && `Ажиотаж: ${x.heat}, в среднем ${f2(x.heatAvg)}`, `${x.pr >= 0 ? 'Заработок ≈ +' : 'Если продать по обычной цене: −'}${f2(Math.abs(x.pr))} TON`, '', nft].filter(v => v != null && v !== false).join('\n');
   if (DRY) { console.log(text); continue; }
-  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { url: nft, prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: [[{ text: 'Открыть на ' + (x.mk === 'mrkt' ? 'MRKT' : 'Portals'), url: x.link }, { text: 'Подарок', url: nft }]] } }) });
+  const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { url: nft, prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: [[{ text: 'Открыть на ' + (x.mk === 'mrkt' ? 'MRKT' : 'Portals'), url: x.link }, { text: 'Подарок', url: nft }]] } });
   if (r.ok) { sent++; st.picks.push(x); } console.log('№' + x.no, r.status, x.c, x.mo, x.bd, x.p); await sleep(500);
 }
 if (DRY) process.exit(0);

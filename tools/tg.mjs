@@ -1,0 +1,15 @@
+// Запит до Telegram із повторами, якщо немає зʼєднання. Обрив після відправки не повторюємо, щоб не було дублів. Не кидає помилок.
+const sleep = ms => new Promise(r => setTimeout(r, ms)), codes = e => [e?.code, e?.cause?.code, ...(e?.cause?.errors || []).map(x => x.code)];
+export async function tgSend(token, method, body, pause = 5000) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
+      if (r.status === 429 && i < 4) { await sleep(Math.min(60, j.parameters?.retry_after || 5) * 1000); continue; }
+      return { ok: r.ok, status: r.status, json: j };
+    } catch (e) {
+      const c = codes(e), retry = c.some(x => ['ETIMEDOUT', 'ENETUNREACH', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'].includes(x));
+      if (!retry || i >= 4) return { ok: false, status: 0, json: { description: 'немає звʼязку: ' + c.filter(Boolean).join(',') }, unsent: retry };
+      await sleep(pause * (i + 1));
+    }
+  }
+}

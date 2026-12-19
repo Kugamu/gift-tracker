@@ -1,6 +1,7 @@
 // Сповіщення в Telegram від твого бота. Працює тільки якщо в Settings → Secrets репозиторію є BOT_TOKEN і CHAT_ID.
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
+import { tgSend } from './tg.mjs';
 import { maskRef } from './mask.mjs';
 import { goldNames, goldLots, goldNew } from './gold.mjs';
 import { nk, isBlack, heat, blackRef, heatFactors, backtest, lotLink } from './black.mjs';
@@ -152,7 +153,7 @@ if (GS_KEY) {
   for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
 }
 
-const tg = (method, body) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT_ID, ...body }) });
+const tg = (method, body) => tgSend(BOT_TOKEN, method, { chat_id: CHAT_ID, ...body });
 for (const m of msgs) {
   const lot = typeof m !== 'string', text = lot ? await lotHtml(m) : m;
   if (DRY) { console.log('— повідомлення:\n' + text); continue; }
@@ -160,7 +161,8 @@ for (const m of msgs) {
   // посилання t.me/nft — Telegram сам показує за ним картку подарунка
   const nft = lot && m.x.slug ? 'https://t.me/nft/' + encodeURIComponent(m.x.slug) : '';
   r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...extra });
-  const j = await r.json().catch(() => ({})); console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
+  const j = r.json; console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
+  if (r.unsent && lot) { delete st.seen[m.x.slug]; if (st.gold?.seen) delete st.gold.seen[m.x.slug]; } // не дійшло — спробуємо наступного разу
   await sleep(400);
 }
 console.log('сповіщень', msgs.length);
