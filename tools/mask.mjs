@@ -14,6 +14,11 @@ function result(A, t, o) {
   const n = A.filter(x => x[0] > f[0] && x[0] <= f[0] + SELL && x[4] <= o.top).map(x => x[4]);
   return n.filter(p => p >= o.y).length >= 2 ? o.pr : (n.length ? q(n, .2) : o.x * .95) * (1 - FEE) - o.x;
 }
+// звичайна ціна маски: рівень фону за 48 год; дорожча модель — за її власними продажами (від 3). Те саме правило в index.html (mskRef)
+export function maskRef(Z, model) {
+  const nk = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''), o = Z.mods.find(m => nk(m[0]) === nk(model));
+  return o && o[1] >= 3 && o[2] > Z.md * 1.15 ? { p: o[2], n: o[1], own: true } : { p: Z.md, n: Z.n, own: false };
+}
 export function maskStats(D) {
   const c = D.cols.indexOf('Myth Mask'), out = {}; if (c < 0) return out;
   const end = D.s.reduce((a, x) => Math.max(a, x[0]), 0);

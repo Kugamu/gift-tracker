@@ -1,6 +1,7 @@
 // Сповіщення в Telegram від твого бота. Працює тільки якщо в Settings → Secrets репозиторію є BOT_TOKEN і CHAT_ID.
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
+import { maskRef } from './mask.mjs';
 import { nk, isBlack, heat, blackRef, heatFactors, backtest, lotLink } from './black.mjs';
 
 const [, , DIR = 'd'] = process.argv;
@@ -37,7 +38,7 @@ if (GS_KEY) {
     if (DRY) console.log('перевірка прогнозу (ціна продажу / прогноз)', JSON.stringify(backtest(D, load, hf)));
     console.log('множники ажіотажу [рази від середнього, продажів, p25, медіана]', JSON.stringify(hf));
     S.hf = hf; fs.writeFileSync(DIR + '/stats.json', JSON.stringify(S)); // лише множники — для пошуку в додатку
-    const cols = [...new Set((S.bk || []).filter(x => x[3] >= 50 && x[3] <= 800).map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
+    const cols = [...new Set((S.bk || []).filter(x => x[3] >= 50 && x[3] <= 800 && x[0] !== 'Myth Mask').map(x => x[0]))], hit = []; let seen = 0, low = 0; const near = [];
     for (const c of cols) {
       const nm = Object.keys(load).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, '');
       const res = await Promise.all(['portals', 'mrkt'].map(mk => gs('search/' + mk + '/' + encodeURIComponent(nm) + '?backdrops=' + encodeURIComponent('Black,Onyx Black'))));
@@ -63,7 +64,28 @@ if (GS_KEY) {
   }
 }
 
-// 3) дешеві лоти в ліквідних колекціях 50–500 TON
+// 3) маски на чорному фоні: дешевші за звичайну ціну останніх 48 годин щонайменше на 3% після комісії
+if (GS_KEY && S.mask) {
+  const hit = []; let seen = 0;
+  for (const b in S.mask) for (const mk of ['portals', 'mrkt']) {
+    for (const x of await gs('search/' + mk + '/' + encodeURIComponent('Myth Mask') + '?backdrops=' + encodeURIComponent(b)) || []) {
+      const p = +x.normalizedPrice; if (!(p > 0 && p <= 500) || nk(x.backdropName) !== nk(b)) continue; seen++; x.market ||= mk;
+      const ref = maskRef(S.mask[b], x.modelName), pr = ref.p * (1 - FEE) - p; if (DRY) hit.near = [...(hit.near || []), [pr / p, x.modelName, b, mk, p, ref.p]];
+      if (pr >= Math.max(1, p * .03)) hit.push({ x, b, p, ref, pr });
+    }
+    await sleep(600);
+  }
+  console.log('маски: лотів', seen, '· недооцінених', hit.length);
+  for (const z of (hit.near || []).sort((a, b) => b[0] - a[0]).slice(0, 4)) console.log('маска близько', z.slice(1).join(' | '), (z[0] * 100).toFixed(1) + '%');
+  let sent = 0;
+  for (const { x, b, p, ref, pr } of hit.sort((a, b) => b.pr / b.p - a.pr / a.p)) {
+    console.log('маска', x.modelName, '|', b, '|', x.market, p, '→', ref.p); if (sent >= 5 || !again(x.slug, p)) continue; sent++;
+    const h = heat(load, 'Myth Mask', x.modelName);
+    msgs.push(lotMsg(`Недооценённая маска: ${x.modelName} · ${b}\n${MKN[x.market]} за ${f2(p)} TON, ${ref.own ? 'эту модель на таком фоне обычно покупают за' : 'маски на таком фоне обычно покупают за'} ${f2(ref.p)} (продаж: ${ref.n})${h ? `\nАжиотаж: ${h.n}, в среднем ${f2(Math.round(h.avg * 10) / 10)}` : ''}\nЗаработок ≈ +${f2(pr)} TON`, x));
+  }
+}
+
+// 4) дешеві лоти в ліквідних колекціях 50–500 TON
 if (GS_KEY) {
   const liq = S.cols.filter(c => c.p >= 50 && c.p <= 500 && c.n24 >= 8).slice(0, 10);
   const mod = {}, mb = {}; for (const [c, m, n, md] of S.mods) if (n >= 3) mod[c + '|' + m] = md;
