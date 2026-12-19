@@ -430,7 +430,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v78</p>
+<p class="ver">Подарунки · v79</p>
 </section>
 </main>
 
@@ -1036,6 +1036,10 @@ const RU_P=[
 ["Купити","Купить"],
 ["Поради по ринку","Советы по рынку"],
 ["щойно","только что"],
+["Слабкий час: ордери, поставлені з","Слабое время: ордера, поставленные с"],
+["раніше заробляли менше","раньше зарабатывали меньше"],
+["% замість","% вместо"],
+["в інший час. Краще зачекай.","в другое время. Лучше подожди."],
 ["Рекомендовані ордери","Рекомендованные ордера"],
 ["Скільки є балансу, TON","Сколько есть баланса, TON"],
 ["Де ставити","Где ставить"],
@@ -1163,7 +1167,7 @@ const trC=new Map();
 function tr(s){if(LANG!=='ru'||!s||!/[А-Яа-яҐЄІЇґєії]/.test(s))return s;let r=trC.get(s);if(r!==undefined)return r;r=s;
   for(const [a,b] of RU_P)if(r.includes(a))r=r.split(a).join(b);
   for(const [re,b] of RU_WL)r=r.replace(re,(m,p)=>p+b);
-  if(trC.size>5000)trC.clear();trC.set(s,r);return r}
+  if(trC.size>5000)trC.clear();trC.set(s,r);trC.set(r,r);return r}
 function trNode(root){if(LANG!=='ru'||!root)return;
   if(root.nodeType===3){const t=tr(root.nodeValue);if(t!==root.nodeValue)root.nodeValue=t;return}
   if(root.nodeType!==1||root.tagName==='SCRIPT'||root.tagName==='STYLE'||root.tagName==='TEXTAREA')return;
@@ -1629,6 +1633,9 @@ async function scanBlack(){if(BLK.run||!gstok()||!MS.d||!MS.d.bk)return;BLK.run=
         const pr=fl2(ref*(1-FEE())-p),o=BLK.v.find(z=>z.c===c&&z.mo===x.modelName&&z.bd===bd);if(!ref||pr<Math.max(2,p*.03)||o&&o.p<=p)continue;if(o)BLK.v.splice(BLK.v.indexOf(o),1);
         BLK.v.push({c,mo:x.modelName||'',bd,mk,p,ref,pr,hn,avg,link:x.link||''})}}}
   BLK.v.sort((a,b)=>b.pr/b.p-a.pr/a.p);BLK.v=BLK.v.slice(0,15);BLK.st='';BLK.at=Date.now();BLK.run=false;if(tab==='mkt')renderTips()}
+/* слабкі години: за перевіркою минулого поради, дані в цей час доби, заробляли менше ніж удвічі від решти */
+function hbWarn(){const Z=MS.d&&MS.d.learn,H=Z&&Z.hb;if(!H)return '';const b=Math.floor(new Date().getUTCHours()/6),z=H[b],o=H.filter((_,i)=>i!==b).reduce((a,x)=>[a[0]+x[0],a[1]+x[2]],[0,0]);if(z[0]<20||o[0]<40||z[2]/z[0]>=o[1]/o[0]/2)return '';
+  const L=h=>new Date(Date.UTC(2026,0,1,h)-new Date().getTimezoneOffset()*6e4).getUTCHours()+':00';return `<p class="tpn hbw">Слабкий час: ордери, поставлені з ${L(b*6)} до ${L(b*6+6)}, раніше заробляли менше — ${nf(z[2]/z[0],2)}% замість ${nf(o[1]/o[0],2)}% в інший час. Краще зачекай.</p>`}
 function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажую статистику…</p>';
   if(TP==='lot'){if(!gstok())return '<p class="tph">Для пошуку лотів потрібен ключ Gift Satellite (вставляється вгорі Маркету).</p>';
     let h=`<p class="tph">Шукаю на Portals і MRKT лоти в ліквідних колекціях 50–500 TON, які коштують дешевше, ніж зазвичай продається така модель. Заробіток — після комісії ${nf(n(S.fee))}%.</p>
@@ -1641,7 +1648,7 @@ function tipsBody(){const D=MS.d;if(!D)return '<p class="pz">Завантажу�
     const days=Math.round((new Date(Z.at)-new Date(Z.from))/36e5),A=Z.tips.filter(x=>x.pr>=Math.max(.5,x.x*.008)&&x.s>0),
       ok=A.filter(x=>x.ok).sort((x,y)=>y.avg*y.f/y.n/y.x-x.avg*x.f/x.n/x.x).slice(0,12),nw=A.filter(x=>x.f<3).sort((x,y)=>y.d-x.d).slice(0,6);
     const row=x=>`<div class="tpr"><span>${esc(x.c)}<i>${MKN[x.m]} · ${x.f>=3?'в плюс '+x.w+'/'+x.f+', в середньому +'+fTn(x.avg)+(x.h!=null?' · ≈ '+Math.max(1,x.h)+' год':''):'ще перевіряю'}</i></span><small>ордер ${fTn(x.x)}<br>продаєш ${fTn(x.y)}</small><b class="${x.ok?'up':''}">+${fTn(x.pr)}</b></div>`;
-    return `<p class="tph">Вчиться на продажах MRKT і Portals за ${days} год. Кожну пораду перевіряє на минулому: чи спрацював би ордер і чи продався б подарунок. Чорний фон і рідкісні моделі не рахує.</p>`+
+    return `<p class="tph">Вчиться на продажах MRKT і Portals за ${days} год. Кожну пораду перевіряє на минулому: чи спрацював би ордер і чи продався б подарунок. Чорний фон і рідкісні моделі не рахує.</p>`+hbWarn()+
       (ok.length?'<h4 class="gsh4">Перевірені</h4>'+ok.map(row).join(''):'<p class="tpn">Перевірених порад поки немає.</p>')+(nw.length?'<h4 class="gsh4">Ще вчиться — обережно</h4>'+nw.map(row).join(''):'')+
       `<p class="tpn">Справа — заробіток після комісії 2%, якщо все спрацює. Чесна перевірка таких порад: ордер спрацював ${Z.gate.fill}/${Z.gate.n} разів, у плюс ${Z.gate.win}, в середньому ${Z.gate.sum>=0?'+':'−'}${fTn(fl2(Math.abs(Z.gate.sum/(Z.gate.fill||1))))} TON за угоду. Минуле не гарантує майбутнього.</p>`}
   if(TP==='tr'){const A=D.cols.filter(c=>c.tr!=null&&c.n24>=8&&c.p>=20),up=A.filter(c=>c.tr>=3).sort((a,b)=>b.tr-a.tr).slice(0,6),dn=A.filter(c=>c.tr<=-3).sort((a,b)=>a.tr-b.tr).slice(0,6),lq=msLiq().slice(0,8);
@@ -1671,10 +1678,10 @@ async function recRun(){if(REC.run)return;const B=n($('recB').value),mk=REC.mk;i
   const all=MS.d.learn.tips.filter(x=>x.ok&&mk.includes(x.m)&&x.avg>0).map(x=>recOne(x,0)).filter(Boolean).map(x=>x.put);
   REC.r={B,v:recPick(L,B),min:all.length?Math.min(...all):0};REC.run=false;recShow()}
 function recShow(){const e=$('recR');if(!e)return;[...$('recM').children].forEach(b=>{const on=REC.mk.includes(b.dataset.rm);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});const g=$('recGo');g.disabled=REC.run;g.textContent=REC.run?'Перевіряю ордери…':'Підібрати ордери';
-  const R=REC.r;if(REC.run||!R){e.innerHTML='';return}const old=Date.now()-new Date(MS.d.upd)>3*36e5?'<p class="tpn">Увага: дані старші за 3 години — перевір ціни на маркеті.</p>':'';
+  const R=REC.r;if(REC.run||!R){e.innerHTML='';return}const old=Date.now()-new Date(MS.d.upd)>3*36e5?'<p class="tpn">Увага: дані старші за 3 години — перевір ціни на маркеті.</p>':'',hw=hbWarn();
   if(!R.v.length){e.innerHTML=`<p class="pz">На цей баланс вигідних ордерів зараз немає. Краще почекати, ніж ставити аби поставити.</p>${R.min>R.B?`<p class="tpn">Найдешевша перевірена колекція зараз — від ${fTn(R.min)} TON.</p>`:''}${old}`;return}
   const s=R.v.reduce((a,x)=>a+x.put,0),by={};R.v.forEach(x=>by[x.m]=(by[x.m]||0)+x.put);
-  e.innerHTML=`<div class="recs"><div><small>Разом</small><b>${fTn(s)} TON</b><i>${Object.keys(by).map(m=>MKN[m]+' '+fTn(by[m])).join(' · ')}</i></div><div><small>Лишиться</small><b>${fTn(Math.max(0,R.B-s))} TON</b></div><div><small>Можливий заробіток</small><b class="up">+${fTn(fl2(R.v.reduce((a,x)=>a+x.e,0)))} TON</b><i>за минулими продажами</i></div></div>`+
+  e.innerHTML=`<div class="recs"><div><small>Разом</small><b>${fTn(s)} TON</b><i>${Object.keys(by).map(m=>MKN[m]+' '+fTn(by[m])).join(' · ')}</i></div><div><small>Лишиться</small><b>${fTn(Math.max(0,R.B-s))} TON</b></div><div><small>Можливий заробіток</small><b class="up">+${fTn(fl2(R.v.reduce((a,x)=>a+x.e,0)))} TON</b><i>за минулими продажами</i></div></div>`+hw+
     R.v.map(x=>`<div class="tpr rec"><span>${esc(x.c)}<i>${MKN[x.m]} · ${x.top===null?'поточний ордер не перевірено':'найвищий зараз '+fTn(x.top)}<br>в плюс ${x.w}/${x.f}${x.h!=null?' · ≈ '+Math.max(1,x.h)+' год':''}</i></span><small>Постав ордер <strong>${fTn(x.put)}</strong><br>потім продай за ${fTn(x.y)}</small><b class="up">+${fTn(x.pr)}</b></div>`).join('')+old+
     `${R.B>=150?'<p class="tpn">На один ордер — не більше 40% балансу, щоб не тримати все в одній колекції.</p>':''}<p class="tpn">Заробіток — після комісії маркету. Ордер треба ставити на всю колекцію, а чорний фон і рідкісні моделі продавай дорожче. Це розрахунок за минулими продажами, не гарантія: якщо ринок просяде, подарунок може не продатись за цією ціною.</p>`}
 $('recBtn').onclick=()=>{msLoad();const v=n(LS.get('gifts.recB',''))||n(LS.get('gifts.free',''));if(!$('recB').value&&v)$('recB').value=String(v).replace('.',',');openSheet('recSheet');recShow()};
@@ -2586,7 +2593,7 @@ html.light .av,html.light .tim{background:#e6e8ec!important}html.light .toast{ba
 .tpbd{padding:0 14px 12px}.tph{margin:2px 0 8px;font-size:12px;line-height:1.35;color:var(--mut)}.tpn{margin:8px 0 0;font-size:11.5px;color:var(--mut)}
 .tpr{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.tpr span{min-width:0;font-weight:700}.tpr span i{display:block;font-style:normal;font-weight:500;font-size:11px;color:var(--mut)}.tpr small{font-size:11.5px;line-height:1.3;text-align:right;color:var(--mut)}.tpr b{font-size:13.5px;text-align:right;white-space:nowrap}.tpr b em{margin-left:4px;font-style:normal;font-size:11px}.tpr.lot{cursor:pointer}
 .tpb{width:100%;height:38px;margin-bottom:6px;border:0;border-radius:10px;background:var(--acc);color:#111;font:inherit;font-size:14px;font-weight:800}.tpb[disabled]{opacity:.7}
-.recb{margin:0 0 10px;height:44px}.recl{display:block;margin-top:12px}.recm{margin-bottom:12px}#recR{margin-top:8px}.recs{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 0 12px}.recs small{display:block;font-size:11.5px;color:var(--mut)}.recs b{font-size:16px}.recs i{display:block;font-style:normal;font-size:11.5px;color:var(--mut)}.tpr.rec strong{color:var(--ink);font-size:14px}
+.recb{margin:0 0 10px;height:44px}.hbw{margin:0 0 10px;color:var(--gold)}.recl{display:block;margin-top:12px}.recm{margin-bottom:12px}#recR{margin-top:8px}.recs{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 0 12px}.recs small{display:block;font-size:11.5px;color:var(--mut)}.recs b{font-size:16px}.recs i{display:block;font-style:normal;font-size:11.5px;color:var(--mut)}.tpr.rec strong{color:var(--ink);font-size:14px}
 .hbars{display:flex;align-items:flex-end;gap:2px;height:60px;margin-top:6px}.hbars i{flex:1;border-radius:2px 2px 0 0;background:var(--card2)}.hbars i.on{background:var(--acc)}.hlab{display:flex;justify-content:space-between;margin-top:3px;font-size:10px;color:var(--mut)}
 html.light .nav button{color:#8a8d94!important}html.light .nav button.on{color:var(--ink)!important}
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
