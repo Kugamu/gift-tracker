@@ -73,7 +73,7 @@ jobs:
           DRY: ${{ inputs.dry }}
         run: |
           node tools/report.mjs d due || { echo "звіт ще не пора або вже надіслано"; exit 0; }
-          npm i --no-save --no-package-lock --silent puppeteer-core@23 && timeout 600 node tools/report.mjs d || echo "звіт не вдався"
+          npm i --no-save --no-package-lock --no-audit --no-fund puppeteer-core@23 && timeout 600 node tools/report.mjs d || echo "звіт не вдався"
       - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
