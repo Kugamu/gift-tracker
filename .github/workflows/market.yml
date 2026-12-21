@@ -17,6 +17,10 @@ on:
         description: 'Надіслати добірку лотів для оцінки'
         type: boolean
         default: false
+      report:
+        description: 'Надіслати ранковий звіт зараз'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -40,6 +44,7 @@ jobs:
           [ "$ok" = 1 ] || { echo "Гілка data не завантажилась — пропускаю цей запуск, дані не чіпаю"; exit 1; }
           git show FETCH_HEAD:market.json > d/market.json
           git show FETCH_HEAD:alerts.json > d/alerts.json 2>/dev/null || rm -f d/alerts.json
+          git show FETCH_HEAD:report.json > d/report.json 2>/dev/null || rm -f d/report.json
       - run: node tools/market.mjs d/market.json
       - name: Сповіщення в Telegram
         env:
@@ -57,6 +62,18 @@ jobs:
           GS_KEY: ${{ secrets.GS_KEY }}
           DRY: ${{ inputs.dry }}
         run: node tools/picks.mjs d || true
+      # раз на день після 08:00 за Києвом: карта і картки подарунків від 40 TON
+      - name: Ранковий звіт
+        if: ${{ !inputs.test && !inputs.pick && (inputs.report || !inputs.dry) }}
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          GS_KEY: ${{ secrets.GS_KEY }}
+          REPORT_FORCE: ${{ inputs.report }}
+          DRY: ${{ inputs.dry }}
+        run: |
+          node tools/report.mjs d due || { echo "звіт ще не пора або вже надіслано"; exit 0; }
+          npm i --no-save --no-package-lock --silent puppeteer-core@23 && timeout 600 node tools/report.mjs d || echo "звіт не вдався"
       - name: Зберегти в гілку data (без історії, щоб репозиторій не ріс)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}

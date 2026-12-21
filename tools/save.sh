@@ -7,6 +7,7 @@ git init -q
 git checkout -q -b data
 git add market.json stats.json
 if [ -f alerts.json ]; then git add alerts.json; fi
+if [ -f report.json ]; then git add report.json; fi
 git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Дані ринку"
 for i in 1 2 3; do git push -qf "$1" data && exit 0; sleep $((i*5)); done
 echo "дані не збереглися"; exit 1
