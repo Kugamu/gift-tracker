@@ -406,6 +406,10 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <div class="plist card" id="plist"></div>
 <p class="pft" id="pft"></p>
 </section>
+<section data-show="map">
+<div class="mtb"><div class="pseg" id="mSeg"><button type="button" data-mv="map">Карта</button><button type="button" data-mv="cap">Капіталізація</button></div><div class="mch" id="mMin"><button type="button" class="pchip" data-mm="10">від 10</button><button type="button" class="pchip" data-mm="40">від 40</button><button type="button" class="pchip" data-mm="0">усі</button></div></div>
+<div id="mapC"></div>
+</section>
 <section data-show="set">
 <h2 class="sh" style="margin-top:4px">Розрахунок ціни</h2>
 <div class="grp card">
@@ -430,7 +434,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v82</p>
+<p class="ver">Подарунки · v83</p>
 </section>
 </main>
 
@@ -451,6 +455,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <button type="button" data-t="sold"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>Продажі<em id="c-sold"></em></button>
 <button type="button" data-t="bot"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M9 10.5h.01M12 10.5h.01M15 10.5h.01" stroke-width="3"/></svg></span>Бот</button>
 <button type="button" data-t="mkt"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5c0 1.7 1.3 3 3 3s3-1.3 3-3m0 0c0 1.7 1.3 3 2 3s2-1.3 2-3m0 0c0 1.7 1.3 3 3 3s3-1.3 3-3M5.5 12v8h13v-8M10 20v-4.5h4V20"/></svg></span>Маркет</button>
+<button type="button" data-t="map"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 4v16M11 12h10M16 12v8"/></svg></span>Карта</button>
 <button type="button" data-t="stats"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M12 17V5M18 17v-9"/></svg></span>Звіт</button>
 <button type="button" data-t="set"><span class="ii"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>Опції</button>
 </div></nav>
@@ -531,6 +536,10 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
   <div class="shd"><h2 id="gsH">Подарунок</h2><button class="x" type="button" id="gsX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="gsC"></div>
 </div>
+<div class="sheet" id="mapSheet" hidden role="dialog" aria-labelledby="mpH">
+  <div class="shd"><h2 id="mpH" class="mph"></h2><button class="x" type="button" id="mpX" aria-label="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="mpC"></div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -538,7 +547,7 @@ body.modal main,body.modal .nav,body.modal .mini{display:none!important}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S={rate:'',tp:20,fee:2,cs:'$',fm:'top',lm:'ton',auto:true,rateAt:0,rateSrc:''},rateSt='',items=[],tab='hold',editId=null,sellId=null,db=null,col=null,setDoc=null,openS=null;
-const TABS=['hold','sold','bot','mkt','stats','set'],TITLES={hold:'Покупки',sold:'Продажі',bot:'Фліп-бот',mkt:'Маркет',stats:'Звіт',set:'Опції'};
+const TABS=['hold','sold','bot','mkt','map','stats','set'],TITLES={hold:'Покупки',sold:'Продажі',bot:'Фліп-бот',mkt:'Маркет',map:'Карта',stats:'Звіт',set:'Опції'};
 const n=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
 const nf=(v,d=2)=>v.toLocaleString(LOC,{maximumFractionDigits:d});
 const fTn=v=>nf(Math.round(v*100)/100);
@@ -711,6 +720,7 @@ function render(){
   if(tab==='hold'&&typeof PM!=='undefined'&&!PM.cols&&!PM.ld&&!PM.err&&hold.some(g=>g.slug||g.col))pmLoad();
   if(tab==='bot')renderBot();
   if(tab==='mkt')renderMkt();
+  if(tab==='map')mapLoad();
   if(openS==='gSheet')gsUpd();
   if(tab!=='hold'&&tab!=='sold')return;
   const L=tab==='hold'?hold.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))):sold.slice().sort((a,b)=>String(b.sellDate||b.date||'').localeCompare(String(a.sellDate||a.date||'')));
@@ -1173,9 +1183,10 @@ const RU_P=[
 ["Колекція","Коллекция"],
 ["Маркет","Маркет"],
 ["Вигідні","Выгодные"],
-["Мова","Язык"]
+["Мова","Язык"],
+["Капіталізація","Капитализация"],["Зміна за день","Изменение за день"],["Продажі за 24 год","Продажи за 24 ч"],["Ще раз","Ещё раз"]
 ];
-const RU_W={"Подарунки":"Подарки","подарунки":"подарки","Подарунок":"Подарок","подарунок":"подарок","подарунків":"подарков","подарунка":"подарка","Покупки":"Покупки","Продажі":"Продажи","Звіт":"Отчёт","Опції":"Опции","Статистика":"Статистика",
+const RU_W={"усі":"все","Карта":"Карта","подарунки":"подарки","Подарунок":"Подарок","подарунок":"подарок","подарунків":"подарков","подарунка":"подарка","Покупки":"Покупки","Продажі":"Продажи","Звіт":"Отчёт","Опції":"Опции","Статистика":"Статистика",
 "Купив":"Купил","купив":"купил","Продав":"Продал","продав":"продал","Заробив":"Заработал","заробив":"заработал","Заробиш":"Заработаешь","Отримав":"Получил","Тримав":"Держал","Куплено":"Куплено","Продано":"Продано","продано":"продано",
 "Ціна":"Цена","ціна":"цена","ціну":"цену","Ціль":"Цель","ціль":"цель","Ордери":"Ордера","ордери":"ордера","ордерів":"ордеров","Ордер":"Ордер","Ключ":"Ключ","Флор":"Флор","Колекція":"Коллекция","Кількість":"Количество","Назва":"Название","Статус":"Статус","Посилання":"Ссылка",
 "Зберегти":"Сохранить","Вставити":"Вставить","Сховати":"Скрыть","Видалити":"Удалить","Видалити?":"Удалить?","Змінити":"Изменить","Оновити":"Обновить","Закрити":"Закрыть","Вийти":"Выйти","Поставити":"Поставить","Надіслати":"Отправить","Очистити":"Очистить","Вимкнути":"Выключить","Підключи":"Подключи",
@@ -2001,6 +2012,77 @@ setInterval(()=>{if(tab!=='mkt'||document.hidden||!PM.cols||!ptok()||PM.bad||ope
     if(pmQ.includes(id))return;if(!o||!o.ld&&(!o.at||Date.now()-o.at>=180000)&&(o.fail||0)<10)pmOrd(id)})},3000);
 setInterval(()=>{if((tab==='mkt'||tab==='hold'&&items.some(g=>!g.sold&&(g.slug||g.col)))&&!document.hidden&&PM.cols&&Date.now()-PM.at>=180000)pmLoad(true)},20000);
 
+/* ---- карта колекцій: теплова карта і капіталізація ---- */
+var MP={cols:null,at:0,ld:false,err:0,errAt:0,rep:null,repAt:0},MPS=LS.get('gifts.map',{v:'map',m:40}),mapSn=null,mapRT=null,mapLast='';
+if(![0,10,40].includes(MPS.m))MPS.m=40;if(MPS.v!=='cap')MPS.v='map';
+function kyivDay(){for(const z of ['Europe/Kyiv','Europe/Kiev'])try{return new Intl.DateTimeFormat('en-CA',{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch(e){}return new Date(Date.now()+2*36e5).toISOString().slice(0,10)}
+window.mapIE=function(im){const n=+im.dataset.n||1;if(n<3){im.dataset.n=n+1;im.src='https://nft.fragment.com/gift/'+im.dataset.sn+'-'+(n+1)+'.small.jpg'}else if(im.dataset.ph){im.src=im.dataset.ph;im.dataset.ph=''}else im.remove()};
+async function mapLoad(force){
+  if(MP.ld){renderMap();return}
+  if(!force&&(MP.cols&&Date.now()-MP.at<300000||!MP.cols&&MP.err&&Date.now()-MP.errAt<60000)){renderMap();return}
+  MP.ld=true;MP.err=0;renderMap();
+  const rp=force||!MP.rep||Date.now()-MP.repAt>1800000?fetch('https://raw.githubusercontent.com/Kugamu/gift-tracker/data/report.json').then(r=>r.ok?r.json():null).then(j=>{MP.rep=j&&(j.h||(j.f&&j.day?{[j.day]:j.f}:null))||{};MP.repAt=Date.now()}).catch(()=>{if(!MP.rep)MP.rep={}}):null;
+  try{const r=await fetch(PAPI+'collections?limit=500',{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
+    MP.cols=(j.collections||[]).filter(c=>c&&!c.is_premarket&&c.short_name).map(c=>({name:c.name||c.short_name,sn:String(c.short_name).toLowerCase(),fl:+c.floor_price||0,sup:+c.supply||0,s24:+c.sales_24h_count||0,ph:c.photo_url||''}));MP.at=Date.now()}
+  catch(e){MP.err=1;MP.errAt=Date.now()}
+  if(rp)await rp;MP.ld=false;renderMap()}
+function mapRows(){const h=MP.rep||{},td=kyivDay(),ds=Object.keys(h).filter(d=>d<td).sort(),base=ds.length?h[ds[ds.length-1]]:h[td]||null;
+  return MP.cols.map(c=>{const sup=+SUP[c.sn]||c.sup,b=base?+base[c.sn]:0;return {...c,sup,cap:c.fl*sup,ch:b>0&&c.fl>0?(c.fl/b-1)*100:null}})
+    .filter(c=>c.sup>0&&c.fl>0&&c.fl>=MPS.m).sort((a,b)=>b.cap-a.cap)}
+const mCap=v=>v>=1e9?nf(v/1e9,2)+'B':v>=1e6?nf(v/1e6,v>=1e8?0:1)+'M':v>=1e3?nf(v/1e3,0)+'K':nf(v,0);
+const mFl=v=>nf(v,v>=1000?0:v>=100?1:2);
+const mCh=c=>c==null?'':Math.abs(c)<.05?'0%':(c>0?'+':'−')+nf(Math.abs(c),1)+'%';
+const mCl=c=>c==null||Math.abs(c)<.2?'':c>0?'up':'dn';
+const mImg=c=>`<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-sn="${esc(c.sn)}" data-ph="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="mapIE(this)">`;
+function mBg(c){if(c==null||Math.abs(c)<.2)return '';const N=document.documentElement.classList.contains('light')?[122,134,152]:[52,59,72],T=c>0?[22,168,94]:[222,58,70],k=.32+.68*Math.min(1,Math.abs(c)/4),m=N.map((v,i)=>v+(T[i]-v)*k),f=d=>m.map(v=>Math.round(Math.max(0,Math.min(255,v+d)))).join(',');
+  return `background:linear-gradient(165deg,rgb(${f(16)}),rgb(${f(0)}) 55%,rgb(${f(-14)}))`}
+function sqf(V,x,y,w,h){const R=[];let i=0;
+  while(i<V.length){const s=Math.min(w,h);let j=i,sum=0,mx=0,mn=Infinity,best=Infinity;
+    while(j<V.length){const v=V[j],ns=sum+v,nx=Math.max(mx,v),nn=Math.min(mn,v),q=Math.max(s*s*nx/(ns*ns),ns*ns/(s*s*nn));if(j>i&&q>best)break;best=q;sum=ns;mx=nx;mn=nn;j++}
+    if(w>=h){const cw=sum/h;let yy=y;for(let k=i;k<j;k++){const ch=V[k]/cw;R.push([x,yy,cw,ch]);yy+=ch}x+=cw;w-=cw}
+    else{const rh=sum/w;let xx=x;for(let k=i;k<j;k++){const cw=V[k]/rh;R.push([xx,y,cw,rh]);xx+=cw}y+=rh;h-=rh}
+    i=j}
+  return R}
+var mCtx=null,mFF='',mWC=new Map();
+function mW(t,wt){const k=wt+t;let v=mWC.get(k);if(v!==undefined)return v;if(!mCtx)mCtx=document.createElement('canvas').getContext('2d');if(!mFF)mFF=getComputedStyle(document.body).fontFamily;
+  mCtx.font=wt+' 100px '+mFF;v=mCtx.measureText(t).width/100*1.06+.04;mWC.set(k,v);return v}
+function mFit(r,w,h){const aw=w-10,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),F=(em,mx,mn)=>{const f=Math.min(mx,aw/em);return f>=mn?f:0};
+  const nm=r.name,fl=mFl(r.fl),ch=r.ch!=null&&Math.abs(r.ch)>=.05?mCh(r.ch):'',C=[],eN=mW(nm,700),eF=mW(fl,800),eT=eF+.55*(mW('TON',700)+.3);
+  {const t3=(ch?ch+' · ':'')+mCap(r.cap),a=F(eN,cl(w/8,12,18),10),b=F(eT,cl(w/5.5,14,28),12),c=F(mW(t3,700),cl(w/11,10,13),9);
+    if(a&&b&&c)C.push({ic:Math.round(cl(Math.min(w,h)*.32,24,56)),L:[[nm,a,'n',0,10],[fl,b,'f',1,12],[t3,c,'c',0,9]]})}
+  {const a=F(eN,cl(w/8,10,14),8),b=F(eF,cl(w/5,11,18),9),c=ch?F(mW(ch,700),cl(w/8,9,12),8):0;
+    if(a&&b){const L=[[nm,a,'n',0,8],[fl,b,'f',0,9]];if(c)L.push([ch,c,'c',0,8]);C.push({ic:Math.round(cl(w*.24,18,28)),L});C.push({ic:0,L})}}
+  {const a=F(eN,cl(w/7,8.5,11),8.5),b=F(eF,cl(w/5,8.5,13),7.5);if(b){if(a)C.push({ic:0,L:[[nm,a,'n',0,8.5],[fl,b,'f',0,7.5]]});C.push({ic:Math.round(Math.min(24,w-12)),L:[[fl,b,'f',0,7.5]]});C.push({ic:0,L:[[fl,b,'f',0,7.5]]})}}
+  for(const o of C){if(o.ic&&o.ic<14)continue;const fx=8+(o.ic?4:0),vr=(o.ic||0)+o.L.reduce((s,l)=>s+l[1]*1.2,0);if(fx+vr<=h)return o;
+    const k=(h-fx)/vr;if(k>=.7&&o.L.every(l=>l[1]*k>=l[4])&&(!o.ic||o.ic*k>=16)){o.ic=Math.round(o.ic*k);o.L.forEach(l=>l[1]*=k);return o}}
+  return null}
+function mapHTML(R,W,H){if(!R.length)return `<div class="mmsg" style="height:${H}px">—</div>`;
+  const V=R.map(r=>Math.pow(r.cap,.55)),S0=V.reduce((a,b)=>a+b,0),Q=sqf(V.map(v=>v/S0*W*H),0,0,W,H),G=3;
+  return `<div class="mmap" style="height:${H}px">${R.map((r,i)=>{const [x,y,w,h]=Q[i],iw=w-G,ih=h-G,o=iw>8&&ih>8?mFit(r,iw,ih):null,bg=mBg(r.ch);
+    return `<div class="mt${bg?'':' z'}" role="button" tabindex="0" data-sn="${esc(r.sn)}" aria-label="${esc(r.name)}" style="left:${(x+G/2).toFixed(1)}px;top:${(y+G/2).toFixed(1)}px;width:${iw.toFixed(1)}px;height:${ih.toFixed(1)}px;border-radius:${Math.min(8,iw/5,ih/5).toFixed(1)}px;${bg}">${o?(o.ic?`<i class="mti" style="width:${o.ic}px;height:${o.ic}px">${mImg(r)}</i>`:'')+o.L.map(([t,f,k,u])=>`<span class="m${k}" style="font-size:${Math.floor(f*10)/10}px">${esc(t)}${u?'<small>TON</small>':''}</span>`).join(''):''}</div>`}).join('')}</div>`}
+function capHTMLm(R){if(!R.length)return '<div class="mmsg">—</div>';
+  return `<div class="mcl">${R.map((r,i)=>`<div class="mcr" role="button" tabindex="0" data-sn="${esc(r.sn)}"><span class="mrk">${i+1}</span><span class="mav">${mImg(r)}</span><span class="mnm"><b>${esc(r.name)}</b><small>${fTn(r.fl)} TON · ${r.sup.toLocaleString(LOC)} шт.</small></span><span class="mcv"><b>${mCap(r.cap)} <small>TON</small></b><small class="${mCl(r.ch)}">${r.ch==null?'—':mCh(r.ch)}</small></span></div>`).join('')}</div>`}
+function renderMap(){if(tab!=='map')return;const C=$('mapC');
+  document.querySelectorAll('#mSeg [data-mv]').forEach(b=>b.classList.toggle('on',b.dataset.mv===MPS.v));
+  document.querySelectorAll('#mMin [data-mm]').forEach(b=>b.classList.toggle('on',+b.dataset.mm===MPS.m));
+  const W=Math.floor(C.clientWidth)||358,H=Math.round(W<=600?W*1.15:Math.min(W*.8,Math.max(420,innerHeight-170)));
+  let html;
+  if(!MP.cols)html=MP.err&&!MP.ld?`<div class="mmsg" style="height:${H}px"><span>Не вдалося завантажити</span><button type="button" class="pchip" id="mRetry">Ще раз</button></div>`:`<div class="mmsg" style="height:${H}px">Завантажую…</div>`;
+  else{const R=mapRows();html=MPS.v==='cap'?capHTMLm(R):mapHTML(R,W,H)}
+  if(html!==mapLast||!C.firstChild){mapLast=html;C.innerHTML=html}
+  if(openS==='mapSheet')mapSheetUpd()}
+function mapSheetUpd(){const r=MP.cols&&mapAll().find(x=>x.sn===mapSn);if(!r)return;
+  $('mpH').innerHTML=`<span class="mav">${mImg(r)}</span><span>${esc(r.name)}</span>`;
+  $('mpC').innerHTML=`<div class="mpc"><span>Капіталізація</span><b>${mCap(r.cap)} <small>TON</small></b></div><div class="mpg"><div><span>Флор</span><b>${fTn(r.fl)} <small>TON</small></b></div><div><span>Зміна за день</span><b class="${mCl(r.ch)}">${r.ch==null?'—':mCh(r.ch)}</b></div><div><span>Кількість</span><b>${r.sup.toLocaleString(LOC)}</b></div><div><span>Продажі за 24 год</span><b>${r.s24.toLocaleString(LOC)}</b></div></div>`}
+function mapAll(){const m=MPS.m;MPS.m=0;try{return mapRows()}finally{MPS.m=m}}
+function mapOpen(sn){if(!sn||!MP.cols)return;mapSn=sn;openSheet('mapSheet');mapSheetUpd()}
+$('mapC').addEventListener('click',e=>{if(e.target.closest('#mRetry')){mapLoad(true);return}const t=e.target.closest('[data-sn]');if(t)mapOpen(t.dataset.sn)});
+$('mapC').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest('[data-sn]');if(t){e.preventDefault();mapOpen(t.dataset.sn)}});
+$('mSeg').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b||b.dataset.mv===MPS.v)return;hap('sel');MPS.v=b.dataset.mv;LS.set('gifts.map',MPS);renderMap();window.scrollTo(0,0)});
+$('mMin').addEventListener('click',e=>{const b=e.target.closest('[data-mm]');if(!b||+b.dataset.mm===MPS.m)return;hap('sel');MPS.m=+b.dataset.mm;LS.set('gifts.map',MPS);renderMap()});
+$('mpX').onclick=()=>{mapSn=null;closeSheet()};
+addEventListener('resize',()=>{clearTimeout(mapRT);mapRT=setTimeout(renderMap,150)});
+
 function goTab(t){if(t!==tab)hap('sel');tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
 
 items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();fetchRate();cloudPull();cloudUI();
@@ -2669,6 +2751,51 @@ html.light .nav button{color:#8a8d94!important}html.light .nav button.on{color:v
 .pseg button{white-space:nowrap;flex:auto!important;padding:0 7px!important}.pso .pchip{padding:0 10px!important}
 .gsf .ptr{padding:7px 12px!important;min-height:0!important}.gsf .ptr b{font-size:15px!important}.ptr .pq em:empty,.ptr .pq em:has(u[style="width:0%"]){display:none}
 .pok button{flex:none;min-height:34px!important;padding:0 12px!important;font-size:13px!important;white-space:nowrap}
+</style>
+<style id="mapcss">
+/* карта колекцій */
+.mtb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.mtb .pseg{flex:1 1 168px;min-width:0}
+.mch{display:flex;gap:4px;flex:none;margin-left:auto}
+.mch .pchip{min-height:32px!important;padding:0 9px!important;font-size:12.5px!important;white-space:nowrap}
+.mmsg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:120px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--mut);font-size:14px;font-weight:600}
+.mmsg .pchip{color:var(--ink)!important}
+.mmap{position:relative;margin:0 -1.5px;user-select:none;-webkit-user-select:none}
+.mt{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:4px 5px;color:#fff;text-align:center;line-height:1.2;cursor:pointer;background:linear-gradient(165deg,#41495a,#343b48 55%,#2a303b);transition:filter .15s}
+.mt.z{background:linear-gradient(165deg,#41495a,#343b48 55%,#2a303b)}
+html.light .mt.z{background:linear-gradient(165deg,#8c97a8,#7a8597 55%,#6c7688)}
+.mt:active{filter:brightness(1.18)}
+.mt>span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt .mn{font-weight:700;opacity:.92}
+.mt .mf{font-weight:800;letter-spacing:-.01em}
+.mt .mf small{margin-left:.3em;font-size:.55em;font-weight:700;opacity:.7}
+.mt .mc{font-weight:700;opacity:.82}
+.mti{position:relative;flex:none;display:block;margin-bottom:4px;border-radius:24%;overflow:hidden;background:rgba(255,255,255,.12)}
+.mti img,.mav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mcl{display:grid;gap:6px}
+.mcr{display:grid;grid-template-columns:20px 36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px 9px 6px;border-radius:12px;background:var(--card);border:1px solid var(--line);cursor:pointer}
+.mcr:active{background:var(--card2)}
+.mrk{font-size:12px;font-weight:700;color:var(--mut);text-align:center}
+.mav{position:relative;flex:none;display:block;width:36px;height:36px;border-radius:9px;overflow:hidden;background:var(--card2)}
+.mnm{min-width:0}
+.mnm b{display:block;font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnm small,.mcv>small{display:block;margin-top:1px;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcv{text-align:right}
+.mcv b{display:block;font-size:16px;font-weight:800;white-space:nowrap;letter-spacing:-.01em}
+.mcv b small,.mpc b small,.mpg b small{font-size:.62em;font-weight:700;color:var(--mut)}
+.mcv>small.up,.mpg b.up{color:var(--up)}.mcv>small.dn,.mpg b.dn{color:var(--dn)}
+.mph{display:flex;align-items:center;gap:10px;min-width:0}
+.mph>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mph .mav{width:38px;height:38px;border-radius:10px}
+#mapSheet .shd{margin-bottom:12px}
+.mpc,.mpg>div{padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.mpc{margin-bottom:8px}
+.mpc span,.mpg span{display:block;font-size:12px;font-weight:600;color:var(--mut)}
+.mpc b{display:block;font-size:26px;font-weight:800;letter-spacing:-.01em}
+.mpg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mpg b{display:block;font-size:17px;font-weight:800;white-space:nowrap}
+@media(max-width:420px){.nav .ii{width:42px}.nav button{padding:2px 0}}
+@media (min-width:980px) and (orientation:landscape){.mcl{grid-template-columns:1fr 1fr;column-gap:12px}.nav .ii{width:24px}}
 </style>
 
 </body>
