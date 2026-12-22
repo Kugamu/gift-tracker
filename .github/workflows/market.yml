@@ -45,6 +45,7 @@ jobs:
           git show FETCH_HEAD:market.json > d/market.json
           git show FETCH_HEAD:alerts.json > d/alerts.json 2>/dev/null || rm -f d/alerts.json
           git show FETCH_HEAD:report.json > d/report.json 2>/dev/null || rm -f d/report.json
+          git show FETCH_HEAD:my.enc > d/my.enc 2>/dev/null || rm -f d/my.enc
       - run: node tools/market.mjs d/market.json
       - name: Сповіщення в Telegram
         env:
@@ -54,6 +55,14 @@ jobs:
           ALERT_TEST: ${{ inputs.test }}
           DRY: ${{ inputs.dry }}
         run: node tools/alerts.mjs d || true
+      # твої ордери й подарунки: дані зашифровані, у журнал не потрапляють
+      - name: Особисті сповіщення
+        if: ${{ !inputs.test && !inputs.dry && !inputs.pick }}
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          GS_KEY: ${{ secrets.GS_KEY }}
+        run: timeout 200 node tools/my.mjs d || echo "особиста перевірка не завершилась"
       - name: Добірка для оцінки
         if: ${{ inputs.pick }}
         env:
@@ -94,6 +103,7 @@ jobs:
             echo "== швидка перевірка, $(date -u +%H:%M:%S)"
             node tools/market.mjs d/market.json || { echo "дані не оновились"; continue; }
             timeout 200 node tools/alerts.mjs d || echo "перевірка не завершилась"
+            timeout 150 node tools/my.mjs d || echo "особиста перевірка не завершилась"
             bash tools/save.sh "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
             echo "== готово, $(date -u +%H:%M:%S)"
           done

@@ -12,7 +12,7 @@ const kyiv = (o, d = new Date()) => new Intl.DateTimeFormat('uk-UA', { timeZone:
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date()); // 2026-12-22
 let st = {}; try { st = JSON.parse(fs.readFileSync(DIR + '/report.json', 'utf8')); } catch (e) {}
 
-if (MODE === 'due') process.exit(FORCE || (st.day !== today && +kyiv({ hour: 'numeric', hour12: false }) >= HOUR) ? 0 : 1);
+if (MODE === 'due') process.exit(FORCE || (st.day !== today && +kyiv({ hour: 'numeric', hour12: false }) % 24 >= HOUR) ? 0 : 1);
 if (!DRY && (!BOT_TOKEN || !CHAT_ID)) { console.log('BOT_TOKEN/CHAT_ID не задані'); process.exit(0); }
 
 // 1) Portals: усі колекції одним запитом
@@ -74,9 +74,9 @@ if (!DRY) {
   if (!ok) process.exit(1);
   console.log('звіт надіслано');
 }
-// зберігаємо сьогоднішні флори для завтрашнього порівняння
+// зберігаємо сьогоднішні флори для завтрашнього порівняння; тест уночі не скасовує ранковий звіт
 if (!DRY) {
   st.h[today] = Object.fromEntries(rows.map(r => [r.sn, +r.floor.toFixed(2)]));
   for (const d of Object.keys(st.h).sort().slice(0, -7)) delete st.h[d];
-  fs.writeFileSync(DIR + '/report.json', JSON.stringify({ day: today, h: st.h }));
+  fs.writeFileSync(DIR + '/report.json', JSON.stringify({ day: +kyiv({ hour: 'numeric', hour12: false }) % 24 >= HOUR ? today : st.day, h: st.h }));
 }

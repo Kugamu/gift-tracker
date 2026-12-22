@@ -1,0 +1,102 @@
+// Особисті сповіщення: «твій ордер перебили» і «подарунок дійшов до цілі / подешевшав».
+// Аппка готує текст «#мої …», користувач надсилає його боту; тут він читається через getUpdates і лежить у d/my.enc.
+// Репозиторій публічний, тому my.enc зашифровано (AES-256-GCM, ключ виводиться з BOT_TOKEN), а в журнал не пишемо нічого особистого.
+import fs from 'node:fs';
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { nk } from './black.mjs';
+
+const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+const MKN = { mrkt: 'MRKT', portals: 'Portals' };
+
+const keyOf = (token, salt) => scryptSync(token, salt, 32);
+export function seal(obj, token) { const salt = randomBytes(16), iv = randomBytes(12), c = createCipheriv('aes-256-gcm', keyOf(token, salt), iv), b = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()]); return Buffer.concat([salt, iv, c.getAuthTag(), b]).toString('base64'); }
+export function unseal(s, token) { const b = Buffer.from(s, 'base64'), d = createDecipheriv('aes-256-gcm', keyOf(token, b.subarray(0, 16)), b.subarray(16, 28)); d.setAuthTag(b.subarray(28, 44)); return JSON.parse(Buffer.concat([d.update(b.subarray(44)), d.final()]).toString('utf8')); }
+
+// рядки: «ордер | колекція | mrkt | 160,01 | фон | модель» і «подарунок | назва | колекція | купив | ціль | фон»; null — це не наше повідомлення
+export function parseMy(text) {
+  const L = String(text || '').split('\n').map(x => x.trim()); if (!/^#мої\b|^#мої$/i.test(L[0]) && L[0].toLowerCase() !== '#мої') return null;
+  const o = [], g = [];
+  for (const l of L.slice(1)) {
+    const p = l.split('|').map(x => x.trim().slice(0, 60));
+    if (p[0] === 'ордер' && p[1] && MKN[p[2]] && num(p[3])) o.push({ c: p[1], mk: p[2], p: num(p[3]), b: p[4] || '', m: p[5] || '' });
+    else if (p[0] === 'подарунок' && p[1] && p[2] && num(p[3])) g.push({ n: p[1], c: p[2], buy: num(p[3]), t: num(p[4]), b: p[5] || '' });
+  }
+  return { o: o.slice(0, 20), g: g.slice(0, 40) };
+}
+const has = (l, v) => (l || []).some(x => nk(x?.name ?? x) === nk(v));
+// чужий ордер конкурує з моїм, якщо закриває всі подарунки, які закриває мій
+export const rival = (z, o) => z.market === o.mk && !(z.symbols || []).length && (!(z.models || []).length || o.m && has(z.models, o.m)) && (!(z.backdrops || []).length || o.b && has(z.backdrops, o.b));
+
+const ok = o => `${o.c}|${o.mk}|${o.p}|${o.b}|${o.m}`, gk = g => `${g.n}|${g.buy}|${g.t}`;
+// нові дані замінюють старі, але памʼять про вже надіслане лишається для незмінних рядків
+export function merge(st, d) {
+  const O = new Map((st.o || []).map(x => [ok(x), x])), G = new Map((st.g || []).map(x => [gk(x), x]));
+  return { ...st, o: d.o.map(x => O.get(ok(x)) || x), g: d.g.map(x => G.get(gk(x)) || x) };
+}
+// top — найкращий чужий ордер; повідомляємо один раз, доки мій знову не стане першим
+export function outbid(o, top) { if (!(top > 0)) return null; if (top <= o.p + .001) { o.s = 0; return null; } if (o.s) return null; o.s = 1; return `<b>Твой ордер перебили</b>\n${esc(o.c)}${o.m ? ', ' + esc(o.m) : ''}${o.b ? ', ' + esc(o.b) : ''}\n\nМаркет: <b>${MKN[o.mk]}</b>\nТвой: <b>${f2(o.p)} TON</b>\nЛучший: <b>${f2(top)} TON</b>`; }
+export function giftMsg(g, p, now) {
+  if (!(p > 0)) return null;
+  const line = `\n\nФлор${g.b ? ' на ' + esc(g.b) : ''}: <b>${f2(p)} TON</b>\nКупил: <b>${f2(g.buy)} TON</b>`;
+  if (!g.r || now - g.rt > 864e5 || p > g.r) { g.r = p; g.rt = now; }
+  if (g.t && p < g.t * .97) g.up = 0;
+  if (g.t && p >= g.t && !g.up) { g.up = 1; g.r = p; g.rt = now; return `<b>Подарок дошёл до цели</b>\n${esc(g.n)}${line}\nЦель: <b>${f2(g.t)} TON</b>`; }
+  if (p <= g.r * .92) { const was = g.r; g.r = p; g.rt = now; return `<b>Подарок резко подешевел</b>\n${esc(g.n)}${line}\nБыло: <b>${f2(was)} TON</b> (−${Math.round((1 - p / was) * 100)}%)`; }
+  return null;
+}
+
+async function main() {
+  const { tgSend } = await import('./tg.mjs');
+  const DIR = process.argv[2] || 'd', { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, LIGHT = process.env.LIGHT === 'true', FILE = DIR + '/my.enc';
+  if (!BOT_TOKEN || !CHAT_ID || process.env.DRY === 'true') return;
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), T0 = Date.now(), late = () => Date.now() - T0 > 100e3;
+  const gs = async p => { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(15000) }); await sleep(550); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+  let st = {};
+  if (fs.existsSync(FILE)) try { st = unseal(fs.readFileSync(FILE, 'utf8'), BOT_TOKEN); } catch (e) { console.log('мої: не розшифрувалось, починаю з порожнього'); }
+  const save = () => fs.writeFileSync(FILE, seal(st, BOT_TOKEN));
+  const say = async text => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }); await sleep(400); return r.ok; };
+
+  // 1) нові повідомлення; якщо в бота є вебхук, його повідомлення не чіпаємо
+  const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {});
+  if (!wh.ok || wh.json.result?.url) console.log('мої: повідомлення не читаю —', wh.ok ? 'у бота є вебхук' : 'Telegram не відповів');
+  else {
+    const u = await tgSend(BOT_TOKEN, 'getUpdates', { offset: (st.off || 0), timeout: 0, allowed_updates: ['message'] });
+    if (!u.ok) console.log('мої: getUpdates', u.status);
+    let got = null;
+    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const d = String(x.message?.chat?.id) === String(CHAT_ID) && parseMy(x.message.text); if (d) got = d; }
+    if (got) { st = merge(st, got); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); console.log('мої: дані оновлено'); }
+    if (u.json?.result?.length) save();
+  }
+  if (!GS_KEY || !(st.o?.length || st.g?.length)) return;
+
+  const out = [], api = c => encodeURIComponent(c.replace(/[^A-Za-z0-9]/g, ''));
+  // 2) ордери — щоразу
+  const by = {}; for (const o of st.o || []) (by[[o.c, o.m, o.b].join('|')] ||= []).push(o);
+  for (const L of Object.values(by)) {
+    if (late()) break;
+    const a = L[0], r = await gs(`history/orders?collection=${api(a.c)}${a.m ? '&model=' + encodeURIComponent(a.m) : ''}${a.b ? '&backdrop=' + encodeURIComponent(a.b) : ''}`);
+    if (!Array.isArray(r)) continue;
+    for (const o of L) { const was = o.s, t = outbid(o, Math.max(0, ...r.filter(z => rival(z, o)).map(z => +z.normalizedPrice || 0))); if (t) out.push([t, () => { o.s = was; }]); }
+  }
+  // 3) подарунки — лише на повній перевірці, раз на 15 хвилин
+  if (!LIGHT && st.g?.length) {
+    const F = {}; for (const mk of ['portals', 'mrkt']) { const r = await gs('history/floors?market=' + mk); for (const k in r || {}) if (+r[k] > 0) (F[nk(k)] ||= []).push(+r[k]); }
+    const memo = {};
+    for (const g of st.g) {
+      if (late()) break;
+      let p;
+      if (g.b) { // рідкісний фон: свій флор, з обох маркетів, інакше не порівнюємо
+        const k = g.c + '|' + g.b;
+        if (!(k in memo)) { const v = []; for (const mk of ['portals', 'mrkt']) { const r = await gs(`search/${mk}/${api(g.c)}?backdrops=${encodeURIComponent(g.b)}`); if (!Array.isArray(r)) { v.length = 0; break; } v.push(...r.filter(x => nk(x.backdropName) === nk(g.b)).map(x => +x.normalizedPrice).filter(x => x > 0)); } memo[k] = v.length ? Math.min(...v) : 0; }
+        p = memo[k];
+      } else p = (F[nk(g.c)] || []).length === 2 ? Math.min(...F[nk(g.c)]) : 0; // один маркет не відповів — порівняння було б хибним
+      const was = { ...g }, t = giftMsg(g, p, Date.now()); if (t) out.push([t, () => { for (const k of ['r', 'rt', 'up']) g[k] = was[k]; }]);
+    }
+  }
+  let sent = 0; for (const [t, undo] of out) (await say(t)) ? sent++ : undo();
+  save(); console.log('мої: сповіщень', sent, 'з', out.length);
+}
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();
