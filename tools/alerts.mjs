@@ -6,6 +6,7 @@ import { card, profit, f2 } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { maskRef } from './mask.mjs';
 import { tasteRef, niceNew } from './nice.mjs';
+import { valueNew, isTop } from './value.mjs';
 import { goldNames, goldLots, goldNew } from './gold.mjs';
 import { nk, isBlack, heat, blackRef, heatFactors, backtest, lotLink } from './black.mjs';
 
@@ -120,18 +121,28 @@ if (GS_KEY && load) {
   }
 }
 
-// 5) новий «гарний» лот на чорному фоні — за смаком користувача, навіть якщо заробітку немає (це чесно пишемо)
+// 5) новий лот із цінною моделлю на чорному фоні: рейтинг Satellite середній або вищий; топ-5 моделей колекції картка позначає
+if (GS_KEY && load && blackAll.length) {
+  st.nice ||= {}; const v = valueNew(st.nice, blackAll, load, now, LIGHT ? 4 : 8, new Set(msgs.filter(m => m.x).map(m => m.x.slug))), ref = DD && tasteRef(DD);
+  console.log('цінні моделі: нових', v.fresh.length, '· топ-5', v.fresh.filter(z => isTop(z.h)).length, '· чекають', v.left);
+  for (const { c, mk, x, p, h } of v.fresh) {
+    console.log('цінний', c, '|', x.modelName, '|', x.backdropName, '|', mk, p, 'місце', h.place + '/' + h.of, 'рейтинг', h.n + '/' + h.avg.toFixed(1));
+    const r = ref && ref(c, x.modelName, x.backdropName); msgs.push(lotMsg({ c, ref: r ? { p: r.p, own: r.own >= 3, n: r.own } : null, h }, x));
+  }
+}
+
+// 6) новий «гарний» лот на чорному фоні — за смаком користувача, навіть якщо заробітку немає (це чесно пишемо)
 if (GS_KEY && load && DD && blackAll.length) {
   st.nice ||= {}; const had = Object.keys(st.nice.known || {}).length, fresh = niceNew(st.nice, blackAll, tasteRef(DD), load, now), sent = new Set(msgs.filter(m => m.x).map(m => m.x.slug));
   console.log('гарні на чорному: лотів', blackAll.length, '· відомих груп', had, '· нових гарних', fresh.length);
   for (const { c, mk, x, p, h, r } of fresh) {
     const pr = r.p * (1 - FEE) - p; console.log('гарний', c, '|', x.modelName, '|', x.backdropName, '|', mk, p, '→', r.p, 'ажіотаж', h.n + '/' + h.avg.toFixed(1));
     if (sent.has(x.slug)) continue; // про нього вже є інше повідомлення
-    msgs.push(lotMsg({ c, ref: { p: r.p, own: r.own >= 3, n: r.own }, h }, x));
+    delete st.nice.wait?.[x.slug]; msgs.push(lotMsg({ c, ref: { p: r.p, own: r.own >= 3, n: r.own }, h }, x));
   }
 }
 
-// 6) звичайні дешеві лоти — вимкнено 19.12: оцінюючи добірку, користувач відкинув усі лоти не на чорному фоні («нічого такого немає»)
+// 7) звичайні дешеві лоти — вимкнено 19.12: оцінюючи добірку, користувач відкинув усі лоти не на чорному фоні («нічого такого немає»)
 const PLAIN = false;
 if (GS_KEY && PLAIN) {
   const liq = S.cols.filter(c => c.p >= 50 && c.p <= 500 && c.n24 >= 8).slice(0, 10);
@@ -168,7 +179,7 @@ if (GS_KEY && PLAIN) {
 for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
 
 // перевірка без відправки: як виглядали б справжні лоти
-if (DRY) for (const { c, x } of [...new Map(blackAll.map(z => [z.c, z])).values()].slice(0, 3)) { const t = tasteRef(DD)(c, x.modelName, x.backdropName); console.log('— приклад:\n' + card(await lotData(lotMsg({ c, ref: t && { p: t.p, own: t.own >= 3, n: t.own }, h: heat(load, c, x.modelName) }, x)))); }
+if (DRY) for (const { c, x } of [...new Map(blackAll.filter(z => isTop(heat(load, z.c, z.x.modelName))).map(z => [z.c, z])).values()].slice(0, 3)) { const t = tasteRef(DD)(c, x.modelName, x.backdropName); console.log('— приклад:\n' + card(await lotData(lotMsg({ c, ref: t && { p: t.p, own: t.own >= 3, n: t.own }, h: heat(load, c, x.modelName) }, x)))); }
 const tg = (method, body) => tgSend(BOT_TOKEN, method, { chat_id: CHAT_ID, ...body });
 for (const m of msgs) {
   const lot = !!m.x, d = lot ? await lotData(m) : null, text = lot ? card(d) : m.html || m;
