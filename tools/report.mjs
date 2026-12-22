@@ -1,7 +1,7 @@
 // Ранковий звіт: раз на день після 08:00 за Києвом надсилає дві картинки — карту і картки подарунків з флором від 40 TON.
 // node tools/report.mjs d due — лише перевірка, чи пора (код 0 — пора, 1 — ні); node tools/report.mjs d — зібрати і надіслати.
-// Дані: флор, кількість — публічний список колекцій Portals (1 запит) + найдешевший лот MRKT через Gift Satellite (1 запит на колекцію); кількість — supply.json.
-// d/report.json: {day — коли надіслано, h: {дата: {колекція: флор}} за 7 днів}. Зміна за добу — від останнього дня до сьогодні. Цей файл читає й аппка (розділ «Карта»).
+// Дані: флор, кількість — публічний список колекцій Portals (1 запит) + флори MRKT через Gift Satellite (1 запит); кількість — supply.json.
+// d/report.json: {day — коли надіслано, h: {дата: {колекція: флор}} за 7 днів}. Зміна за добу — зі stats.json. Цей файл читає й аппка (розділ «Карта»).
 import fs from 'node:fs';
 import { mapHtml, cardsHtml } from './report-html.mjs';
 
@@ -21,23 +21,23 @@ const SU = JSON.parse(fs.readFileSync(new URL('../supply.json', import.meta.url)
 let rows = P.filter(c => !c.is_premarket && +c.floor_price > 0).map(c => ({ name: c.name, sn: c.short_name, pf: +c.floor_price, sup: SU[c.short_name] || c.supply || 0 }))
   .filter(r => r.sup > 0 && r.pf >= MIN * .7); // з запасом: на MRKT флор може бути нижчим, але не набагато
 
-// 2) MRKT: найдешевший лот кожної кандидатки (видача відсортована від найдешевших)
-const gs = async p => { for (let i = 0; i < 2; i++) { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); if (r.status !== 429) return null; } catch (e) {} await sleep(3000); } return null; };
+// 2) MRKT: флори всіх колекцій одним запитом
+const key = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
+const gs = async p => { let why = ''; for (let i = 0; i < 3; i++) { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); why = r.status; } catch (e) { why = e.name; } await sleep(4000); } console.log('MRKT не відповів:', why); return null; };
 let mk = 0, mok = 0;
+const MF = {}, raw = GS_KEY ? await gs('history/floors?market=mrkt') : null;
+if (raw) for (const [k, v] of Object.entries(raw)) if (+v > 0) MF[key(k)] = +v;
 for (const r of rows) {
-  r.floor = r.pf;
-  if (!GS_KEY) continue;
-  const l = await gs('search/mrkt/' + encodeURIComponent(r.name.replace(/[^A-Za-z0-9]/g, '')));
-  if (Array.isArray(l) && l.length) mok++;
-  const m = Array.isArray(l) ? Math.min(...l.map(x => +x.normalizedPrice).filter(p => p > 0)) : Infinity;
-  if (m < r.floor) { r.floor = m; mk++; }
-  await sleep(700);
+  r.floor = r.pf; const m = MF[key(r.name)];
+  if (m) { mok++; if (m < r.floor) { r.floor = m; mk++; } }
 }
 rows = rows.filter(r => r.floor >= MIN).sort((a, b) => b.floor - a.floor);
 st.h ||= st.f && st.day ? { [st.day]: st.f } : {}; delete st.f;
 const prevDay = Object.keys(st.h).filter(d => d < today).sort().pop(), prev = st.h[prevDay] || {};
-for (const r of rows) { r.cap = r.floor * r.sup; const o = prev[r.sn]; r.ch = o ? (r.floor / o - 1) * 100 : null; }
-console.log('колекцій від', MIN, 'TON:', rows.length, '· відповідей MRKT:', mok, '· дешевше на MRKT:', mk, '· порівнюю з:', prevDay || 'немає');
+// зміна за добу — середня ціна продажів з нашої статистики (stats.json); якщо її немає — флор учора
+const TR = {}; try { for (const c of JSON.parse(fs.readFileSync(DIR + '/stats.json', 'utf8')).cols) if (c.tr != null) TR[key(c.c)] = c.tr; } catch (e) {}
+for (const r of rows) { r.cap = r.floor * r.sup; const o = prev[r.sn], t = TR[key(r.name)]; r.ch = t != null ? t : o ? (r.floor / o - 1) * 100 : null; }
+console.log('колекцій від', MIN, 'TON:', rows.length, '· відповідей MRKT:', mok, '· дешевше на MRKT:', mk, '· зі зміною за добу:', rows.filter(r => r.ch != null).length);
 if (rows.length < 5) { console.log('замало даних — звіт не надсилаю'); process.exit(1); }
 
 // 3) Іконки — вбудовуємо в сторінку, щоб скріншот не залежав від завантаження

@@ -41,8 +41,8 @@ function squarify(items, x, y, w, h, out) {
   else { const rh = h * frac; let xx = x; for (const r of row) { const rw = w * r.v / rs; out.push({ ...r, x: xx, y, w: rw, h: rh }); xx += rw; } squarify(items.slice(i), x, y + rh, w, h - rh, out); }
 }
 const tint = c => {
-  if (c == null || Math.abs(c) < .2) return ['#262c40', '#1d2233'];
-  const k = Math.min(1, Math.abs(c) / 4), L = 20 + 17 * k;
+  if (c == null || Math.abs(c) < .05) return ['#262c40', '#1d2233'];
+  const k = Math.sqrt(Math.min(1, Math.abs(c) / 6)), L = 20 + 17 * k;
   return c > 0 ? [`hsl(152 58% ${L + 5}%)`, `hsl(156 62% ${L - 3}%)`] : [`hsl(350 62% ${L + 6}%)`, `hsl(346 60% ${L - 2}%)`];
 };
 export function mapHtml(rows, date) {
@@ -51,15 +51,15 @@ export function mapHtml(rows, date) {
   const tiles = tm.map(r => {
     const w = r.w - G, h = r.h - G, s = Math.min(w, h), [c1, c2] = tint(r.ch), inner = w - 20;
     const fit = (want, text, k) => Math.max(11, Math.min(want, inner / (String(text).length * k)));
-    const F = fl(r.floor), z = Math.min(1.45, s / 150, h / 205);
+    const F = pct(r.ch) || fl(r.floor), T = r.ch == null ? '' : fl(r.floor) + ' TON', z = Math.min(1.45, s / 150, h / 205);
     let body;
     if (h >= 150 && w >= 130) { // велика: іконка, назва, флор, зміна і кап
       const ic = Math.round(Math.min(92, s * .34, h * .27));
-      body = `${r.icon ? `<img src="${r.icon}" style="width:${ic}px;height:${ic}px">` : ''}<div class="n" style="font-size:${fit(23 * z, r.name, .56)}px">${esc(r.name)}</div><div class="f" style="font-size:${fit(44 * z, F, .66)}px">${F}</div><div class="s" style="font-size:${fit(19 * z, pct(r.ch) + ' · ' + big(r.cap), .55)}px">${pct(r.ch)} · ${big(r.cap)}</div>`;
+      body = `${r.icon ? `<img src="${r.icon}" style="width:${ic}px;height:${ic}px">` : ''}<div class="n" style="font-size:${fit(23 * z, r.name, .56)}px">${esc(r.name)}</div><div class="f" style="font-size:${fit(44 * z, F, .66)}px">${F}</div><div class="s" style="font-size:${fit(19 * z, T, .6)}px">${T}</div>`;
     } else if (h >= 92) { // середня: маленька іконка, назва, флор, зміна
       const ic = Math.round(Math.min(44, h * .3));
-      body = `${r.icon && h >= 112 ? `<img src="${r.icon}" style="width:${ic}px;height:${ic}px">` : ''}<div class="n" style="font-size:${fit(17, r.name, .56)}px">${esc(r.name)}</div><div class="f" style="font-size:${fit(30, F, .66)}px">${F}</div><div class="s" style="font-size:${fit(15, pct(r.ch), .55)}px">${pct(r.ch)}</div>`;
-    } else { // маленька: назва і флор
+      body = `${r.icon && h >= 112 ? `<img src="${r.icon}" style="width:${ic}px;height:${ic}px">` : ''}<div class="n" style="font-size:${fit(17, r.name, .56)}px">${esc(r.name)}</div><div class="f" style="font-size:${fit(30, F, .66)}px">${F}</div><div class="s" style="font-size:${fit(15, T, .6)}px">${T}</div>`;
+    } else { // маленька: назва і зміна
       body = `<div class="n" style="font-size:${fit(14, r.name, .56)}px">${esc(r.name)}</div><div class="f" style="font-size:${fit(Math.min(26, h * .36), F, .66)}px">${F}</div>`;
     }
     return `<div class="b" style="left:${r.x + G / 2}px;top:${r.y + G / 2}px;width:${w}px;height:${h}px;background:linear-gradient(165deg,${c1},${c2})">${body}</div>`;
