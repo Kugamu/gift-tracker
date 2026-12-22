@@ -434,7 +434,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v83</p>
+<p class="ver">Подарунки · v84</p>
 </section>
 </main>
 
@@ -1170,7 +1170,7 @@ const RU_P=[
 ["Світла","Светлая"],
 ["Темна","Тёмная"],
 ["вище флору","выше флора"],
-["Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш: комісію 2% і вивід з маркету (MRKT 0,55, Portals 0,6) уже враховано.","Покупаешь на маркете, где флор ниже всего, и сразу продаёшь в самый дорогой ордер. Справа — сколько заработаешь: комиссия 2% и вывод с маркета (MRKT 0,55, Portals 0,6) уже учтены."],
+["Стаєш ордером і продаєш під флор там, де вигідніше. Комісію й вивід уже враховано.","Становишься ордером и продаёшь под флор там, где выгоднее. Комиссия и вывод уже учтены."],["Ордер → продаж","Ордер → продажа"],["Ордер на","Ордер на"],["продати на","продать на"],
 ["Де купити → продати","Где купить → продать"],
 ["Продати","Продать"],
 ["Для «Різниці» встав ключ Gift Satellite","Для «Разницы» вставь ключ Gift Satellite"],
@@ -1566,19 +1566,22 @@ async function gsFetch(id){let st=0,v=null;const c=(PM.cols||[]).find(x=>x.id===
   PM.ord[id]={ld:false,gs:ok||old.gs,at:ok?Date.now():0,v:v||old.v||null,why:null,st,saved:ok?Date.now():old.saved||0,fail,next:ok?0:Date.now()+Math.min(8000,1200*fail)};pmKeep();
   if(GS.bad){pmQ=[];for(const k in PM.ord)PM.ord[k].ld=false;if(tab==='mkt')renderMkt();return}
   const e=document.getElementById('po-'+id);if(e)e.innerHTML=pmOrdHTML(id);{const f=document.getElementById('pf-'+id);if(c.id&&f)f.innerHTML=pmPfHTML(c)}if(id===pmSid)pmSheetUpd()}
-/* різниця між маркетами: купити за найменшим флором, продати в найкращий ордер */
-function gsArb(c){if(!gstok())return null;const k=nk(c.sn);let fb=null;
-  for(const m of GSM){const v=GS.f[m]&&GS.f[m][k];if(v&&(!fb||v<fb.p))fb={m,p:v}}
-  if(c.fl&&(!fb||c.fl<fb.p))fb={m:'portals',p:c.fl};
-  let ob=null;const o=PM.ord[c.id];
-  const fromGS=o&&o.v&&(o.v.length?!!o.v[0].mk:!!o.gs);
-  if(fromGS){if(o.v.length)ob={m:o.v[0].mk,p:o.v[0].p}}
-  else{if(o&&o.v&&o.v.length)ob={m:'portals',p:o.v[0].p};const g=GS.o[k];if(g)for(const m in g)if(!ob||g[m]>ob.p)ob={m,p:g[m]}}
-  if(!fb||!ob)return null;const wd=fb.m!==ob.m?(WDF[fb.m]||0):0;return {fb,ob,wd,pr:fl2(ob.p*(1-FEE())-fb.p-wd)}}
+/* різниця: 1) одразу — купити по флору й віддати в ордер (якщо це плюс); 2) стати ордером над найкращим і виставити під флор. Вивід рахуємо, коли маркети різні */
+function gsArb(c){if(!gstok())return null;const k=nk(c.sn),F={},B={};
+  for(const m in WDF){const v=GS.f[m]&&GS.f[m][k];if(v)F[m]=v}
+  if(c.fl)F.portals=c.fl;
+  const o=PM.ord[c.id],g=GS.o[k]||{},add=(m,p)=>{if(WDF[m]&&p>0&&!(B[m]>=p))B[m]=p};
+  if(o&&o.v&&(o.v.length?!!o.v[0].mk:!!o.gs))o.v.forEach(x=>add(x.mk,x.p));
+  else{if(o&&o.v&&o.v.length)add('portals',o.v[0].p);for(const m in g)add(m,g[m])}
+  let ins=null,ord=null;
+  for(const a in F)for(const b in B){const wd=a!==b?WDF[a]:0,pr=fl2(B[b]*(1-FEE())-F[a]-wd);if(pr>0&&(!ins||pr>ins.pr))ins={ins:true,fb:{m:a,p:F[a]},ob:{m:b,p:B[b]},wd,pr}}
+  for(const a in B)for(const b in F){if(F[a]&&B[a]+STEP>=F[a])continue; /* ордер не нижчий за флор цього маркету — це вже покупка */
+    const r=botCalc(B[a],F[b]),wd=a!==b?WDF[a]:0,pr=fl2(r.q.Pr-wd);if(!ord||pr>ord.pr)ord={ins:false,fb:{m:a,p:r.O},ob:{m:b,p:r.q.L},wd,pr}}
+  return ins||ord}
 function gsFloorsHTML(c){if(!gstok())return '';const k=nk(c.sn),R=GSM.map(m=>({m,p:GS.f[m]&&GS.f[m][k]})).filter(x=>x.p);if(!R.length)return '';
   const mn=Math.min(...R.map(x=>x.p)),a=gsArb(c);
   return `<div class="gsf"><div class="pth"><span>Маркет</span><span>Флор</span></div>${R.sort((x,y)=>x.p-y.p).map(x=>`<div class="ptr${x.p===mn?' top':''}"><span>${MKN[x.m]}</span><b>${fTn(x.p)} <small>TON</small></b></div>`).join('')}</div>`
-   +(a?`<div class="gsa ${a.pr>0?'up':'dn'}">Купити на ${MKN[a.fb.m]} за ${fTn(a.fb.p)} → продати в ордер ${MKN[a.ob.m]||a.ob.m} за ${fTn(a.ob.p)}: <b>${a.pr>0?'+':'−'}${fTn(Math.abs(a.pr))} TON</b>${a.wd?' <small>(вже мінус вивід '+fTn(a.wd)+')</small>':''}</div>`:'')}
+   +(a&&a.pr>0?`<div class="gsa up">${a.ins?'Купити на':'Ордер на'} ${MKN[a.fb.m]} за ${fTn(a.fb.p)} → ${a.ins?'продати в ордер':'продати на'} ${MKN[a.ob.m]} за ${fTn(a.ob.p)}: <b>+${fTn(a.pr)} TON</b>${a.wd?' <small>(вже мінус вивід '+fTn(a.wd)+')</small>':''}</div>`:'')}
 function gsFormHTML(){const g=gstok();return `<div class="pauth card">
 <b>Ключ Gift Satellite</b>
 <p>Постійний ключ — вставляєш один раз. Дає ордери Portals і MRKT та флори всіх маркетів. Зберігається лише на цьому телефоні й надсилається тільки на gift-satellite.dev.</p>
@@ -1864,11 +1867,11 @@ async function pmFetch(id){if(gstok()&&!GS.bad)return gsFetch(id);let st=0,v=nul
   const c=document.getElementById('po-'+id);if(c)c.innerHTML=pmOrdHTML(id);{const cc=(PM.cols||[]).find(x=>x.id===id),f=document.getElementById('pf-'+id);if(cc&&f)f.innerHTML=pmPfHTML(cc)}if(id===pmSid)pmSheetUpd()}
 
 function pmFlip(c){const o=PM.ord[c.id];if(!c.fl||!o||!o.v||!o.v.length)return null;return botCalc(o.v[0].p,c.fl)}
-function pmPfHTML(c){if(PSO.s==='df'&&gstok()){const a=gsArb(c);if(a)return `<b class="arbp ${a.pr>0?'up':'dn'}">${a.pr>0?'+':'−'}${fTn(Math.abs(a.pr))}</b><small class="arbt">TON</small>`}
+function pmPfHTML(c){if(PSO.s==='df'&&gstok()){const a=gsArb(c);if(a)return a.pr>0?`<b class="arbp up">+${fTn(a.pr)}</b><small class="arbt">TON</small>`:'<b class="arbp">—</b>'}
   const f=c.fl?fTn(c.fl):'—',r=pmFlip(c);
   return '<span class="pfv">'+f+pmArrow(c)+'</span>'+(r?`<small class="pp ${r.q.Pr>0?'up':'dn'}">${r.q.Pr>0?'+'+fTn(r.q.Pr):'−'}</small>`:'')}
 function pmOrdHTML(id){
-  if(PSO.s==='df'&&gstok()){const c=(PM.cols||[]).find(x=>x.id===id),a=c&&gsArb(c);if(a)return `<span class="arb"><em>Купити</em><i>${MKN[a.fb.m]}</i><b>${fTn(a.fb.p)}</b></span><span class="arb s"><em>Продати</em><i>${MKN[a.ob.m]||a.ob.m}</i><b>${fTn(a.ob.p)}</b></span>`}
+  if(PSO.s==='df'&&gstok()){const c=(PM.cols||[]).find(x=>x.id===id),a=c&&gsArb(c);if(a)return `<span class="arb"><em>${a.ins?'Купити':'Ордер'}</em><i>${MKN[a.fb.m]}</i><b>${fTn(a.fb.p)}</b></span><span class="arb s"><em>Продати</em><i>${MKN[a.ob.m]||a.ob.m}</i><b>${fTn(a.ob.p)}</b></span>`}
   if(!ordOn()&&!(PM.ord[id]&&PM.ord[id].v))return '<span class="pz">—</span>';
   const o=PM.ord[id];
   if(!o||!o.v&&o.ld)return '<span class="pz">…</span>';
@@ -1899,8 +1902,8 @@ function pmAuthHTML(){const t=ptok(),g=gstok();
 var SUP=LS.get('gifts.sup',{});fetch('supply.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.total){SUP=j.total;LS.set('gifts.sup',SUP);if(tab==='mkt')pmRows();if(openS==='pmSheet')pmSheetUpd()}}).catch(()=>{});
 var PSO=LS.get('gifts.pso',{s:'vol',p:false}),pmHide=LS.get('gifts.phide',[]),pmShowHid=false,PH=LS.get('gifts.ph',{});
 function pmOwn(){const own={};items.forEach(g=>{if(!g.sold&&(g.slug||g.col)){const k=g.col||snOf(g.slug);own[k]=(own[k]||0)+1}});return own}
-function pmSoUI(){const DF=PSO.s==='df'&&!!gstok(),PR=PSO.s==='pr';{const hd=document.querySelector('.phd');if(hd){hd.classList.toggle('df',DF);$('plist').classList.toggle('df',DF);[[hd.children[1],DF?'Де купити → продати':'Ордери'],[hd.children[2],DF?'Заробиш':'Флор']].forEach(([el,t])=>{if(el&&el.dataset.t!==t){el.dataset.t=t;el.textContent=t}})}}
-  const hint=!ordOn()?'Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.':DF?'Купуєш на маркеті, де флор найнижчий, і одразу продаєш у найдорожчий ордер. Справа — скільки заробиш: комісію 2% і вивід з маркету (MRKT 0,55, Portals 0,6) уже враховано.':PR?'Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.':'Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.';
+function pmSoUI(){const DF=PSO.s==='df'&&!!gstok(),PR=PSO.s==='pr';{const hd=document.querySelector('.phd');if(hd){hd.classList.toggle('df',DF);$('plist').classList.toggle('df',DF);[[hd.children[1],DF?'Ордер → продаж':'Ордери'],[hd.children[2],DF?'Заробиш':'Флор']].forEach(([el,t])=>{if(el&&el.dataset.t!==t){el.dataset.t=t;el.textContent=t}})}}
+  const hint=!ordOn()?'Зараз видно лише флори Portals. Натисни «Увімкнути ордери» вгорі — з’являться ордери й різниця між маркетами.':DF?'Стаєш ордером і продаєш під флор там, де вигідніше. Комісію й вивід уже враховано.':PR?'Став ордер трохи вище найкращого, а потім виставляй під флор. Справа — скільки заробиш.':'Натисни на колекцію — побачиш ордери, флори всіх маркетів і розрахунок.';
   $('pso').innerHTML=pmShowHid?'':`<div class="pseg"><button type="button" data-ps="vol" class="${PSO.s==='pr'||PSO.s==='df'&&gstok()?'':'on'}">Топ</button><button type="button" data-ps="pr" class="${PSO.s==='pr'?'on':''}">Вигідні</button><button type="button" data-ps="df" class="${DF?'on':''}">Різниця</button></div><div class="pchips"><button type="button" class="pchip${PSO.p?' on':''}" data-pp="1">Тільки +</button><button type="button" class="pchip${PSO.m?' on':''}" data-pm="1">Мої</button></div>${hint?`<p class="phint">${hint}</p>`:''}`}
 function pmRowHTML(c,own){return `<div class="pr${pmHide.includes(c.sn)?' hid':''}" data-pid="${esc(c.id)}"><div class="pg"><span class="pav">${esc(ini(c.name))}<img src="https://nft.fragment.com/gift/${esc(c.sn)}-1.small.jpg" data-alt="${esc(c.ph)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt='';this.className='png'}else this.remove()"></span><span class="pn"><span class="pnm">${esc(c.name)}</span>${SUP[c.sn]?`<em class="psup">${SUP[c.sn].toLocaleString(LOC)} шт.</em>`:''}${own[c.sn]?`<small>у тебе ${own[c.sn]}</small>`:''}</span></div><div class="po" id="po-${esc(c.id)}">${pmOrdHTML(c.id)}</div><div class="pf" id="pf-${esc(c.id)}">${pmPfHTML(c)}</div></div>`}
 function pmRows(){
@@ -1911,7 +1914,7 @@ function pmRows(){
   let A=PM.cols.filter(c=>(!q||c.name.toLowerCase().includes(q)||c.sn.includes(qq))&&(pmShowHid?pmHide.includes(c.sn):!pmHide.includes(c.sn))&&(!PSO.m||own[c.sn]));
   const DF=PSO.s==='df'&&!!gstok(),pr=c=>{if(DF){const a=gsArb(c);return a?a.pr:null}const r=pmFlip(c);return r?r.q.Pr:null};
   let main=A,rest=[];
-  if(!pmShowHid&&(PSO.s==='pr'||DF||PSO.p)){const K=[],U=[];A.forEach(c=>{const p=pr(c);if(p===null)U.push(c);else if(!PSO.p||p>0)K.push({c,p})});
+  if(!pmShowHid&&(PSO.s==='pr'||DF||PSO.p)){const K=[],U=[];A.forEach(c=>{const p=pr(c);if(p===null)U.push(c);else if(p>0||!PSO.p&&(!DF||q))K.push({c,p})});
     if(PSO.s==='pr'||DF)K.sort((a,b)=>b.p-a.p);else K.sort((a,b)=>(own[b.c.sn]?1:0)-(own[a.c.sn]?1:0)||b.c.vol-a.c.vol);
     main=K.map(x=>x.c);rest=U.sort((a,b)=>b.vol-a.vol)}
   else main=A.slice().sort((a,b)=>(own[b.sn]?1:0)-(own[a.sn]?1:0)||b.vol-a.vol);
