@@ -7,6 +7,7 @@ import { tgSend } from './tg.mjs';
 import { card, profit } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { nk, isBlack, heat, lotLink } from './black.mjs';
+import { monoOf, monoFit } from './cfg.mjs';
 import { salesByModel, refAt, gain, LO, HI } from './deals-ref.mjs';
 
 const [, , DIR = 'd', OUT = 'd2'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true';
@@ -18,9 +19,11 @@ let asks = 0, busy = 0, pause = 1600; // пауза сама росте, кол�
 const gs = async (p, body) => { for (let i = 0; i < 2; i++) { asks++; try { const r = await fetch('https://gift-satellite.dev/api/' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Token ' + GS_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (r.ok) { pause = Math.max(1600, pause * .96); return await r.json(); } if (r.status !== 429) return null; busy++; pause = Math.min(5000, pause * 1.7); } catch (e) {} await sleep(8000); } return null; };
 const MKN = { mrkt: 'MRKT', portals: 'Portals' }, run = (f, ...a) => { try { console.log(execFileSync('node', ['tools/' + f, ...a], { encoding: 'utf8', timeout: 90000 }).split('\n').filter(x => /кити|сітка|додано/.test(x)).join('\n')); } catch (e) { console.log(f, 'не вдалося'); } };
 
-let D, M, T, load = null, fed = 0;
+let D, M, T, load = null, fed = 0, lim = monoOf(st.cfg);
+// відсоток для монохрому користувач міняє повідомленням боту (my.mjs → cfg.json у гілці data); не прочиталось — лишаємо попередній
+const readCfg = () => { const git = (...a) => execFileSync('git', a, { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] }); try { git('fetch', '-q', '--depth=1', 'origin', 'data'); if (git('ls-tree', '--name-only', 'FETCH_HEAD').split('\n').includes('cfg.json')) st.cfg = JSON.parse(git('show', 'FETCH_HEAD:cfg.json')); } catch (e) { console.log('налаштування не прочитались'); } lim = monoOf(st.cfg); console.log('монохром: поріг', lim); };
 async function refresh() { // раз на 5 хвилин — свіжі продажі, канал китів і сітка
-  if (T && Date.now() - fed < 5 * 6e4) return; fed = Date.now();
+  if (T && Date.now() - fed < 5 * 6e4) return; fed = Date.now(); readCfg();
   run('market.mjs', DIR + '/market.json'); run('whales.mjs', OUT + '/whales.json'); run('grid.mjs', DIR + '/market.json', OUT + '/whales.json', OUT + '/grid.json');
   D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); M = salesByModel(D); load ||= await gs('filters-load');
   const now = Date.now() / 6e4, name = Object.fromEntries(D.mods.map(m => [nk(m), m])), col = Object.fromEntries(D.cols.map(c => [nk(c), c])); T = {};
@@ -31,7 +34,7 @@ async function refresh() { // раз на 5 хвилин — свіжі прод
 const MONO = JSON.parse(fs.readFileSync(new URL('../mono.json', import.meta.url), 'utf8')), MLO = 50, MHI = 500, MPER = 6; // MPER — колекцій за коло
 let mt = st.mt || 0;
 async function mono() {
-  const cs = Object.keys(MONO), out = []; let lots = 0;
+  const cs = Object.keys(MONO), out = []; let lots = 0; if (lim === 'off') return out;
   for (let i = 0; i < (DRY ? 12 : MPER); i++) {
     const c = cs[mt++ % cs.length], M1 = MONO[c], nm = Object.keys(load || {}).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, ''), names = Object.keys(M1), bds = [...new Set(Object.values(M1).flat())];
     for (const mk of ['portals', 'mrkt']) {
@@ -39,7 +42,7 @@ async function mono() {
       const known = st.known['mono|' + nk(c) + '|' + mk];
       for (const x of r) {
         const p = +x?.normalizedPrice, k = names.find(n => nk(n) === nk(x?.modelName)); if (!x?.slug || !(p > 0) || !k || !M1[k].some(b => nk(b) === nk(x.backdropName))) continue; lots++;
-        const was = st.mono[x.slug]; st.mono[x.slug] = Date.now(); if (!DRY && (was || !known) || p < MLO || p > MHI || st.sent[x.slug]) continue; out.push({ c, x: { ...x, market: x.market || mk, p } });
+        const was = st.mono[x.slug], old = st.sent[x.slug]; st.mono[x.slug] = { t: Date.now(), p }; if (!DRY && (was ? p >= was.p * .98 : !known) || p < MLO || p > MHI || (old && p > old.p * .95)) continue; // новий або подешевшав out.push({ c, x: { ...x, market: x.market || mk, p } });
       }
       st.known['mono|' + nk(c) + '|' + mk] = 1;
     }
@@ -65,18 +68,18 @@ async function pass() {
     }
     for (const mk of done) for (const k of Object.keys(m)) st.known[nk(c) + '|' + k + '|' + mk] = 1;
   }
-  for (const { c, x } of await mono()) { if (hits.some(z => z.x.slug === x.slug)) { hits.find(z => z.x.slug === x.slug).mono = true; continue; } const q = refAt(M[nk(c) + '|' + nk(x.modelName)], Date.now() / 6e4); // звичайна ціна моделі на будь-якому фоні
-    if (q && x.p > q.p * 1.4) continue; // моно продають зазвичай на 14–23% дорожче; у 2–5 разів дорожчі — шум
-   hits.push({ c, x, ref: q, h: heat(load, c, x.modelName), g: q ? gain(x.p, q) : 0, good: false, mono: true }); }
+  for (const { c, x } of await mono()) { if (hits.some(z => z.x.slug === x.slug)) { const z = hits.find(z => z.x.slug === x.slug); z.mono = monoFit(x.p, z.ref, 1e9); continue; } const q = refAt(M[nk(c) + '|' + nk(x.modelName)], Date.now() / 6e4); // звичайна ціна моделі на будь-якому фоні
+    const v = monoFit(x.p, q, lim); if (v == null) continue;
+    hits.push({ c, x, ref: q, h: heat(load, c, x.modelName), g: q ? gain(x.p, q) : 0, good: false, mono: v }); }
   hits.sort((a, b) => b.good - a.good || b.g / b.x.p - a.g / a.x.p);
   console.log(`коло ${Math.round((Date.now() - t0) / 1000)} с · лотів ${lots} · нових ${fresh} · вигідних ${hits.filter(z => z.good).length} · цікавих ${hits.filter(z => !z.good).length} · без відповіді ${bad} · запитів ${asks} · «забагато запитів» ${busy}`);
   let sent = 0;
   for (const z of hits) {
-    const { c, x, ref, h, good, mono } = z; console.log(good ? 'вигідний' : mono ? 'монохром' : 'цікавий', c, '|', x.modelName, '|', x.backdropName, '|', x.market, x.p, '→', ref?.p, `(${ref?.n} продажів)`, z.g.toFixed(1)); if (sent >= 4) { if (mono) delete st.mono[x.slug]; continue; } // не вмістився — надішлемо, коли знову дійде черга до колекції
+    const { c, x, ref, h, good, mono } = z; console.log(good ? 'вигідний' : mono != null ? 'монохром' : 'цікавий', c, '|', x.modelName, '|', x.backdropName, '|', x.market, x.p, '→', ref?.p, `(${ref?.n} продажів)`, z.g.toFixed(1)); if (sent >= 4) { if (mono != null) delete st.mono[x.slug]; continue; } // не вмістився — надішлемо, коли знову дійде черга до колекції
    
     let more = {}; try { more = await lotInfo({ gs, sleep, load, D, late: () => !DRY && left() < 20e3 })(x); } catch (e) {}
     const d = { c, m: x.modelName, b: x.backdropName, mk: x.market, p: x.p, ...more, ref: ref && { p: ref.p, own: ref.own ?? true, n: ref.n }, h, mono }, F = profit(d);
-    st.sent[x.slug] = { t: Date.now(), p: x.p }; if (!mono && !F.good && !(F.mid && !good)) { console.log('  відкинуто: продажі на цьому фоні не підтверджують'); continue; } sent++;
+    st.sent[x.slug] = { t: Date.now(), p: x.p }; if (mono == null && !F.good && !(F.mid && !good)) { console.log('  відкинуто: продажі на цьому фоні не підтверджують'); continue; } sent++;
     const l = lotLink(x), nft = 'https://t.me/nft/' + encodeURIComponent(x.slug), text = card(d) + '\n\n' + nft; if (DRY) { console.log('— повідомлення:\n' + text); continue; }
     const kb = [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l, ...(F.good ? { style: 'success' } : {}) }, { text: 'Подарок', url: nft }].filter(Boolean)];
     const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { url: nft, prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: kb } });

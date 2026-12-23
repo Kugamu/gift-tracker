@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { nk } from './black.mjs';
+import { parseCfg, cfgText } from './cfg.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -65,8 +66,9 @@ async function main() {
   else {
     const u = await tgSend(BOT_TOKEN, 'getUpdates', { offset: (st.off || 0), timeout: 0, allowed_updates: ['message'] });
     if (!u.ok) console.log('мої: getUpdates', u.status);
-    let got = null;
-    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const d = String(x.message?.chat?.id) === String(CHAT_ID) && parseMy(x.message.text); if (d) got = d; }
+    let got = null, set = null;
+    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const mine = String(x.message?.chat?.id) === String(CHAT_ID), d = mine && parseMy(x.message.text); if (d) got = d; const c = mine && parseCfg(x.message.text); if (c) set = { ...set, ...c, bad: c.bad }; }
+    if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { st = merge(st, got); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); console.log('мої: дані оновлено'); }
     if (u.json?.result?.length) save();
   }
