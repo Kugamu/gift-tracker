@@ -27,7 +27,7 @@ export function lotInfo({ gs, sleep, load, D, late = () => false, page = u => fe
   const strip = s => s.replace(/<br\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
   async function hist(x) {
     const no = (String(x.slug || '').match(/-(\d+)$/) || [])[1], c = D && D.cols.find(k => nk(k) === nk(x.collectionName)); if (!no || !c || late()) return undefined;
-    const R = await Promise.all([['mrkt', 'mrktnotification'], ['portals', 'portals_notifications']].map(async ([mk, ch]) => { const h = await page('https://t.me/s/' + ch + '?q=' + E(c + ' #' + no)).catch(() => ''); if (!h) return null;
+    const R = await Promise.all([['mrkt', 'mrktnotification'], ['portals', 'portals_notifications']].map(async ([mk, ch]) => { const h = await page('https://t.me/s/' + ch + '?q=' + E(c.replace(/[’']s\b/g, '') + ' ' + no)).catch(() => ''); if (!h) return null;
       return [...h.matchAll(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>[\s\S]*?datetime="([^"]+)"/g)].map(m => { const s = strip(m[1]), n = s.match(/Gift Sold\s*([^\n#]+?)\s*#(\d+)/), p = s.match(/Price:\s*([\d.,]+)/); return n && p && n[2] === no && nk(n[1]) === nk(c) && !/pinned «/.test(s) ? { p: +p[1].replace(',', ''), mk, t: Date.parse(m[2]) } : null; }).filter(z => z && z.p > 0 && z.t); }));
     return R.includes(null) ? undefined : R.flat().sort((a, b) => b.t - a.t);
   }

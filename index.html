@@ -433,13 +433,13 @@ ${repChart()}`}
 $('mrep').addEventListener('click',e=>{const k=e.target.closest('[data-rk]');if(k){repM=k.dataset.rk;renderRep();return}const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;const [y,m]=repM.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.rm),1);repM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderRep()});
 /* скільки вигідніше тримати: продані угоди за часом тримання і за колекціями */
 const heldMin=g=>{const a=buyTs(g),b=sellTs(g);if(a&&b&&b>=a)return (b-a)/6e4;const k=daysOf(g);return k===null?null:k?k*1440:720}; // без точного часу: той самий день = «до доби»
-function repHold(sold){const T=LANG==='ru'?['До часа','До суток','1–3 дня','Дольше 3 дней','Сколько выгоднее держать','По коллекциям','за сделку','сделка','сделки','сделок','Сделок пока мало, выводы делать рано']:['До години','До доби','1–3 дні','Довше 3 днів','Скільки вигідніше тримати','За колекціями','за угоду','угода','угоди','угод','Угод поки мало, висновки робити рано'];
+function repHold(sold){const T=LANG==='ru'?['До часа','До суток','1–3 дня','Дольше 3 дней','Сколько выгоднее держать','По коллекциям','В среднем за сделку, после комиссии','сделка','сделки','сделок','Сделок пока мало, выводы делать рано']:['До години','До доби','1–3 дні','Довше 3 днів','Скільки вигідніше тримати','За колекціями','У середньому за угоду, після комісії','угода','угоди','угод','Угод поки мало, висновки робити рано'];
   const Z=sold.map(g=>({c:split(g.name)[0],m:heldMin(g),b:n(g.buyTon),p:n(g.sellTon)*sNf(g)-n(g.buyTon)})).filter(x=>x.b>0);if(Z.length<3)return '';
   const w=k=>k%10===1&&k%100!==11?T[7]:k%10>1&&k%10<5&&(k%100<12||k%100>14)?T[8]:T[9];
   const row=(t,a)=>{const p=a.reduce((x,z)=>x+z.p,0),b=a.reduce((x,z)=>x+z.b,0),v=p/a.length;return `<dt>${esc(t)}<small class="hsn">${a.length} ${w(a.length)}</small></dt><dd class="${cl(v)}">${v>=0?'+':'−'}${fTn(Math.abs(v))} TON<small class="hsn">${pc(p/b*100)}</small></dd>`};
   const B=[60,1440,4320,Infinity].map((hi,i,A)=>[T[i],Z.filter(x=>x.m!==null&&x.m<hi&&x.m>=(i?A[i-1]:0))]).filter(x=>x[1].length);
   const C={};for(const x of Z)(C[x.c]||=[]).push(x);const L=Object.entries(C).map(([c,a])=>[c,a,a.reduce((x,z)=>x+z.p,0)/a.length]).sort((a,b)=>b[2]-a[2]).slice(0,5);
-  return `<h2 class="sh">${T[4]}</h2><dl class="rows kv">${B.map(x=>row(...x)).join('')}</dl><h2 class="sh">${T[5]}</h2><dl class="rows kv">${L.map(x=>row(x[0],x[1])).join('')}</dl>${Z.length<20?`<p class="hint">${T[10]}</p>`:''}`}
+  return `<h2 class="sh">${T[4]}</h2><p class="hint">${T[6]}</p><dl class="rows kv">${B.map(x=>row(...x)).join('')}</dl><h2 class="sh">${T[5]}</h2><dl class="rows kv">${L.map(x=>row(x[0],x[1])).join('')}</dl>${Z.length<20?`<p class="hint">${T[10]}</p>`:''}`}
 function renderStats(hold,sold){renderRep();
   if(!items.length){$('stats').innerHTML=`<div class="empty"><h3>Поки немає даних</h3><p>Додай перший подарунок — тут з'явиться статистика.</p></div>`;return}
   const hc=hold.map(calc),ss=sold.map(g=>({g,c:calc(g)}));
