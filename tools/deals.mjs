@@ -36,6 +36,7 @@ let mt = st.mt || 0;
 async function mono() {
   const cs = Object.keys(MONO), out = []; let lots = 0; if (lim === 'off') return out;
   for (let i = 0; i < (DRY ? 12 : MPER); i++) {
+    if (!DRY && left() < 30e3) break;
     const c = cs[mt++ % cs.length], M1 = MONO[c], nm = Object.keys(load || {}).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, ''), names = Object.keys(M1), bds = [...new Set(Object.values(M1).flat())];
     for (const mk of ['portals', 'mrkt']) {
       const r = await gs(`search/${mk}/${encodeURIComponent(nm)}?models=${encodeURIComponent(names.join(','))}&backdrops=${encodeURIComponent(bds.join(','))}`); await sleep(pause); if (!Array.isArray(r)) continue;
@@ -55,6 +56,7 @@ const queue = () => { const a = Object.values(T), big = a.filter(x => Object.key
 async function pass() {
   const hits = [], t0 = Date.now(); let lots = 0, bad = 0, fresh = 0;
   for (const { c, m } of queue()) {
+    if (!DRY && left() < 45e3) break; // лишаємо час перевірити знайдене
     const nm = Object.keys(load || {}).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, ''), names = Object.values(m).map(x => x.name), all = [], done = [];
     for (const mk of ['portals', 'mrkt']) { const r = await gs(`search/${mk}/${encodeURIComponent(nm)}?models=${encodeURIComponent(names.join(','))}`); await sleep(pause); if (!Array.isArray(r)) { bad++; continue; } done.push(mk); for (const x of r) if (x?.slug && +x.normalizedPrice > 0 && m[nk(x.modelName)] && !isBlack(x.backdropName)) all.push({ ...x, market: x.market || mk, p: +x.normalizedPrice }); }
     all.sort((a, b) => a.p - b.p); lots += all.length;
@@ -77,7 +79,9 @@ async function pass() {
   for (const z of hits) {
     const { c, x, ref, h, good, mono } = z; console.log(good ? 'вигідний' : mono != null ? 'монохром' : 'цікавий', c, '|', x.modelName, '|', x.backdropName, '|', x.market, x.p, '→', ref?.p, `(${ref?.n} продажів)`, z.g.toFixed(1)); if (sent >= 4) { if (mono != null) delete st.mono[x.slug]; continue; } // не вмістився — надішлемо, коли знову дійде черга до колекції
    
-    let more = {}; try { more = await lotInfo({ gs, sleep, load, D, late: () => !DRY && left() < 20e3 })(x); } catch (e) {}
+    let more = {}; try { more = await lotInfo({ gs, sleep, load, D, late: () => !DRY && left() < -40e3 })(x); } catch (e) {}
+    // без ордерів, покупок чи таких самих лотів «вигідно» — лише здогад: не надсилаємо, перевіримо на наступному колі
+    if (!more.own || !more.lots || !more.orders) { console.log('  відкладено: не вдалося перевірити'); if (mono != null) delete st.mono[x.slug]; delete st.seen[x.slug]; continue; }
     const d = { c, m: x.modelName, b: x.backdropName, mk: x.market, p: x.p, ...more, ref: ref && { p: ref.p, own: ref.own ?? true, n: ref.n }, h, mono }, F = profit(d);
     st.sent[x.slug] = { t: Date.now(), p: x.p }; if (mono == null && !F.good && !(F.mid && !good)) { console.log('  відкинуто: продажі на цьому фоні не підтверджують'); continue; } sent++;
     const l = lotLink(x), nft = 'https://t.me/nft/' + encodeURIComponent(x.slug), text = card(d) + '\n\n' + nft; if (DRY) { console.log('— повідомлення:\n' + text); continue; }
@@ -88,4 +92,4 @@ async function pass() {
   for (const o of [st.seen, st.sent, st.mono]) for (const [k, v] of Object.entries(o)) if (Date.now() - (v.t || v) > 3 * 864e5) delete o[k]; save();
 }
 if (DRY) { await refresh(); await pass(); } // друге коло перевірки — щоб побачити звичайну тривалість
-do { await refresh(); await pass(); if (!DRY) await sleep(Math.max(0, Math.min(15000, left()))); } while (!DRY && left() > 75e3);
+do { await refresh(); await pass(); if (!DRY) await sleep(Math.max(0, Math.min(15000, left()))); } while (!DRY && left() > 120e3);
