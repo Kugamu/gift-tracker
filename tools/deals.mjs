@@ -42,7 +42,7 @@ async function mono() {
       const known = st.known['mono|' + nk(c) + '|' + mk];
       for (const x of r) {
         const p = +x?.normalizedPrice, k = names.find(n => nk(n) === nk(x?.modelName)); if (!x?.slug || !(p > 0) || !k || !M1[k].some(b => nk(b) === nk(x.backdropName))) continue; lots++;
-        const was = st.mono[x.slug], old = st.sent[x.slug]; st.mono[x.slug] = { t: Date.now(), p }; if (!DRY && (was ? p >= was.p * .98 : !known) || p < MLO || p > MHI || (old && p > old.p * .95)) continue; // новий або подешевшав out.push({ c, x: { ...x, market: x.market || mk, p } });
+        const was = st.mono[x.slug], old = st.sent[x.slug]; st.mono[x.slug] = { t: Date.now(), p }; if (!DRY && (was ? p >= was.p * .98 : !known) || p < MLO || p > MHI || (old && p > old.p * .95)) continue; /* новий або подешевшав */ out.push({ c, x: { ...x, market: x.market || mk, p } });
       }
       st.known['mono|' + nk(c) + '|' + mk] = 1;
     }
