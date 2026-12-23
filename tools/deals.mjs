@@ -11,11 +11,11 @@ import { salesByModel, refAt, gain, LO, HI } from './deals-ref.mjs';
 
 const [, , DIR = 'd', OUT = 'd2'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true';
 if (!GS_KEY || (!DRY && (!BOT_TOKEN || !CHAT_ID))) { console.log('немає ключів — швидка перевірка вимкнена'); process.exit(0); }
-const UNTIL = (+process.env.UNTIL || 0) * 1000, PAUSE = 1300, sleep = ms => new Promise(r => setTimeout(r, ms)), left = () => UNTIL - Date.now();
+const UNTIL = (+process.env.UNTIL || 0) * 1000, sleep = ms => new Promise(r => setTimeout(r, ms)), left = () => UNTIL - Date.now();
 let st = {}; try { st = JSON.parse(fs.readFileSync(OUT + '/deals.json', 'utf8')); } catch (e) {} st.seen ||= {}; st.sent ||= {}; st.known ||= {};
 const save = () => { if (!DRY) fs.writeFileSync(OUT + '/deals.json', JSON.stringify(st)); };
-let asks = 0, busy = 0;
-const gs = async (p, body) => { for (let i = 0; i < 2; i++) { asks++; try { const r = await fetch('https://gift-satellite.dev/api/' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Token ' + GS_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (r.ok) return await r.json(); if (r.status !== 429) return null; busy++; } catch (e) {} await sleep(5000); } return null; };
+let asks = 0, busy = 0, pause = 1600; // пауза сама росте, коли маркет каже «забагато запитів»: основна перевірка важливіша
+const gs = async (p, body) => { for (let i = 0; i < 2; i++) { asks++; try { const r = await fetch('https://gift-satellite.dev/api/' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Token ' + GS_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (r.ok) { pause = Math.max(1600, pause * .96); return await r.json(); } if (r.status !== 429) return null; busy++; pause = Math.min(5000, pause * 1.7); } catch (e) {} await sleep(8000); } return null; };
 const MKN = { mrkt: 'MRKT', portals: 'Portals' }, run = (f, ...a) => { try { console.log(execFileSync('node', ['tools/' + f, ...a], { encoding: 'utf8', timeout: 90000 }).split('\n').filter(x => /кити|сітка|додано/.test(x)).join('\n')); } catch (e) { console.log(f, 'не вдалося'); } };
 
 let D, M, T, load = null, fed = 0;
@@ -34,7 +34,7 @@ async function pass() {
   const hits = [], t0 = Date.now(); let lots = 0, bad = 0, fresh = 0;
   for (const { c, m } of queue()) {
     const nm = Object.keys(load || {}).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, ''), names = Object.values(m).map(x => x.name), all = [], done = [];
-    for (const mk of ['portals', 'mrkt']) { const r = await gs(`search/${mk}/${encodeURIComponent(nm)}?models=${encodeURIComponent(names.join(','))}`); await sleep(PAUSE); if (!Array.isArray(r)) { bad++; continue; } done.push(mk); for (const x of r) if (x?.slug && +x.normalizedPrice > 0 && m[nk(x.modelName)] && !isBlack(x.backdropName)) all.push({ ...x, market: x.market || mk, p: +x.normalizedPrice }); }
+    for (const mk of ['portals', 'mrkt']) { const r = await gs(`search/${mk}/${encodeURIComponent(nm)}?models=${encodeURIComponent(names.join(','))}`); await sleep(pause); if (!Array.isArray(r)) { bad++; continue; } done.push(mk); for (const x of r) if (x?.slug && +x.normalizedPrice > 0 && m[nk(x.modelName)] && !isBlack(x.backdropName)) all.push({ ...x, market: x.market || mk, p: +x.normalizedPrice }); }
     all.sort((a, b) => a.p - b.p); lots += all.length;
     for (const x of all) {
       const isNew = !st.seen[x.slug] && st.known[nk(c) + '|' + nk(x.modelName) + '|' + x.market]; // модель бачимо вперше — її лоти лише запамʼятовуємо
