@@ -107,3 +107,35 @@ jobs:
             bash tools/save.sh "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
             echo "== готово, $(date -u +%H:%M:%S)"
           done
+  # швидкі алерти лотів 100–200 TON: паралельно з основною перевіркою, коло за колом, доки не почнеться наступний запуск
+  deals:
+    if: ${{ !inputs.test && !inputs.pick && !inputs.report }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - run: echo "UNTIL=$(($(date +%s) + 790))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Лоти 100–200 TON
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          GS_KEY: ${{ secrets.GS_KEY }}
+          DRY: ${{ inputs.dry }}
+        run: |
+          mkdir -p d d2
+          git fetch -q --depth=1 origin data && git show FETCH_HEAD:market.json > d/market.json
+          if [ -n "$(git ls-remote origin refs/heads/deals)" ]; then git fetch -q --depth=1 origin deals; for f in deals whales grid; do git show FETCH_HEAD:$f.json > d2/$f.json 2>/dev/null || rm -f d2/$f.json; done; fi
+          node tools/deals.mjs d d2
+      # окрема гілка, щоб не заважати збереженню даних основної перевірки
+      - name: Зберегти в гілку deals
+        if: ${{ !cancelled() && !inputs.dry }}
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd d2; ls *.json >/dev/null 2>&1 || exit 0; git init -q; git checkout -q -b deals; git add *.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Швидкі алерти"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" deals

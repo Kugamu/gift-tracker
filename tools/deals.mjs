@@ -1,0 +1,60 @@
+// Швидкі алерти: нові й вигідні лоти 100–200 TON на звичайному фоні (чорний фон перевіряє alerts.mjs). Працює паралельно з основною перевіркою.
+// node tools/deals.mjs d d2 — ходить по колу, доки не вийде час UNTIL (секунди); DRY=true — одне коло, лише журнал.
+// d/market.json — продажі; d2/deals.json — що вже надсилали; d2/whales.json — продажі з giftwhalefeed; d2/grid.json — сітка для аппки
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tgSend } from './tg.mjs';
+import { card, profit } from './card.mjs';
+import { lotInfo } from './lotinfo.mjs';
+import { nk, isBlack, heat, lotLink } from './black.mjs';
+import { salesByModel, refAt, gain, LO, HI } from './deals-ref.mjs';
+
+const [, , DIR = 'd', OUT = 'd2'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true';
+if (!GS_KEY || (!DRY && (!BOT_TOKEN || !CHAT_ID))) { console.log('немає ключів — швидка перевірка вимкнена'); process.exit(0); }
+const UNTIL = (+process.env.UNTIL || 0) * 1000, PAUSE = 1000, sleep = ms => new Promise(r => setTimeout(r, ms)), left = () => UNTIL - Date.now();
+let st = {}; try { st = JSON.parse(fs.readFileSync(OUT + '/deals.json', 'utf8')); } catch (e) {} st.seen ||= {}; st.sent ||= {};
+const save = () => { if (!DRY) fs.writeFileSync(OUT + '/deals.json', JSON.stringify(st)); };
+let asks = 0, busy = 0;
+const gs = async (p, body) => { for (let i = 0; i < 2; i++) { asks++; try { const r = await fetch('https://gift-satellite.dev/api/' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Token ' + GS_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (r.ok) return await r.json(); if (r.status !== 429) return null; busy++; } catch (e) {} await sleep(5000); } return null; };
+const MKN = { mrkt: 'MRKT', portals: 'Portals' }, run = (f, ...a) => { try { console.log(execFileSync('node', ['tools/' + f, ...a], { encoding: 'utf8', timeout: 90000 }).split('\n').filter(x => /кити|сітка|додано/.test(x)).join('\n')); } catch (e) { console.log(f, 'не вдалося'); } };
+
+let D, M, T, load = null, fed = 0;
+async function refresh() { // раз на 5 хвилин — свіжі продажі, канал китів і сітка
+  if (Date.now() - fed < 5 * 6e4) return; fed = Date.now();
+  run('market.mjs', DIR + '/market.json'); run('whales.mjs', OUT + '/whales.json'); run('grid.mjs', DIR + '/market.json', OUT + '/whales.json', OUT + '/grid.json');
+  D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); M = salesByModel(D); load ||= await gs('filters-load');
+  const now = Date.now() / 6e4, name = Object.fromEntries(D.mods.map(m => [nk(m), m])), col = Object.fromEntries(D.cols.map(c => [nk(c), c])); T = {};
+  for (const [k, l] of Object.entries(M)) { const ref = refAt(l, now); if (!ref || ref.p < LO * 1.03 || ref.p > HI * 1.5) continue; const [c, m] = k.split('|'); if (name[m]) (T[c] ||= { c: col[c], m: {} }).m[m] = { name: name[m], ref }; }
+  console.log('стежу: колекцій', Object.keys(T).length, '· моделей', Object.values(T).reduce((a, x) => a + Object.keys(x.m).length, 0));
+}
+async function pass() {
+  const hits = [], t0 = Date.now(); let lots = 0, bad = 0, fresh = 0;
+  for (const { c, m } of Object.values(T)) {
+    const nm = Object.keys(load || {}).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, ''), names = Object.values(m).map(x => x.name), all = [];
+    for (const mk of ['portals', 'mrkt']) { const r = await gs(`search/${mk}/${encodeURIComponent(nm)}?models=${encodeURIComponent(names.join(','))}`); await sleep(PAUSE); if (!Array.isArray(r)) { bad++; continue; } for (const x of r) if (x?.slug && +x.normalizedPrice > 0 && m[nk(x.modelName)] && !isBlack(x.backdropName)) all.push({ ...x, market: x.market || mk, p: +x.normalizedPrice }); }
+    all.sort((a, b) => a.p - b.p); lots += all.length;
+    for (const x of all) {
+      const isNew = !st.seen[x.slug]; st.seen[x.slug] = Date.now(); if (isNew) fresh++;
+      if (x.p < LO || x.p > HI) continue; const ref = m[nk(x.modelName)].ref, same = all.filter(z => z.slug !== x.slug && nk(z.modelName) === nk(x.modelName)); if (same[0] && same[0].p < x.p) continue; // лише найдешевший лот моделі
+      const h = heat(load, c, x.modelName), g = gain(x.p, ref, same[0]?.p), was = st.sent[x.slug]; if (was && x.p > was.p * .95) continue;
+      const good = g >= x.p * .03, nice = !good && isNew && st.warm && h && h.n > 0 && h.place <= 5 && x.p <= ref.p; // «цікавий» — новий лот топ-5 моделі, не дорожчий за звичайну ціну
+      if (good || nice) hits.push({ c, x, ref, h, g, good });
+    }
+  }
+  if (!bad) st.warm = 1;
+  hits.sort((a, b) => b.good - a.good || b.g / b.x.p - a.g / a.x.p);
+  console.log(`коло ${Math.round((Date.now() - t0) / 1000)} с · лотів ${lots} · нових ${fresh} · вигідних ${hits.filter(z => z.good).length} · цікавих ${hits.filter(z => !z.good).length} · без відповіді ${bad} · запитів ${asks} · «забагато запитів» ${busy}`);
+  let sent = 0;
+  for (const z of hits) {
+    const { c, x, ref, h, good } = z; console.log(good ? 'вигідний' : 'цікавий', c, '|', x.modelName, '|', x.backdropName, '|', x.market, x.p, '→', ref.p, `(${ref.n} продажів)`, z.g.toFixed(1)); if (sent >= (DRY ? 4 : 3)) continue;
+    let more = {}; try { more = await lotInfo({ gs, sleep, load, D, late: () => !DRY && left() < 20e3 })(x); } catch (e) {}
+    const d = { c, m: x.modelName, b: x.backdropName, mk: x.market, p: x.p, ...more, ref: { p: ref.p, own: true, n: ref.n }, h }, F = profit(d);
+    st.sent[x.slug] = { t: Date.now(), p: x.p }; if (!F.good && !(F.mid && !good)) { console.log('  відкинуто: продажі на цьому фоні не підтверджують'); continue; } sent++;
+    const l = lotLink(x), nft = 'https://t.me/nft/' + encodeURIComponent(x.slug), text = card(d) + '\n\n' + nft; if (DRY) { console.log('— повідомлення:\n' + text); continue; }
+    const kb = [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l, ...(F.good ? { style: 'success' } : {}) }, { text: 'Подарок', url: nft }].filter(Boolean)];
+    const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { url: nft, prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: kb } });
+    console.log('надіслано', r.status, r.ok ? '' : r.json.description); if (r.unsent) delete st.sent[x.slug]; save(); await sleep(400);
+  }
+  for (const o of [st.seen, st.sent]) for (const [k, v] of Object.entries(o)) if (Date.now() - (v.t || v) > 3 * 864e5) delete o[k]; save();
+}
+do { await refresh(); await pass(); if (!DRY) await sleep(Math.max(0, Math.min(15000, left()))); } while (!DRY && left() > 75e3);
