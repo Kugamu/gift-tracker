@@ -38,7 +38,7 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 /* шапка */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;height:64px}
 .ttl{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none}.ttl::-webkit-scrollbar{display:none}
-.ttl button,h1{font:500 21px/1.2 var(--disp);letter-spacing:-.025em;white-space:nowrap;color:var(--mut);min-height:44px;flex:none}.ttl button:nth-child(1):nth-last-child(3),.ttl button:nth-child(1):nth-last-child(3)~button{font-size:17.5px}.ttl:has(button:nth-child(3)){gap:15px}
+.ttl button,h1{font:500 21px/1.2 var(--disp);letter-spacing:-.025em;white-space:nowrap;color:var(--mut);min-height:44px;flex:none}.ttl button:nth-child(1):nth-last-child(3),.ttl button:nth-child(1):nth-last-child(3)~button{font-size:17.5px}.ttl:has(button:nth-child(3)){gap:15px}.ttl:has(button:nth-child(4)){gap:11px}.ttl:has(button:nth-child(4)) button{font-size:15.5px!important}
 .ttl .on{color:var(--ink)}h1{color:var(--ink);display:flex;align-items:center}
 .tic{display:flex;margin-right:-10px;flex:none}.tic button{width:44px;height:44px;display:grid;place-items:center;color:var(--mut)}
 body[data-tab=bot] [data-go=bot],body[data-tab=set] [data-go=set]{color:var(--ink)}
@@ -131,6 +131,8 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 .psh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-right:44px}.pshc{display:flex;gap:12px;align-items:center}.pav.big{width:64px;height:64px;border-radius:12px}.pshc b{display:block;font:500 20px/1.2 var(--disp);letter-spacing:-.02em}.pshc small{font-size:13.5px;color:var(--mut)}.psi{display:none}.pshc:last-child{text-align:right;flex:none}
 .pch{margin:22px 0 8px}.pchh,.pchf,.pth{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}.pch svg{display:block;width:100%;height:110px;margin:10px 0}.pch svg path:first-child{display:none}.pth{padding:18px 0 8px}.pchn{font-size:14px;color:var(--mut);margin-top:6px}.ptr{justify-content:space-between}.ptr small{color:var(--mut);font-weight:400}.pq em{display:none}.gsa{margin-top:14px;padding:13px 14px;border-radius:12px;background:var(--card);font-size:15px;color:var(--ink)}.gsa b{color:var(--up)}.pdg pre{overflow:auto;font-size:11px}
 /* карта */
+.gsm{display:flex;justify-content:space-between;gap:10px;padding:4px 0 18px}.gsm p{font-size:13.5px;color:var(--mut)}.gsm b{display:block;font:500 25px/1.15 var(--disp);letter-spacing:-.035em;margin-top:3px;white-space:nowrap;color:var(--ink)}.gsm b.up{color:var(--up)}.gsm b.dn{color:var(--dn)}.gso{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none}.gso button{min-height:44px;font-size:15px;color:var(--mut);white-space:nowrap;flex:none}.gso .on{color:var(--ink);font-weight:500}
+.grw{border-top:1px solid var(--line);margin:0 calc(var(--g)*-1)}.gr{display:grid;grid-template-columns:44px minmax(0,1fr) auto minmax(56px,auto);gap:0 12px;align-items:center;width:100%;min-height:68px;padding:11px var(--g);text-align:left}.gr .tn small{white-space:normal;line-height:1.25}.gr .tv{text-align:right;white-space:nowrap}.gr .tv b,.gr .tv small{display:block}.gr .tv small{font-size:13.5px;color:var(--mut)}.gr .tv small.up{color:var(--up)}.gr .tv small.dn{color:var(--dn)}.gd{padding:0 var(--g) 14px calc(var(--g) + 56px);font-size:14.5px}.gd div{display:flex;justify-content:space-between;gap:16px;padding:4px 0}.gd dt{color:var(--mut)}.gd dd{font-weight:500;white-space:nowrap}.gft{font-size:13.5px;color:var(--mut);padding:16px 0 4px;border-top:1px solid var(--line)}
 .mtb{display:flex;padding-bottom:10px}.mch{display:flex;gap:2px;margin-left:-13px}.mmsg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--mut);min-height:120px}.mmap{position:relative;margin:0 -1.5px;user-select:none;-webkit-user-select:none}
 .mt{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:4px 5px;color:#fff;text-align:center;line-height:1.2;cursor:pointer;background:#2b2e34;border-radius:2px!important}html.light .mt.z{background:#969ca6}.mt>span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt .mn{font-weight:500}.mt .mf{font-weight:600;letter-spacing:-.02em}.mt .mc{opacity:.85}#mapC.full{margin:0 calc(var(--g)*-1)}#mapC.full .mmap{margin:0}.msum{display:flex;gap:14px;align-items:center;margin-left:auto;font-size:14.5px}.mtb{align-items:center}.mt small{margin-left:.3em;font-size:.6em}.mti{position:relative;flex:none;display:block;margin-bottom:4px;border-radius:22%;overflow:hidden}
 .mti img,.mav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.mcr{display:grid;grid-template-columns:22px 44px minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px var(--g);border-top:1px solid var(--line);cursor:pointer}.mrk{font-size:14px;color:var(--mut)}.mav{position:relative;width:44px;height:44px;border-radius:9px;overflow:hidden;background:var(--card);flex:none}.mnm b,.mnm small,.mcv>b,.mcv>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mnm small,.mcv>small,.mcr b small{font-size:13.5px;color:var(--mut);font-weight:400}.mcv{text-align:right}.mcv>small.up{color:var(--up)}.mcv>small.dn{color:var(--dn)}
@@ -211,6 +213,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <section data-show="map">
 <div class="mtb"><div class="mch" id="mMin"><button type="button" class="pchip" data-mm="10">від 10</button><button type="button" class="pchip" data-mm="40">від 40</button><button type="button" class="pchip" data-mm="0">усі</button></div><div class="msum" id="mSum"></div></div>
 <div id="mapC"></div>
+<div id="gridC" hidden></div>
 </section>
 <section data-show="set">
 <h2 class="sh" style="margin-top:4px">Розрахунок ціни</h2>
@@ -237,7 +240,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v86</p>
+<p class="ver">Подарунки · v87</p>
 </section>
 </main>
 
@@ -491,7 +494,7 @@ function render(){
   if(tab==='hold'&&typeof PM!=='undefined'&&!PM.cols&&!PM.ld&&!PM.err&&hold.some(g=>g.slug||g.col))pmLoad();
   if(tab==='bot')renderBot();
   if(isM())renderMkt();
-  if(tab==='map'){msLoad();mapLoad()}
+  if(tab==='map'){if(MPS.v==='grid')gridLoad();else{msLoad();mapLoad()}renderMap()}
   if(openS==='gSheet')gsUpd();
   if(tab!=='hold'&&tab!=='sold')return;
   const L=tab==='hold'?hold.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))):sold.slice().sort((a,b)=>String(b.sellDate||b.date||'').localeCompare(String(a.sellDate||a.date||'')));
@@ -516,7 +519,7 @@ thApply();
 const RU_P=[
 ["росте","растёт"],["падає","падает"],["Ціна продажів за добу","Цена продаж за сутки"],
 ["Будильник спрацює, коли курс TON дійде до:","Будильник сработает, когда курс TON дойдёт до:"],["мін ","мин "],["до кінця","до конца"],["Найгірша","Худшая"],["Встав сюди скопійовані дані","Вставь сюда скопированные данные"],["Вистав під флор","Выставь под флор"],["Вистав за","Выставь за"],["вистав ","выставь "],["прогрес видно в «Підсумках»; порожньо — сховати","прогресс виден в «Итогах»; пусто — скрыть"],["(з +","(с +"],["на січень","на январь"],["на лютий","на февраль"],["на березень","на март"],["на квітень","на апрель"],["на травень","на май"],["на червень","на июнь"],["на липень","на июль"],["на серпень","на август"],["на вересень","на сентябрь"],["на жовтень","на октябрь"],["на листопад","на ноябрь"],["на грудень","на декабрь"],
-["На руках","На руках"],["Продані","Проданные"],["Ціни","Цены"],["Капіталізація","Капитализация"],["Угоди","Сделки"],["Поради","Советы"],["Подарунки за флором","Подарки по флору"],["Подарунки","Подарки"],["Ринок","Рынок"],["Підсумки","Итоги"],["Калькулятор","Калькулятор"],["Налаштування","Настройки"],["Капітал","Капитал"],["Вкажи курс","Укажи курс"],["будильник","будильник"],["курс TON","курс TON"],["Тиждень","Неделя"],["Місяць","Месяц"],["Рік","Год"],["Весь час","Всё время"],["за тиждень","за неделю"],["за місяць","за месяц"],["за весь час","за всё время"],["За весь час","За всё время"],["До цілі","До цели"],["TON лишилось","TON осталось"],["досягнута","достигнута"],["Вільні TON","Свободные TON"],["Вільні","Свободные"],["Разом","Всего"],["усіх грошей. Краще не більше 30% в одній колекції.","всех денег. Лучше не больше 30% в одной коллекции."],["Графік показує заробіток з продажів і зміну флорів. Поповнення й виводи його не змінюють.","График показывает заработок с продаж и изменение флоров. Пополнения и выводы его не меняют."],["немає флору","нет флора"],["за добу","за сутки"],["Заробив на продажах","Заработал на продажах"],["Заробив за місяць","Заработал за месяц"],["Підключи ордери — і тут будуть угоди: де купити, де продати і скільки заробиш.","Подключи ордера — и здесь будут сделки: где купить, где продать и сколько заработаешь."],["На цей баланс угод з плюсом зараз немає","На этот баланс сделок с плюсом сейчас нет"],["купити","купить"],["ордери й флори маркетів","ордера и флоры маркетов"],["Ключ Gift Satellite","Ключ Gift Satellite"],["Перевірені","Проверенные"],["Тренди","Тренды"],["Години","Часы"],["Від купівлі до продажу","От покупки до продажи"],["Найкраща угода","Лучшая сделка"],["Угод у плюс","Сделок в плюс"],["Середньо за угоду","В среднем за сделку"],["У TON","В TON"],["Зміна через курс TON","Изменение из-за курса TON"],["Подарунків поки немає","Подарков пока нет"],["Подарунків","Подарков"],["Додай перший — побачиш, скільки він коштує зараз і за скільки його продати.","Добавь первый — увидишь, сколько он стоит сейчас и за сколько его продать."],["Додати покупку","Добавить покупку"],["По місяцях","По месяцам"],["вкажи курс TON","укажи курс TON"],
+["На руках","На руках"],["Продані","Проданные"],["Ціни","Цены"],["Капіталізація","Капитализация"],["Сітка","Сетка"],["Угоди","Сделки"],["Поради","Советы"],["Подарунки за флором","Подарки по флору"],["Подарунки","Подарки"],["Ринок","Рынок"],["Підсумки","Итоги"],["Калькулятор","Калькулятор"],["Налаштування","Настройки"],["Капітал","Капитал"],["Вкажи курс","Укажи курс"],["будильник","будильник"],["курс TON","курс TON"],["Тиждень","Неделя"],["Місяць","Месяц"],["Рік","Год"],["Весь час","Всё время"],["за тиждень","за неделю"],["за місяць","за месяц"],["за весь час","за всё время"],["За весь час","За всё время"],["До цілі","До цели"],["TON лишилось","TON осталось"],["досягнута","достигнута"],["Вільні TON","Свободные TON"],["Вільні","Свободные"],["Разом","Всего"],["усіх грошей. Краще не більше 30% в одній колекції.","всех денег. Лучше не больше 30% в одной коллекции."],["Графік показує заробіток з продажів і зміну флорів. Поповнення й виводи його не змінюють.","График показывает заработок с продаж и изменение флоров. Пополнения и выводы его не меняют."],["немає флору","нет флора"],["за добу","за сутки"],["Заробив на продажах","Заработал на продажах"],["Заробив за місяць","Заработал за месяц"],["Підключи ордери — і тут будуть угоди: де купити, де продати і скільки заробиш.","Подключи ордера — и здесь будут сделки: где купить, где продать и сколько заработаешь."],["На цей баланс угод з плюсом зараз немає","На этот баланс сделок с плюсом сейчас нет"],["купити","купить"],["ордери й флори маркетів","ордера и флоры маркетов"],["Ключ Gift Satellite","Ключ Gift Satellite"],["Перевірені","Проверенные"],["Тренди","Тренды"],["Години","Часы"],["Від купівлі до продажу","От покупки до продажи"],["Найкраща угода","Лучшая сделка"],["Угод у плюс","Сделок в плюс"],["Середньо за угоду","В среднем за сделку"],["У TON","В TON"],["Зміна через курс TON","Изменение из-за курса TON"],["Подарунків поки немає","Подарков пока нет"],["Подарунків","Подарков"],["Додай перший — побачиш, скільки він коштує зараз і за скільки його продати.","Добавь первый — увидишь, сколько он стоит сейчас и за сколько его продать."],["Додати покупку","Добавить покупку"],["По місяцях","По месяцам"],["вкажи курс TON","укажи курс TON"],
 ["«Скопіювати» — і збережи текст у Нотатки. Щоб відновити, встав текст у поле і натисни «Додати». Однакові подарунки не задвояться.","«Скопировать» — и сохрани текст в Заметки. Чтобы восстановить, вставь текст в поле и нажми «Добавить». Одинаковые подарки не задвоятся."],
 ["Сервер перевіряє курс щохвилини — сповіщення прийде, навіть коли додаток закритий або телефон заблокований.","Сервер проверяет курс каждую минуту — уведомление придёт, даже когда приложение закрыто или телефон заблокирован."],
 ["тому потрібен твій ключ входу. Він зберігається лише на цьому телефоні й надсилається тільки на","поэтому нужен твой ключ входа. Он хранится только на этом телефоне и отправляется только на"],
@@ -1287,11 +1290,11 @@ $('bset').addEventListener('click',e=>{if(e.target.closest('[data-goset]'))goTab
 
 /* ---- підвкладки ---- */
 var DV=(()=>{try{const v=JSON.parse(localStorage.getItem('gifts.dv'));return ['df','my','tips'].includes(v)?v:'df'}catch(e){return 'df'}})();
-var H_=[['hold','На руках'],['sold','Продані']],M_=[['mkt','Ціни'],['map','Карта'],['cap','Капіталізація']],SUBT={hold:H_,sold:H_,deal:[['df','Угоди'],['my','Мої ордери'],['tips','Поради']],mkt:M_,map:M_};
-function subKey(){return tab==='deal'?DV:tab==='map'?(MPS.v==='cap'?'cap':'map'):tab}
+var H_=[['hold','На руках'],['sold','Продані']],M_=[['mkt','Ціни'],['grid','Сітка'],['map','Карта'],['cap','Капітал']],SUBT={hold:H_,sold:H_,deal:[['df','Угоди'],['my','Мої ордери'],['tips','Поради']],mkt:M_,map:M_};
+function subKey(){return tab==='deal'?DV:tab==='map'?MPS.v:tab}
 $('ttl').addEventListener('click',e=>{const b=e.target.closest('[data-sub]');if(!b)return;const k=b.dataset.sub;if(k===subKey())return;
   if(tab==='deal'){hap('sel');DV=k;LS.set('gifts.dv',DV);render();window.scrollTo(0,0)}
-  else if(k==='map'||k==='cap'){MPS.v=k;LS.set('gifts.map',MPS);goTab('map')}else goTab(k)});
+  else if(k==='map'||k==='cap'||k==='grid'){MPS.v=k;LS.set('gifts.map',MPS);goTab('map')}else goTab(k)});
 document.querySelector('.tic').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)goTab(b.dataset.go)});
 
 /* ---- toast ---- */
@@ -1451,7 +1454,7 @@ var MSU='https://raw.githubusercontent.com/Kugamu/gift-tracker/data/stats.json',
 async function msLoad(force){if(MS.ld||(!force&&Date.now()-MS.at<15*60e3))return;MS.ld=true;
   try{const r=await fetch(MSU+'?'+Math.floor(Date.now()/6e5),{cache:'no-store'});if(r.ok){MS.d=await r.json();LS.set('gifts.ms',MS.d)}}catch(e){}
   MS.at=Date.now();MS.ld=false;if(isM())renderTips();renderMap()}
-setInterval(()=>{if(tab==='map'&&!document.hidden&&!openS){msLoad();mapLoad()}},60000);
+setInterval(()=>{if(tab==='map'&&!document.hidden&&!openS){if(MPS.v==='grid')gridLoad();else{msLoad();mapLoad()}}},60000);
 const msMod=()=>{const o={};if(MS.d){for(const [c,m,n,md] of MS.d.mods)if(n>=3)o[c+'|'+m]=md;for(const [c,m,b,n,md] of MS.d.mb||[])if(n>=3)o[c+'|'+m+'|'+b]=Math.min(md,o[c+'|'+m]||md)}return o};
 const lotLk=(mk,x)=>x.giftId&&mk==='mrkt'?'https://t.me/mrkt/app?startapp='+encodeURIComponent(x.giftId):x.giftId&&mk==='portals'?'https://t.me/portals/market?startapp=gift_'+encodeURIComponent(x.giftId):x.link||(x.slug?'https://t.me/nft/'+encodeURIComponent(x.slug):'');
 const msLiq=()=>MS.d?MS.d.cols.filter(c=>c.p>=50&&c.p<=500&&c.n24>=8):[];
@@ -1845,7 +1848,7 @@ setInterval(()=>{if((isM()||tab==='hold'&&items.some(g=>!g.sold&&(g.slug||g.col)
 
 /* ---- карта колекцій: теплова карта і капіталізація ---- */
 var MP={cols:null,at:0,ld:false,err:0,errAt:0,rep:null,repAt:0},MPS=LS.get('gifts.map',{v:'map',m:40}),mapSn=null,mapRT=null,mapLast='';
-if(![0,10,40].includes(MPS.m))MPS.m=40;if(MPS.v!=='cap')MPS.v='map';
+if(![0,10,40].includes(MPS.m))MPS.m=40;if(!['cap','grid'].includes(MPS.v))MPS.v='map';
 function kyivDay(){for(const z of ['Europe/Kyiv','Europe/Kiev'])try{return new Intl.DateTimeFormat('en-CA',{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch(e){}return new Date(Date.now()+2*36e5).toISOString().slice(0,10)}
 window.mapIE=function(im){const n=+im.dataset.n||1;if(n<3){im.dataset.n=n+1;im.src='https://nft.fragment.com/gift/'+im.dataset.sn+'-'+(n+1)+'.small.jpg'}else if(im.dataset.ph){im.src=im.dataset.ph;im.dataset.ph=''}else im.remove()};
 async function mapLoad(force){
@@ -1886,7 +1889,7 @@ function mapHTML(R,W,H){if(!R.length)return `<div class="mmsg" style="height:${H
     return `<div class="mt${bg?'':' z'}" role="button" tabindex="0" data-sn="${esc(r.sn)}" aria-label="${esc(r.name)}" style="left:${(x+G/2).toFixed(1)}px;top:${(y+G/2).toFixed(1)}px;width:${iw.toFixed(1)}px;height:${ih.toFixed(1)}px;border-radius:${Math.min(8,iw/5,ih/5).toFixed(1)}px;${bg}">${o?(o.ic?`<i class="mti" style="width:${o.ic}px;height:${o.ic}px">${mImg(r)}</i>`:'')+o.L.map(([t,f,k,u])=>`<span class="m${k}" style="font-size:${Math.floor(f*10)/10}px">${esc(t)}${u?'<small>TON</small>':''}</span>`).join(''):''}</div>`}).join('')}</div>`}
 function capHTMLm(R){if(!R.length)return '<div class="mmsg">—</div>';
   return `<div class="mcl">${R.map((r,i)=>`<div class="mcr" role="button" tabindex="0" data-sn="${esc(r.sn)}"><span class="mrk">${i+1}</span><span class="mav">${mImg(r)}</span><span class="mnm"><b>${esc(r.name)}</b><small>${fTn(r.fl)} TON · ${r.sup.toLocaleString(LOC)} шт.</small></span><span class="mcv"><b>${mCap(r.cap)} <small>TON</small></b><small class="${mCl(r.ch)}">${r.ch==null?'—':mCh(r.ch)}</small></span></div>`).join('')}</div>`}
-function renderMap(){if(tab!=='map')return;const C=$('mapC');C.classList.toggle('full',MPS.v!=='cap');$('mSum').hidden=MPS.v==='cap';
+function renderMap(){if(tab!=='map')return;const C=$('mapC'),GV=MPS.v==='grid';C.hidden=GV;$('gridC').hidden=!GV;document.querySelector('.mtb').hidden=GV;if(GV){renderGrid();return}C.classList.toggle('full',MPS.v!=='cap');$('mSum').hidden=MPS.v==='cap';
   document.querySelectorAll('#mMin [data-mm]').forEach(b=>b.classList.toggle('on',+b.dataset.mm===MPS.m));
   const W=Math.floor(C.clientWidth)||358,H=Math.round(W<=600?Math.max(W*1.15,innerHeight-240):Math.min(W*.8,Math.max(420,innerHeight-170)));
   let html;
@@ -1899,6 +1902,22 @@ function mapSheetUpd(){const r=MP.cols&&mapAll().find(x=>x.sn===mapSn);if(!r)ret
   $('mpC').innerHTML=`<div class="mpc"><span>Капіталізація</span><b>${mCap(r.cap)} <small>TON</small></b></div><div class="mpg"><div><span>Флор</span><b>${fTn(r.fl)} <small>TON</small></b></div><div><span>Ціна продажів за добу</span><b class="${mCl(r.ch)}">${r.ch==null?'—':mCh(r.ch)}</b></div><div><span>Кількість</span><b>${r.sup.toLocaleString(LOC)}</b></div><div><span>Продажі за 24 год</span><b>${r.s24.toLocaleString(LOC)}</b></div></div>${PH[r.sn]&&PH[r.sn].h&&PH[r.sn].h.length>2?pmChart({sn:r.sn}):''}`}
 function mapAll(){const m=MPS.m;MPS.m=0;try{return mapRows()}finally{MPS.m=m}}
 function mapOpen(sn){if(!sn||!MP.cols)return;mapSn=sn;openSheet('mapSheet');mapSheetUpd()}
+/* сітка: уся картина ринку по колекціях; рахує tools/grid.mjs, гілка deals */
+var GRD={d:LS.get('gifts.grid',null),at:0,ld:false,err:0,o:'',h:''},GRS=LS.get('gifts.grs',{k:'d1',r:0});if(!['d1','d7','p','n'].includes(GRS.k))GRS={k:'d1',r:0};
+async function gridLoad(force){if(GRD.ld||!force&&Date.now()-GRD.at<(GRD.err?60000:240000))return;GRD.ld=true;renderMap();
+  try{const r=await fetch('https://raw.githubusercontent.com/Kugamu/gift-tracker/deals/grid.json?'+Math.floor(Date.now()/3e5),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!Array.isArray(j.rows)||!j.rows.length)throw 0;GRD.d=j;GRD.err=0;LS.set('gifts.grid',j)}catch(e){GRD.err=1}
+  GRD.at=Date.now();GRD.ld=false;renderMap()}
+function renderGrid(){const e=$('gridC'),D=GRD.d,L=(u,r)=>LANG==='ru'?r:u;let h;
+  if(!D)h=GRD.err&&!GRD.ld?'<div class="mmsg"><span>Не вдалося завантажити</span><button type="button" class="pchip" data-gr="retry">Ще раз</button></div>':'<div class="mmsg">Завантажую…</div>';
+  else{const P=v=>v>0?nf(v,v>=100?0:v>=20?1:2):'—',C=v=>v==null?'—':mCh(v),K=GRS.k,R=D.rows.slice().sort((a,b)=>((b[K]??-1e9)-(a[K]??-1e9))*(GRS.r?-1:1)),up=R.filter(x=>x.d1>=1).length,dn=R.filter(x=>x.d1<=-1).length,rt=n(S.rate),age=Date.now()/6e4-D.t,tm=new Date(D.t*6e4).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});
+    const sm=(t,v,c)=>`<p>${t}<b class="${c}">${v}</b></p>`,dl=(t,v,c)=>`<div><dt>${t}</dt><dd class="${c||''}">${v}</dd></div>`;
+    h=`<div class="gsm">${rt?sm('TON',S.cs+nf(rt,2),''):''}${sm(L('Дорожчають','Дорожают'),up,'up')}${sm(L('Дешевшають','Дешевеют'),dn,'dn')}${sm(L('Стоять','Стоят'),R.length-up-dn,'')}</div><div class="gso">${[['d1',L('За добу','За сутки')],['d7',L('За тиждень','За неделю')],['p',L('Ціна','Цена')],['n',L('Продажі','Продажи')]].map(([k,t])=>`<button type="button" data-gs="${k}" class="${k===K?'on':''}" aria-pressed="${k===K}">${t}${k===K?(GRS.r?' ↑':' ↓'):''}</button>`).join('')}</div>`
+    +R.map(x=>{const sn=nk(x.c),o=GRD.o===x.c,ph=(MP.cols||PM.cols||[]).find(c=>c.sn===sn),v=K==='d7'?x.d7:x.d1;return `<div class="grw"><button type="button" class="gr" data-gc="${esc(x.c)}" aria-expanded="${o}"><span class="pav">${mImg({sn,ph:ph?ph.ph:''})}</span><span class="tn"><b>${esc(x.c)}</b><small>${x.n} ${L('за добу','за сутки')}${x.x>=1.3?', '+L('×'+nf(x.x,1)+' до звичного','×'+nf(x.x,1)+' к обычному'):''}</small></span>${spk((x.line||[]).filter(z=>z!=null),64,24)}<span class="tv"><b>${P(x.p)}</b><small class="${mCl(v)}">${C(v)}</small></span></button>`
+      +(o?`<dl class="gd">${K==='d7'?dl(L('За добу','За сутки'),C(x.d1),mCl(x.d1)):dl(L('За тиждень','За неделю'),C(x.d7),mCl(x.d7))}${dl('MRKT',P(x.m))}${dl('Portals',P(x.o))}${x.k?dl(L('Продажі від 100 TON за добу','Продажи от 100 TON за сутки'),x.k)+dl(L('З них не на MRKT і Portals','Из них не на MRKT и Portals'),x.kt||0):''}${x.kw?dl(L('Продали дорожче, ніж купили','Продали дороже, чем купили'),x.kp+L(' з ',' из ')+x.kw):''}</dl>`:'')+'</div>'}).join('')
+    +`<p class="gft">${L('Дані на ','Данные на ')+tm+(age>1440?', '+new Date(D.t*6e4).toLocaleDateString(LOC):'')}. ${L('Ціна в TON — за останніми продажами, а не за флором.','Цена в TON — по последним продажам, а не по флору.')}</p>`}
+  if(h!==GRD.h||!e.firstChild){GRD.h=h;const o=e.querySelector('.gso'),x=o?o.scrollLeft:0;e.innerHTML=h;const q=e.querySelector('.gso');if(q)q.scrollLeft=x}}
+$('gridC').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.gr){gridLoad(true);return}
+  if(b.dataset.gs){hap('sel');GRS=b.dataset.gs===GRS.k?{k:GRS.k,r:GRS.r?0:1}:{k:b.dataset.gs,r:0};LS.set('gifts.grs',GRS)}else if(b.dataset.gc)GRD.o=GRD.o===b.dataset.gc?'':b.dataset.gc;renderGrid()});
 $('mapC').addEventListener('click',e=>{if(e.target.closest('#mRetry')){mapLoad(true);return}const t=e.target.closest('[data-sn]');if(t)mapOpen(t.dataset.sn)});
 $('mapC').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest('[data-sn]');if(t){e.preventDefault();mapOpen(t.dataset.sn)}});
 $('mMin').addEventListener('click',e=>{const b=e.target.closest('[data-mm]');if(!b||+b.dataset.mm===MPS.m)return;hap('sel');MPS.m=+b.dataset.mm;LS.set('gifts.map',MPS);renderMap()});
