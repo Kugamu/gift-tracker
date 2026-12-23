@@ -2,7 +2,7 @@
 // Навіщо: там є Telegram, Getgems, Fragment, Marketapp, яких немає в наших каналах, і видно, за скільки подарунок купили минулого разу.
 // node tools/whales.mjs d2/whales.json → { last, s: [[id, хв, колекція, №, модель, фон, TON, маркет, $, минула ціна $ або 0, минулий продаж менше доби тому 1/0]] } за 3 дні
 import fs from 'node:fs';
-const FILE = process.argv[2] || 'whales.json', DAYS = 3, MAX = +process.env.PAGES || 60, sleep = ms => new Promise(r => setTimeout(r, ms));
+const FILE = process.argv[2] || 'whales.json', DAYS = 3, MAX = +process.env.PAGES || 30, sleep = ms => new Promise(r => setTimeout(r, ms));
 let W = { last: 0, s: [] }; try { W = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {}
 const un = s => s.replace(/<br\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#0?36;/g, '$').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"'), num = s => +String(s).replace(/,/g, '');
 export function parse(h) {
@@ -17,7 +17,7 @@ for (; n < MAX; n++) {
   let l = null; for (let i = 0; i < 3 && !l; i++) { try { const r = await fetch('https://t.me/s/giftwhalefeed' + (before ? '?before=' + before : ''), { signal: AbortSignal.timeout(15000) }); if (r.ok) l = parse(await r.text()); } catch (e) {} if (!l) await sleep(3000); }
   if (!l) { ok = false; break; } if (!l.length) break;
   for (const x of l) if (x.id > W.last) got.set(x.id, x);
-  before = Math.min(...l.map(x => x.id)); if (before <= W.last || Math.min(...l.map(x => x.t)) < cut) break; await sleep(700);
+  before = Math.min(...l.map(x => x.id)); if (before <= W.last || Math.min(...l.map(x => x.t)) < cut) break; await sleep(400);
 }
 if (!ok && W.last) console.log('кити: сторінка не відкрилась, спробую наступного разу');
 else { // обрив посередині не зберігаємо, щоб не лишити дірку
