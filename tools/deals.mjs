@@ -66,7 +66,8 @@ async function pass() {
     for (const mk of done) for (const k of Object.keys(m)) st.known[nk(c) + '|' + k + '|' + mk] = 1;
   }
   for (const { c, x } of await mono()) { if (hits.some(z => z.x.slug === x.slug)) { hits.find(z => z.x.slug === x.slug).mono = true; continue; } const q = refAt(M[nk(c) + '|' + nk(x.modelName)], Date.now() / 6e4); // звичайна ціна моделі на будь-якому фоні
-    hits.push({ c, x, ref: q, h: heat(load, c, x.modelName), g: q ? gain(x.p, q) : 0, good: false, mono: true }); }
+    if (q && x.p > q.p * 1.4) continue; // моно продають зазвичай на 14–23% дорожче; у 2–5 разів дорожчі — шум
+   hits.push({ c, x, ref: q, h: heat(load, c, x.modelName), g: q ? gain(x.p, q) : 0, good: false, mono: true }); }
   hits.sort((a, b) => b.good - a.good || b.g / b.x.p - a.g / a.x.p);
   console.log(`коло ${Math.round((Date.now() - t0) / 1000)} с · лотів ${lots} · нових ${fresh} · вигідних ${hits.filter(z => z.good).length} · цікавих ${hits.filter(z => !z.good).length} · без відповіді ${bad} · запитів ${asks} · «забагато запитів» ${busy}`);
   let sent = 0;
