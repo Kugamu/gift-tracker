@@ -60,6 +60,7 @@ polyline.up,.spk.up polyline{stroke:var(--up)}polyline.dn,.spk.dn polyline{strok
 .pav,.av{position:relative;width:44px;height:44px;border-radius:9px;overflow:hidden;display:grid;place-items:center;background:var(--card);color:var(--mut);font-size:14px;text-decoration:none;flex:none}
 .pav img,.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pav img.png{object-fit:contain;padding:4px}
 .tn b,.tn small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tn b{font-size:16px}.tn b small{display:inline;color:var(--mut);font-weight:400}.tn small{font-size:13.5px;color:var(--mut);margin-top:1px}.tn small.dn{color:var(--dn)}
+.hsn{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-top:2px}
 .htm{width:auto;min-width:74px;min-height:32px;margin:-4px 0 -4px 6px;padding:2px 8px;border:0;border-radius:8px;background:var(--card);color:inherit;font:inherit;font-weight:500;text-align:right}.htm::-webkit-calendar-picker-indicator{display:none}
 .spk{width:64px;height:28px;overflow:visible}.spk polyline{stroke-width:1.6}
 .tv,.pf{text-align:right;min-width:62px}.tv b,.tv small,.pf b,.pf small{display:block}.tv small,.pf small{font-size:13.5px;color:var(--mut)}.tv small.up{color:var(--up)}.tv small.dn{color:var(--dn)}
@@ -241,7 +242,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v89</p>
+<p class="ver">Подарунки · v90</p>
 </section>
 </main>
 
@@ -430,6 +431,15 @@ ${repDays()}
 <dl class="rows kv"><dt>Куплено</dt><dd>${bought.length?bought.length+' за '+fTn(spentT)+' TON':'0'}</dd><dt>Продано</dt><dd>${sold.length?sold.length+' за '+fTn(sold.reduce((a,g)=>a+n(g.sellTon),0))+' TON':'0'}</dd>${avgD!==null?`<dt>Від купівлі до продажу</dt><dd>${nf(Math.round(avgD*10)/10)} ${dWord(Math.round(avgD))}</dd>`:''}${top.length?`<dt>Найкраща угода, ${esc(split(top[0].name)[0])}</dt><dd class="${cl(calc(top[0]).sold)}">${pm(calc(top[0]).sold)}</dd>`:''}</dl>
 ${repChart()}`}
 $('mrep').addEventListener('click',e=>{const k=e.target.closest('[data-rk]');if(k){repM=k.dataset.rk;renderRep();return}const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;const [y,m]=repM.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.rm),1);repM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderRep()});
+/* скільки вигідніше тримати: продані угоди за часом тримання і за колекціями */
+const heldMin=g=>{const a=buyTs(g),b=sellTs(g);if(a&&b&&b>=a)return (b-a)/6e4;const k=daysOf(g);return k===null?null:k?k*1440:720}; // без точного часу: той самий день = «до доби»
+function repHold(sold){const T=LANG==='ru'?['До часа','До суток','1–3 дня','Дольше 3 дней','Сколько выгоднее держать','По коллекциям','за сделку','сделка','сделки','сделок','Сделок пока мало, выводы делать рано']:['До години','До доби','1–3 дні','Довше 3 днів','Скільки вигідніше тримати','За колекціями','за угоду','угода','угоди','угод','Угод поки мало, висновки робити рано'];
+  const Z=sold.map(g=>({c:split(g.name)[0],m:heldMin(g),b:n(g.buyTon),p:n(g.sellTon)*sNf(g)-n(g.buyTon)})).filter(x=>x.b>0);if(Z.length<3)return '';
+  const w=k=>k%10===1&&k%100!==11?T[7]:k%10>1&&k%10<5&&(k%100<12||k%100>14)?T[8]:T[9];
+  const row=(t,a)=>{const p=a.reduce((x,z)=>x+z.p,0),b=a.reduce((x,z)=>x+z.b,0),v=p/a.length;return `<dt>${esc(t)}<small class="hsn">${a.length} ${w(a.length)}</small></dt><dd class="${cl(v)}">${v>=0?'+':'−'}${fTn(Math.abs(v))} TON<small class="hsn">${pc(p/b*100)}</small></dd>`};
+  const B=[60,1440,4320,Infinity].map((hi,i,A)=>[T[i],Z.filter(x=>x.m!==null&&x.m<hi&&x.m>=(i?A[i-1]:0))]).filter(x=>x[1].length);
+  const C={};for(const x of Z)(C[x.c]||=[]).push(x);const L=Object.entries(C).map(([c,a])=>[c,a,a.reduce((x,z)=>x+z.p,0)/a.length]).sort((a,b)=>b[2]-a[2]).slice(0,5);
+  return `<h2 class="sh">${T[4]}</h2><dl class="rows kv">${B.map(x=>row(...x)).join('')}</dl><h2 class="sh">${T[5]}</h2><dl class="rows kv">${L.map(x=>row(x[0],x[1])).join('')}</dl>${Z.length<20?`<p class="hint">${T[10]}</p>`:''}`}
 function renderStats(hold,sold){renderRep();
   if(!items.length){$('stats').innerHTML=`<div class="empty"><h3>Поки немає даних</h3><p>Додай перший подарунок — тут з'явиться статистика.</p></div>`;return}
   const hc=hold.map(calc),ss=sold.map(g=>({g,c:calc(g)}));
@@ -441,7 +451,7 @@ function renderStats(hold,sold){renderRep();
   const noRate=!n(S.rate);
   const kv=(k,v,c)=>`<dt>${k}</dt><dd class="${c||''}">${v}</dd>`;
   $('stats').innerHTML=`<h2 class="sh">За весь час</h2>${repCum()}<dl class="rows kv">${sold.length?kv('Заробив',pm(prof),cl(prof))+kv('У TON',(tonD>=0?'+':'−')+fT(Math.abs(tonD)),cl(tonD))+kv('Угод у плюс',win+' / '+sold.length)+kv('Середньо за угоду',pm(prof/sold.length),cl(prof)):''}${best?kv('Найкраща, '+esc(split(best.g.name)[0]),pm(best.c.sold),cl(best.c.sold)):''}${worst&&sold.length>1?kv('Найгірша, '+esc(split(worst.g.name)[0]),pm(worst.c.sold),cl(worst.c.sold)):''}</dl>
-<h2 class="sh">На руках</h2><dl class="rows kv">${kv('Подарунків',hold.length)}${kv('Вкладено',fM(inv))}${noRate?'':kv('Зміна через курс TON',pm(nowv-inv),cl(nowv-inv))}</dl>`;
+${repHold(sold)}<h2 class="sh">На руках</h2><dl class="rows kv">${kv('Подарунків',hold.length)}${kv('Вкладено',fM(inv))}${noRate?'':kv('Зміна через курс TON',pm(nowv-inv),cl(nowv-inv))}</dl>`;
 }
 
 function calcOut(){const t=n($('kt').value),p=$('kp').value===''?n(S.tp):n($('kp').value);

@@ -23,9 +23,17 @@ export function lotInfo({ gs, sleep, load, D, late = () => false, page = u => fe
     if (!x.slug || late()) return {}; const G = await ask('gift/by-slug/' + E(x.slug)), t = (await page('https://t.me/nft/' + E(x.slug)).catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), g = (a, b) => (t.match(new RegExp(` ${a} (.{1,60}?) ([\\d.]+)% ${b} `)) || []).slice(1);
     const sy = g('Symbol', 'Quantity'); return { crafted: G && 'crafted' in G ? !!G.crafted : null, mo: g('Model', 'Backdrop')[1], bd: g('Backdrop', 'Symbol')[1], sy: sy[0] || x.symbolName, syp: sy[1] };
   }
+  // за скільки продавали саме цей подарунок: публічні канали продажів пишуть його номер. undefined — не вдалося перевірити
+  const strip = s => s.replace(/<br\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  async function hist(x) {
+    const no = (String(x.slug || '').match(/-(\d+)$/) || [])[1], c = D && D.cols.find(k => nk(k) === nk(x.collectionName)); if (!no || !c || late()) return undefined;
+    const R = await Promise.all([['mrkt', 'mrktnotification'], ['portals', 'portals_notifications']].map(async ([mk, ch]) => { const h = await page('https://t.me/s/' + ch + '?q=' + E(c + ' #' + no)).catch(() => ''); if (!h) return null;
+      return [...h.matchAll(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>[\s\S]*?datetime="([^"]+)"/g)].map(m => { const s = strip(m[1]), n = s.match(/Gift Sold\s*([^\n#]+?)\s*#(\d+)/), p = s.match(/Price:\s*([\d.,]+)/); return n && p && n[2] === no && nk(n[1]) === nk(c) && !/pinned «/.test(s) ? { p: +p[1].replace(',', ''), mk, t: Date.parse(m[2]) } : null; }).filter(z => z && z.p > 0 && z.t); }));
+    return R.includes(null) ? undefined : R.flat().sort((a, b) => b.t - a.t);
+  }
   return async x => {
     const c = x.collectionName, m = x.modelName, b = x.backdropName, not = l => l && l.filter(z => z.slug !== x.slug); if (!c || !m || !b) return {};
     const all = not(await lots(c, b)), same = not(await lots(c, b, m)), own = await sales(c, b, m), oth = own && !own.length ? ((await sales(c, b)) || []).filter(z => nk(z.m) !== nk(m)) : [], or = await orders(c, b, m);
-    return { floor: all && all[0] ? all[0].p : null, lots: same, own, oth, orders: or && or.filter(o => !o.sy.length || o.sy.some(s => nk(s) === nk(x.symbolName))), x: { ...await rare(x), day: day(c, b) } }; // ордер на інший візерунок цьому лоту не підходить
+    return { floor: all && all[0] ? all[0].p : null, lots: same, own, oth, orders: or && or.filter(o => !o.sy.length || o.sy.some(s => nk(s) === nk(x.symbolName))), hist: await hist(x), x: { ...await rare(x), day: day(c, b) } }; // ордер на інший візерунок цьому лоту не підходить
   };
 }

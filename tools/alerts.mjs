@@ -5,6 +5,7 @@ import { tgSend } from './tg.mjs';
 import { card, profit, f2 } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { maskRef } from './mask.mjs';
+import { waves, waveText } from './wave.mjs';
 import { tasteRef, niceNew } from './nice.mjs';
 import { valueNew, isTop } from './value.mjs';
 import { goldNames, goldLots, goldNew } from './gold.mjs';
@@ -175,6 +176,13 @@ if (GS_KEY && PLAIN) {
     const h = heat(load, x.c, x.mo);
     msgs.push(lotMsg({ c: x.c, ref: { p: x.ref, own: false }, h }, x.x));
   }
+}
+// 8) колекцію почали скуповувати: продажів за годину в рази більше, ціна рушила вгору
+{
+  const D = DD || JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), end = D.s.reduce((a, x) => Math.max(a, x[0]), 0); st.wave ||= {};
+  const L = now / 6e4 - end < 30 ? waves(D, st.wave) : []; console.log('сплески:', L.map(w => w.c + ' ' + w.n + ' шт, звичайно ' + w.rate.toFixed(1) + ', +' + w.up.toFixed(1) + '%').join('; ') || 'немає');
+  for (const w of L.slice(0, 2)) { msgs.push({ html: waveText(D, w) }); if (!DRY) st.wave[w.c] = w.t; }
+  for (const [c, t] of Object.entries(st.wave)) if (end - t > 2880) delete st.wave[c];
 }
 for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
 

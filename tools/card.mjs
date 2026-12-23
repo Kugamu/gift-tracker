@@ -38,6 +38,7 @@ export function card(d, now = Date.now()) {
     + (d.floor ? `Флор ${B}: <b>${f0(d.floor)}</b> (лот ${pc(d.p, d.floor)})\n` : '') + (F.pr != null ? `Если продать за ${f0(F.sell)}${F.guess ? ' (цена других моделей)' : ''}: <b>${sg(F.pr)} TON</b>\n` : '')
     + block(['Ордера', O && O.length ? ' · продать сразу' : ''], O && O.slice(0, 4).map(o => `<b>${f0(o.p)}</b> · ${mn(o.mk)} · ${o.mod ? 'на эту модель' : o.bd ? 'на ' + B : 'на коллекцию'}${o.n > 1 ? ` · ${o.n} шт` : ''} · <b>${sg(o.p * (1 - FEE) - d.p)}</b>`), 'не нашёл')
     + block([mine || !d.own ? 'Покупали' : 'Покупали другие на ' + B, F.usual ? ` · обычно <b>${f0(F.usual)}</b>` : ''], d.own && buy.map(x => `<b>${f0(x.p)}</b> · ${mine || !x.m ? mn(x.mk) : esc(x.m)} · ${ago(x.t, now)}`), 'не нашёл')
+    + (d.hist && d.hist.length ? block(['Этот самый подарок', (k => k > 1 ? ` · продали <b>${k}</b> ${w(k, 'раз', 'раза', 'раз')} за сутки` : '')(d.hist.filter(z => now - z.t < DAY).length)], d.hist.slice(0, 3).map(z => `<b>${f0(z.p)}</b> · ${mn(z.mk)} · ${ago(z.t, now)}`)) : '') // за скільки продавали саме цей номер
     + block(['Продают', L && L.length ? ` · ещё <b>${L.length}</b>` : ''], L && L.slice(0, 5).map(l => `<b>${l.url ? `<a href="${esc(l.url)}">${f0(l.p)}</a>` : f0(l.p)}</b> · ${mn(l.mk)} · ${pc(l.p, d.p)}`), 'других таких нет')
     + (fast.length ? block(['Быстро ли продастся'], fast) : '') + (gift.length ? block(['Подарок'], gift) : '');
 }
