@@ -240,7 +240,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v87</p>
+<p class="ver">Подарунки · v88</p>
 </section>
 </main>
 
@@ -373,6 +373,13 @@ const title=name=>{const [a,b]=split(name);return esc(a||name)+(b?` <small>${esc
 const sNf=g=>g.sellMode==='top'?1:1-n(g.sellFee??S.fee)/100;
 const dOf=s=>{const p=String(s||'').split('-').map(Number);return p.length===3&&p[2]?Date.UTC(p[0],p[1]-1,p[2]):NaN};
 const daysOf=g=>{const a=dOf(g.date),b=g.sold?dOf(g.sellDate):dOf(today());return isNaN(a)||isNaN(b)?null:Math.max(0,Math.round((b-a)/864e5))};
+/* час купівлі: окреме поле або момент додавання (він є в id), якщо подарунок додали того ж дня; час продажу — sellAt */
+const dayOfTs=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const buyTs=g=>{const m=/^g([0-9a-z]{8})[0-9a-z]{1,4}$/.exec(g.id||''),t=m?parseInt(m[1],36):0;return t>15e11&&t<=Date.now()+6e4&&dayOfTs(t)===g.date?t:0};
+const sellTs=g=>g.sellAt>0&&dayOfTs(g.sellAt)===g.sellDate?g.sellAt:0;
+function heldTxt(g){const a=buyTs(g),b=g.sold?sellTs(g):Date.now(),k=daysOf(g);
+  if(a&&b&&b>=a){const m=Math.floor((b-a)/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?d+' '+dWord(d)+(h?' '+h+' год':''):h?h+' год'+(m%60?' '+m%60+' хв':''):Math.max(1,m)+' хв'}
+  return k===null?'':k?k+' '+dWord(k):'менше дня'}
 const dWord=k=>{const m=k%10,c=k%100;return m===1&&c!==11?'день':m>=2&&m<=4&&(c<12||c>14)?'дні':'днів'};
 function calc(g){
   const cost=n(g.buyTon)*n(g.buyRate),r=n(S.rate),fee=n(S.fee)/100,tp=n(S.tp)/100;
@@ -452,7 +459,7 @@ function holdCard(g,noRate){const c=calc(g),id=esc(g.id),ch=noRate||!n(g.buyRate
       :[1,2,3,4,5,6,7,8,9,10].map(k=>{const P=Math.ceil((c.be+k/c.nf)*100)/100;return {k:'+'+k+' TON',P,b:c.buyer(P),g:k*n(S.rate)}});
     return `<div class="lad"><div class="lh"><span>Щоб заробити чистими — вписати</span><div class="seg" role="group" aria-label="Режим таблиці"><button type="button" data-a="lm" data-v="ton" class="${S.lm==='pct'?'':'on'}">+TON</button><button type="button" data-a="lm" data-v="pct" class="${S.lm==='pct'?'on':''}">+%</button></div></div><div class="chips">${arr.map(x=>`<button type="button" class="chip" data-copy="${+x.P.toFixed(2)}"><i>${x.k}</i><b>${fTn(x.P)}</b><small>${S.fm==='top'?'покупцю '+fTn(x.b)+' · ':''}${pm(x.g)}</small></button>`).join('')}</div></div>`})();
   return `<article class="g card">
-<div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>${fT(n(g.buyTon))} × ${fR(g.buyRate)}${g.date?' · '+fD(g.date):''}</p>${daysOf(g)!==null?`<span class="hd">${daysOf(g)} ${dWord(daysOf(g))} на руках</span>`:''}</div><div class="gc"><b>${fM(c.cost)}</b><span>собівартість</span></div></div>
+<div class="gh">${av(g.name,g)}<div class="gi"><h3>${title(g.name)}</h3><p>${fT(n(g.buyTon))} × ${fR(g.buyRate)}${g.date?' · '+fD(g.date):''}</p>${daysOf(g)!==null?`<span class="hd">${heldTxt(g)} на руках</span>`:''}</div><div class="gc"><b>${fM(c.cost)}</b><span>собівартість</span></div></div>
 <div class="price"><div><span class="lbl">Вписати в ціну · +${nf(n(S.tp))}%</span><b class="pv">${noRate?'—':fTn(c.list)+'<small> TON</small>'}</b><span class="note">${noRate?'Вкажи курс TON':S.fm==='top'?'покупець побачить '+fT(c.buyer(c.list)):'комісію вже враховано'}</span></div>${noRate?'':`<button type="button" class="cp" data-copy="${+c.list.toFixed(2)}" aria-label="Скопіювати ціну">${I.copy}</button>`}</div>
 ${pmHoldHTML(g,c)}
 <div class="mx"><div><span>В нуль</span><b>${noRate?'—':fT(c.be)}</b></div><div><span>За ті ж ${fTn(n(g.buyTon))} TON</span><b class="${noRate?'':cl(c.nowVal-c.cost)}">${noRate?'—':pm(c.nowVal-c.cost)}</b></div><div><span>Курс з купівлі</span><b class="${ch===null?'':cl(ch)}">${ch===null?'—':pc(ch)}</b></div></div>
@@ -471,7 +478,7 @@ function tileHTML(g){const fl=gFL(g),[nm,no]=split(g.name),img=g.slug?NFTIMG(g.s
 var gSid=null;
 function gsUpd(){const g=items.find(x=>x.id===gSid);if(g&&!g.sold&&g.slug&&!BDG[g.slug.toLowerCase()])setTimeout(blLoad,0);if(!g||g.sold){gSid=null;if(openS==='gSheet')closeSheet(false);return}$('gsH').innerHTML=title(g.name);$('gsC').innerHTML=holdCard(g,!n(S.rate))+gsGiftHTML(g);gsGiftLoad(g)}
 function soldCard(g){const c=calc(g),id=esc(g.id),pct=c.cost?c.sold/c.cost*100:0,tonD=n(g.sellTon)*sNf(g)-n(g.buyTon);
-  return `<details class="g sld"><summary><span class="pav">${esc(ini(g.name))}${g.slug||g.col?`<img src="${g.slug?NFTIMG(esc(g.slug)):`https://nft.fragment.com/gift/${esc(g.col)}-1.small.jpg`}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span><span class="tn"><b>${title(g.name)}</b><small>${fTn(n(g.buyTon))} → ${fTn(n(g.sellTon))}${g.sellDate?', '+fD(g.sellDate):''}</small></span><span class="tv"><b class="${cl(tonD)}">${tonD>=0?'+':'−'}${fTn(Math.abs(tonD))}</b><small>${pm(c.sold)}</small></span></summary><div class="bdx" style="padding-top:12px;margin-top:12px"><dl class="rows" style="padding-bottom:12px"><dt>Купив</dt><dd>${fT(n(g.buyTon))} × ${fR(g.buyRate)}</dd><dt>Собівартість</dt><dd>${fM(c.cost)}</dd>${g.date?`<dt>Дата купівлі</dt><dd>${fD(g.date)}</dd>`:''}<dt>Продав</dt><dd>${fT(n(g.sellTon))} × ${fR(g.sellRate)}</dd>${daysOf(g)!==null&&g.date&&g.sellDate?`<dt>Тримав</dt><dd>${daysOf(g)} ${dWord(daysOf(g))}</dd>`:''}<dt>Різниця в TON</dt><dd class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</dd></dl></div>
+  return `<details class="g sld"><summary><span class="pav">${esc(ini(g.name))}${g.slug||g.col?`<img src="${g.slug?NFTIMG(esc(g.slug)):`https://nft.fragment.com/gift/${esc(g.col)}-1.small.jpg`}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span><span class="tn"><b>${title(g.name)}</b><small>${fTn(n(g.buyTon))} → ${fTn(n(g.sellTon))}${g.sellDate?', '+fD(g.sellDate):''}</small></span><span class="tv"><b class="${cl(tonD)}">${tonD>=0?'+':'−'}${fTn(Math.abs(tonD))}</b><small>${pm(c.sold)}</small></span></summary><div class="bdx" style="padding-top:12px;margin-top:12px"><dl class="rows" style="padding-bottom:12px"><dt>Купив</dt><dd>${fT(n(g.buyTon))} × ${fR(g.buyRate)}</dd><dt>Собівартість</dt><dd>${fM(c.cost)}</dd>${g.date?`<dt>Дата купівлі</dt><dd>${fD(g.date)}</dd>`:''}<dt>Продав</dt><dd>${fT(n(g.sellTon))} × ${fR(g.sellRate)}</dd>${daysOf(g)!==null&&g.date&&g.sellDate?`<dt>Тримав</dt><dd>${heldTxt(g)}</dd>`:''}<dt>Різниця в TON</dt><dd class="${cl(tonD)}">${tonD>=0?'+':''}${fT(tonD)}</dd></dl></div>
 <div class="ga"><button class="wide" data-a="unsell" data-id="${id}" type="button">${I.undo}Повернути в покупки</button><button class="ic" data-a="del" data-id="${id}" type="button" aria-label="Видалити">${I.trash}</button></div>
 </details>`}
 
@@ -963,7 +970,7 @@ const RU_P=[
 ["Мова","Язык"],
 ["Мої ордери","Мои ордера"],["Під баланс","Под баланс"],["Скопіювати для бота","Скопировать для бота"],["Скопійовано — надішли боту","Скопировано — отправь боту"],["Додати","Добавить"],["Список для бота актуальний","Список для бота актуален"],["Фон, якщо є","Фон, если есть"],["Модель, якщо є","Модель, если есть"],["Ціна, TON","Цена, TON"],["Вибери колекцію зі списку","Выбери коллекцию из списка"],["Впиши ціну","Впиши цену"],["Не вдалося скопіювати","Не удалось скопировать"],["Капіталізація","Капитализация"],["Зміна за день","Изменение за день"],["Продажі за 24 год","Продажи за 24 ч"],["Ще раз","Ещё раз"]
 ];
-const RU_W={"усі":"все","Карта":"Карта","подарунки":"подарки","Подарунок":"Подарок","подарунок":"подарок","подарунків":"подарков","подарунка":"подарка","Покупки":"Покупки","Продажі":"Продажи","Звіт":"Отчёт","Опції":"Опции","Статистика":"Статистика",
+const RU_W={"усі":"все","менше дня":"меньше дня","Карта":"Карта","подарунки":"подарки","Подарунок":"Подарок","подарунок":"подарок","подарунків":"подарков","подарунка":"подарка","Покупки":"Покупки","Продажі":"Продажи","Звіт":"Отчёт","Опції":"Опции","Статистика":"Статистика",
 "Купив":"Купил","купив":"купил","Продав":"Продал","продав":"продал","Заробив":"Заработал","заробив":"заработал","Заробиш":"Заработаешь","Отримав":"Получил","Тримав":"Держал","Куплено":"Куплено","Продано":"Продано","продано":"продано",
 "Ціна":"Цена","ціна":"цена","ціну":"цену","Ціль":"Цель","ціль":"цель","Ордери":"Ордера","ордери":"ордера","ордерів":"ордеров","Ордер":"Ордер","Ключ":"Ключ","Флор":"Флор","Колекція":"Коллекция","Кількість":"Количество","Назва":"Название","Статус":"Статус","Посилання":"Ссылка",
 "Зберегти":"Сохранить","Вставити":"Вставить","Сховати":"Скрыть","Видалити":"Удалить","Видалити?":"Удалить?","Змінити":"Изменить","Оновити":"Обновить","Закрити":"Закрыть","Вийти":"Выйти","Поставити":"Поставить","Надіслати":"Отправить","Очистити":"Очистить","Вимкнути":"Выключить","Підключи":"Подключи",
@@ -1986,7 +1993,7 @@ $('sellNo').onclick=closeSheet;
 $('sellOk').onclick=()=>{const g=items.find(x=>x.id===sellId);if(!g)return closeSheet();
   if(!n($('ss').value)){toast('Впиши ціну продажу');$('ss').focus();return}
   if(!n($('sr').value)){toast('Впиши курс TON');$('sr').focus();return}
-  const ng={...g,sold:true,sellTon:n($('ss').value),sellRate:n($('sr').value),sellFee:n(S.fee),sellMode:S.fm,sellDate:today()};
+  const ng={...g,sold:true,sellTon:n($('ss').value),sellRate:n($('sr').value),sellFee:n(S.fee),sellMode:S.fm,sellDate:today(),sellAt:Date.now()};
   items=items.map(x=>x.id===g.id?ng:x);sellId=null;closeSheet();render();putItem(ng);toast('Продаж збережено: '+pm(calc(ng).sold))};
 
 /* ---- copy price ---- */
@@ -2000,7 +2007,7 @@ function cardAct(e){const b=e.target.closest('button[data-a]');if(!b)return;cons
     else{b.dataset.c=1;const h=b.innerHTML;b.classList.add('confirm');b.textContent='Видалити?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.classList.remove('confirm');b.innerHTML=h}},3000)}}
   else if(a==='lm'){S.lm=b.dataset.v==='pct'?'pct':'ton';saveSettings();render()}
   else if(a==='sell'&&g)openSell(g);
-  else if(a==='unsell'&&g){const ng={...g,sold:false};delete ng.sellTon;delete ng.sellRate;delete ng.sellFee;delete ng.sellMode;delete ng.sellDate;items=items.map(x=>x.id===id?ng:x);render();putItem(ng);toast('Повернуто в покупки')}
+  else if(a==='unsell'&&g){const ng={...g,sold:false};delete ng.sellTon;delete ng.sellRate;delete ng.sellFee;delete ng.sellMode;delete ng.sellAt;delete ng.sellDate;items=items.map(x=>x.id===id?ng:x);render();putItem(ng);toast('Повернуто в покупки')}
 }
 $('list').addEventListener('click',cardAct);$('iq').addEventListener('input',render);$('gsC').addEventListener('click',cardAct);
 $('list').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;gSid=t.dataset.g;gsUpd();if(gSid)openSheet('gSheet')});
@@ -2023,7 +2030,7 @@ $('xc').onclick=async()=>{const t=JSON.stringify({v:1,S,items});$('xt').value=t;
   try{await navigator.clipboard.writeText(t);$('xm').textContent='Скопійовано: '+items.length+' '+pl(items.length,'подарунок','подарунки','подарунків')+'. Встав у Нотатки.'}catch(e){$('xt').select();$('xm').textContent='Текст у полі нижче — виділи й скопіюй вручну.'}};
 $('xi').onclick=()=>{try{const d=JSON.parse($('xt').value);if(!d||!Array.isArray(d.items))throw 0;
   let add=0;d.items.forEach(g=>{if(!g||typeof g.id!=='string')return;const ng={id:g.id,name:String(g.name||'Подарунок'),buyTon:n(g.buyTon),buyRate:n(g.buyRate),date:String(g.date||''),sold:!!g.sold};
-    if(g.sold){ng.sellTon=n(g.sellTon);ng.sellRate=n(g.sellRate);ng.sellFee=n(g.sellFee);ng.sellMode=g.sellMode==='top'?'top':'cut';ng.sellDate=String(g.sellDate||'')}
+    if(g.sold){ng.sellTon=n(g.sellTon);ng.sellRate=n(g.sellRate);ng.sellFee=n(g.sellFee);ng.sellMode=g.sellMode==='top'?'top':'cut';ng.sellDate=String(g.sellDate||'');if(g.sellAt>0)ng.sellAt=+g.sellAt}
     items=items.filter(x=>x.id!==ng.id).concat(ng);putItem(ng);add++});
   if(d.S){['rate','tp','fee'].forEach(k=>{if(d.S[k]!==undefined)S[k]=d.S[k]});if(d.S.cs)S.cs=String(d.S.cs);if(d.S.fm)S.fm=d.S.fm==='cut'?'cut':'top';loadSettingsUI();saveSettings()}
   render();$('xm').textContent='Додано: '+add+'.';$('xt').value='';toast('Дані додано')}catch(e){$('xm').textContent='Не схоже на дані з програми. Скопіюй ще раз.'}};
