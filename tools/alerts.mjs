@@ -181,8 +181,14 @@ for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) 
 // перевірка без відправки: як виглядали б справжні лоти
 if (DRY) for (const { c, x } of [...new Map(blackAll.filter(z => isTop(heat(load, z.c, z.x.modelName))).map(z => [z.c, z])).values()].slice(0, 3)) { const t = tasteRef(DD)(c, x.modelName, x.backdropName); console.log('— приклад:\n' + card(await lotData(lotMsg({ c, ref: t && { p: t.p, own: t.own >= 3, n: t.own }, h: heat(load, c, x.modelName) }, x)))); }
 const tg = (method, body) => tgSend(BOT_TOKEN, method, { chat_id: CHAT_ID, ...body });
+// забути, що лот бачили: тоді наступна перевірка знайде його знову
+const forget = slug => { delete st.seen[slug]; if (st.gold?.seen) delete st.gold.seen[slug]; if (st.nice?.seen) delete st.nice.seen[slug]; };
+let held = 0;
 for (const m of msgs) {
-  const lot = !!m.x, d = lot ? await lotData(m) : null, text = lot ? card(d) : m.html || m;
+  const lot = !!m.x, d = lot ? await lotData(m) : null;
+  // без ордерів, покупок чи таких самих лотів оцінка — лише здогад: не надсилаємо, перевіримо наступного разу
+  if (lot && !m.info.test && !(d.own && d.lots && d.orders)) { held++; console.log('відкладено: не вдалося перевірити', m.x.slug, ['own', 'lots', 'orders'].filter(k => !d[k]).join(',')); if (!DRY) forget(m.x.slug); continue; }
+  const text = lot ? card(d) : m.html || m;
   if (lot && m.kb[0][0] && profit(d).good) m.kb[0][0].style = 'success'; // зелена кнопка — лише коли видно заробіток
   if (DRY) { console.log('— повідомлення:\n' + text); continue; }
   const extra = lot || m.html ? { parse_mode: 'HTML', ...(lot && m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r;
@@ -190,9 +196,9 @@ for (const m of msgs) {
   const nft = lot && m.x.slug ? 'https://t.me/nft/' + encodeURIComponent(m.x.slug) : '';
   r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...extra });
   const j = r.json; console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
-  if (r.unsent && lot) { delete st.seen[m.x.slug]; if (st.gold?.seen) delete st.gold.seen[m.x.slug]; if (st.nice?.seen) delete st.nice.seen[m.x.slug]; } // не дійшло — спробуємо наступного разу
+  if (r.unsent && lot) forget(m.x.slug); // не дійшло — спробуємо наступного разу
   fs.writeFileSync(DIR + '/alerts.json', JSON.stringify(st)); // якщо перевірку обірве ліміт часу, надіслане не прийде вдруге
   await sleep(400);
 }
-console.log('сповіщень', msgs.length);
+console.log('сповіщень', msgs.length - held, '· відкладено', held);
 if (!DRY) fs.writeFileSync(DIR + '/alerts.json', JSON.stringify(st));
