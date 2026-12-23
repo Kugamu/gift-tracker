@@ -11,8 +11,8 @@ import { salesByModel, refAt, gain, LO, HI } from './deals-ref.mjs';
 
 const [, , DIR = 'd', OUT = 'd2'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true';
 if (!GS_KEY || (!DRY && (!BOT_TOKEN || !CHAT_ID))) { console.log('немає ключів — швидка перевірка вимкнена'); process.exit(0); }
-const UNTIL = (+process.env.UNTIL || 0) * 1000, PAUSE = 1000, sleep = ms => new Promise(r => setTimeout(r, ms)), left = () => UNTIL - Date.now();
-let st = {}; try { st = JSON.parse(fs.readFileSync(OUT + '/deals.json', 'utf8')); } catch (e) {} st.seen ||= {}; st.sent ||= {};
+const UNTIL = (+process.env.UNTIL || 0) * 1000, PAUSE = 1300, sleep = ms => new Promise(r => setTimeout(r, ms)), left = () => UNTIL - Date.now();
+let st = {}; try { st = JSON.parse(fs.readFileSync(OUT + '/deals.json', 'utf8')); } catch (e) {} st.seen ||= {}; st.sent ||= {}; st.known ||= {};
 const save = () => { if (!DRY) fs.writeFileSync(OUT + '/deals.json', JSON.stringify(st)); };
 let asks = 0, busy = 0;
 const gs = async (p, body) => { for (let i = 0; i < 2; i++) { asks++; try { const r = await fetch('https://gift-satellite.dev/api/' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Token ' + GS_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (r.ok) return await r.json(); if (r.status !== 429) return null; busy++; } catch (e) {} await sleep(5000); } return null; };
@@ -20,28 +20,32 @@ const MKN = { mrkt: 'MRKT', portals: 'Portals' }, run = (f, ...a) => { try { con
 
 let D, M, T, load = null, fed = 0;
 async function refresh() { // раз на 5 хвилин — свіжі продажі, канал китів і сітка
-  if (Date.now() - fed < 5 * 6e4) return; fed = Date.now();
+  if (T && Date.now() - fed < 5 * 6e4) return; fed = Date.now();
   run('market.mjs', DIR + '/market.json'); run('whales.mjs', OUT + '/whales.json'); run('grid.mjs', DIR + '/market.json', OUT + '/whales.json', OUT + '/grid.json');
   D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); M = salesByModel(D); load ||= await gs('filters-load');
   const now = Date.now() / 6e4, name = Object.fromEntries(D.mods.map(m => [nk(m), m])), col = Object.fromEntries(D.cols.map(c => [nk(c), c])); T = {};
   for (const [k, l] of Object.entries(M)) { const ref = refAt(l, now); if (!ref || ref.p < LO * 1.03 || ref.p > HI * 1.5) continue; const [c, m] = k.split('|'); if (name[m]) (T[c] ||= { c: col[c], m: {} }).m[m] = { name: name[m], ref }; }
   console.log('стежу: колекцій', Object.keys(T).length, '· моделей', Object.values(T).reduce((a, x) => a + Object.keys(x.m).length, 0));
 }
+let turn = 0;
+// колекції, де багато моделей за 100–200 TON, — щокола; решта — по черзі, третина за коло: так удвічі менше запитів
+const queue = () => { const a = Object.values(T), big = a.filter(x => Object.keys(x.m).length >= 5), rest = a.filter(x => !big.includes(x)); turn++; return [...big, ...rest.filter((x, i) => i % 3 === turn % 3)]; };
 async function pass() {
   const hits = [], t0 = Date.now(); let lots = 0, bad = 0, fresh = 0;
-  for (const { c, m } of Object.values(T)) {
-    const nm = Object.keys(load || {}).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, ''), names = Object.values(m).map(x => x.name), all = [];
-    for (const mk of ['portals', 'mrkt']) { const r = await gs(`search/${mk}/${encodeURIComponent(nm)}?models=${encodeURIComponent(names.join(','))}`); await sleep(PAUSE); if (!Array.isArray(r)) { bad++; continue; } for (const x of r) if (x?.slug && +x.normalizedPrice > 0 && m[nk(x.modelName)] && !isBlack(x.backdropName)) all.push({ ...x, market: x.market || mk, p: +x.normalizedPrice }); }
+  for (const { c, m } of queue()) {
+    const nm = Object.keys(load || {}).find(k => nk(k) === nk(c)) || c.replace(/[^A-Za-z0-9]/g, ''), names = Object.values(m).map(x => x.name), all = [], done = [];
+    for (const mk of ['portals', 'mrkt']) { const r = await gs(`search/${mk}/${encodeURIComponent(nm)}?models=${encodeURIComponent(names.join(','))}`); await sleep(PAUSE); if (!Array.isArray(r)) { bad++; continue; } done.push(mk); for (const x of r) if (x?.slug && +x.normalizedPrice > 0 && m[nk(x.modelName)] && !isBlack(x.backdropName)) all.push({ ...x, market: x.market || mk, p: +x.normalizedPrice }); }
     all.sort((a, b) => a.p - b.p); lots += all.length;
     for (const x of all) {
-      const isNew = !st.seen[x.slug]; st.seen[x.slug] = Date.now(); if (isNew) fresh++;
+      const isNew = !st.seen[x.slug] && st.known[nk(c) + '|' + nk(x.modelName) + '|' + x.market]; // модель бачимо вперше — її лоти лише запамʼятовуємо
+      st.seen[x.slug] = Date.now(); if (isNew) fresh++;
       if (x.p < LO || x.p > HI) continue; const ref = m[nk(x.modelName)].ref, same = all.filter(z => z.slug !== x.slug && nk(z.modelName) === nk(x.modelName)); if (same[0] && same[0].p < x.p) continue; // лише найдешевший лот моделі
       const h = heat(load, c, x.modelName), g = gain(x.p, ref, same[0]?.p), was = st.sent[x.slug]; if (was && x.p > was.p * .95) continue;
-      const good = g >= x.p * .03, nice = !good && isNew && st.warm && h && h.n > 0 && h.place <= 5 && x.p <= ref.p; // «цікавий» — новий лот топ-5 моделі, не дорожчий за звичайну ціну
+      const good = g >= x.p * .03, nice = !good && (isNew || DRY) && h && h.n > 0 && h.place <= 5 && x.p <= ref.p; // «цікавий» — новий лот топ-5 моделі, не дорожчий за звичайну ціну
       if (good || nice) hits.push({ c, x, ref, h, g, good });
     }
+    for (const mk of done) for (const k of Object.keys(m)) st.known[nk(c) + '|' + k + '|' + mk] = 1;
   }
-  if (!bad) st.warm = 1;
   hits.sort((a, b) => b.good - a.good || b.g / b.x.p - a.g / a.x.p);
   console.log(`коло ${Math.round((Date.now() - t0) / 1000)} с · лотів ${lots} · нових ${fresh} · вигідних ${hits.filter(z => z.good).length} · цікавих ${hits.filter(z => !z.good).length} · без відповіді ${bad} · запитів ${asks} · «забагато запитів» ${busy}`);
   let sent = 0;
@@ -57,4 +61,5 @@ async function pass() {
   }
   for (const o of [st.seen, st.sent]) for (const [k, v] of Object.entries(o)) if (Date.now() - (v.t || v) > 3 * 864e5) delete o[k]; save();
 }
+if (DRY) { await refresh(); await pass(); } // друге коло перевірки — щоб побачити звичайну тривалість
 do { await refresh(); await pass(); if (!DRY) await sleep(Math.max(0, Math.min(15000, left()))); } while (!DRY && left() > 75e3);
