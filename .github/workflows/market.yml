@@ -73,7 +73,7 @@ jobs:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           GS_KEY: ${{ secrets.GS_KEY }}
           DRY: ${{ inputs.dry }}
-        run: timeout 120 node tools/entry.mjs d || echo "ціна входу не вдалась"
+        run: timeout 200 node tools/entry.mjs d || echo "ціна входу не вдалась"
       - name: Добірка для оцінки
         if: ${{ inputs.pick }}
         env:

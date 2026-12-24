@@ -41,13 +41,15 @@ const TOPIC = /подар|gift|nft|telegram|телеграм|дуров|durov|op
 export async function news(now = Date.now()) { const L = (await Promise.all(CH.map(c => fetch('https://t.me/s/' + c, { signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.text() : '').then(h => parsePosts(h, c)).catch(() => [])))).flat(); return L.filter(x => now - x.t < 864e5 && !ADS.test(x.s)); }
 export const mentions = (L, c) => L.filter(x => nk(x.s).includes(nk(c)));
 const head = s => { const l = s.split('\n').map(x => x.replace(/^[^\p{L}\d"«]+/u, '').trim()).find(x => x.length > 12) || s; return l.length > 80 ? l.slice(0, 80).replace(/\s+\S*$/, '') + '…' : l; };
-export const topNews = L => { const seen = {}; return L.filter(x => TOPIC.test(x.s)).sort((a, b) => b.v - a.v).filter(x => (seen[x.ch] = (seen[x.ch] || 0) + 1) <= 1).slice(0, 4); };
-export async function bestOrder(gs, c) { const r = gs && await gs('history/orders?collection=' + encodeURIComponent(c.replace(/[^A-Za-z0-9]/g, ''))); if (!Array.isArray(r)) return null; const o = r.filter(z => +z.normalizedPrice > 0 && !z.models?.length && !z.backdrops?.length && !z.symbols?.length).sort((a, b) => b.normalizedPrice - a.normalizedPrice)[0]; return o ? { p: +o.normalizedPrice, mk: { mrkt: 'MRKT', portals: 'Portals' }[o.market] || o.market } : null; }
+export const topNews = L => { const seen = {}; return L.filter(x => TOPIC.test(head(x.s))).sort((a, b) => b.v - a.v).filter(x => (seen[x.ch] = (seen[x.ch] || 0) + 1) <= 1).slice(0, 4); };
+// Satellite часто каже «забагато запитів», бо паралельно йдуть швидкі алерти: пробуємо до трьох разів, але не довше за until
+export async function bestOrder(gs, c, until = Date.now() + 40e3) { let r = null; for (let i = 0; gs && i < 3 && !Array.isArray(r) && Date.now() < until; i++) { if (i) await new Promise(z => setTimeout(z, 3000 * i)); r = await gs('history/orders?collection=' + encodeURIComponent(c.replace(/[^A-Za-z0-9]/g, ''))); }
+  if (!Array.isArray(r)) { console.log('ордери не взялись:', c); return null; } const o = r.filter(z => +z.normalizedPrice > 0 && !z.models?.length && !z.backdrops?.length && !z.symbols?.length).sort((a, b) => b.normalizedPrice - a.normalizedPrice)[0]; return o ? { p: +o.normalizedPrice, mk: { mrkt: 'MRKT', portals: 'Portals' }[o.market] || o.market } : null; }
 
 // ---- тексти ----
 const money = v => v >= 1e6 ? '$' + (Math.round(v / 1e5) / 10).toLocaleString('ru-RU') + ' млн' : '$' + Math.round(v / 1e3) + ' тыс';
 const won = r => r.n >= 12 ? (r.fill ? `Цена доходила до него ${r.fill} ${w3(r.fill, 'раз', 'раза', 'раз')} из ${r.n}, потом в плюс ${r.plus}` : `Цена ни разу не дошла до него`) : '';
-const ord = x => x.o ? `Лучший ордер: <b>${f(x.o.p)}</b> · ${esc(x.o.mk)}${x.o.p > x.hi ? `\nЧтобы быть первым: <b>выше ${f(x.o.p)}</b>, останется ${sg(x.now * (1 - FEE) - x.o.p)} TON` : ''}\n` : '';
+const ord = x => x.o ? `Лучший ордер: <b>${f(x.o.p)}</b> · ${esc(x.o.mk)}${x.o.p > x.hi ? `\nЧтобы быть первым: <b>выше ${f(x.o.p)}</b>, останется ${sg(x.now * (1 - FEE) - x.o.p)} TON` : ''}\n` : 'Лучший ордер: не удалось проверить\n';
 const main = x => `<b>${esc(x.c)}</b>\nСейчас: <b>${f(x.now)} TON</b>, ${x.n} ${w3(x.n, 'продажа', 'продажи', 'продаж')} за сутки\n<b>Цена входа: ${f(x.lo)}–${f(x.hi)} TON</b>\nПродать: около <b>${f(x.sell)}</b>, после комиссии ${sg(x.g1)}…${sg(x.g2)} TON\n${ord(x)}`;
 const crypto = A => A.T ? `TON <b>$${A.T.now.toFixed(2).replace('.', ',')}</b>, за неделю ${pct(A.T.d7)}${A.B ? ` · BTC за неделю ${pct(A.B.d7)}` : ''}` : '';
 const NOTE = 'Это статистика прошлых продаж, а не гарантия.';
@@ -65,7 +67,7 @@ export async function answer(DIR, ask, gs) {
   const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), G = byCol(D), H = loadHist(DIR), end = last(D), beg = D.s.reduce((a, x) => Math.min(a, x[0]), end); addDays(H, G, end);
   const [A, N] = await Promise.all([around(), news()]), one = c => analyse(c, G[c], H, end, Math.max(beg, end - 7 * DAY), A.P[nk(c)], A.T);
   if (ask) { const k = nk(ask), n = Object.keys(G), hit = n.find(c => nk(c) === k) || (k.length > 2 && n.filter(c => nk(c).includes(k)).sort((a, b) => a.length - b.length)[0]); if (!hit) return `Не нашёл «${esc(ask)}». Напиши название как на маркете, например «вход Vintage Cigar». Есть коллекции от 20 до 1000 TON.`; const x = one(hit); if (!x) return `<b>${esc(hit)}</b>\nЗа сутки слишком мало продаж, цену входа считать не из чего.`; x.o = await bestOrder(gs, hit); return cardText(x, A, N); }
-  const L = rank(Object.keys(G).map(one).filter(Boolean)).slice(0, 8); for (const x of L) x.o = await bestOrder(gs, x.c);
+  const L = rank(Object.keys(G).map(one).filter(Boolean)).slice(0, 8); const until = Date.now() + 80e3; for (const x of L) x.o = await bestOrder(gs, x.c, until);
   const free = x => !x.o || x.o.p <= x.hi ? 0 : x.now * (1 - FEE) - x.o.p > x.now * .01 ? 1 : 2; return dayText([...L].sort((a, b) => free(a) - free(b)).slice(0, 4), A, N); // спершу ті, де твій ордер був би першим
 }
 
@@ -74,7 +76,7 @@ async function run() {
   const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), n = addDays(H, byCol(D), last(D)), save = () => { if (!DRY) fs.writeFileSync(DIR + '/hist.json', JSON.stringify(H)); }; console.log('історія: колекцій', Object.keys(H.d).length, '· нових днів', n); save();
   const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date()), hour = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }).format(new Date()) % 24;
   if (!DRY && (H.sent === day || hour < HOUR)) { console.log('ціна входу: сьогодні вже була або ще рано'); return; }
-  const gs = GS_KEY && (async p => { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(15000) }); await new Promise(z => setTimeout(z, 700)); return r.ok ? await r.json() : null; } catch (e) { return null; } });
+  const gs = GS_KEY && (async p => { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(15000) }); if (!r.ok) console.log('Satellite', r.status); await new Promise(z => setTimeout(z, 1600)); return r.ok ? await r.json() : null; } catch (e) { return null; } });
   const text = await answer(DIR, '', gs); if (DRY || !BOT_TOKEN || !CHAT_ID) { console.log(text, '\n—\n' + await answer(DIR, 'Vintage Cigar', gs)); return; }
   const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }); console.log('ціна входу: надіслано', r.status, r.ok ? '' : r.json.description || ''); if (r.ok) { H.sent = day; save(); }
 }
