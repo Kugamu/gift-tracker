@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { nk, isBlack } from './black.mjs';
 import { tgSend } from './tg.mjs';
+import { balText } from './mine.mjs';
 const DAY = 1440, FEE = .02, LOW = .05, HIGH = .03, LO = 40, HI = 500, HOUR = 9, q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), sg = v => (v > 0 ? '+' : '') + f(v), pct = v => { const r = Math.round(v); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + '%'; };
 const w3 = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c, W = (a, x, y) => a.filter(z => z[0] > x && z[0] <= y).map(z => z[1]), last = D => D.s.reduce((a, x) => Math.max(a, x[0]), 0);
@@ -70,6 +71,12 @@ export async function answer(DIR, ask, gs) {
   return dayText(L.sort((a, b) => (b.o ? sellOf(b) * (1 - FEE) / b.hi : 0) - (a.o ? sellOf(a) * (1 - FEE) / a.hi : 0)).slice(0, 3), A, N); // спершу ті, де дорожче викуплять зараз
 }
 
+// «баланс 130»: ті самі колекції, але лише ті, на які вистачить грошей, і чи є зараз потрібний лот
+export async function balance(DIR, b, gs) {
+  const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), G = byCol(D), H = loadHist(DIR), end = last(D), beg = D.s.reduce((a, x) => Math.min(a, x[0]), end);
+  const L = b > 0 ? rank(Object.keys(G).map(c => analyse(c, G[c], H, end, Math.max(beg, end - 7 * DAY), null, null)).filter(x => x && x.hi <= b)).slice(0, 6) : [], until = Date.now() + 45e3; for (const x of L) x.o = await bestOrder(gs, x.c, until);
+  return balText(b, L, sellOf, async c => { const a = []; for (const mk of ['portals', 'mrkt']) { const r = await gs('search/' + mk + '/' + encodeURIComponent(c)); if (!Array.isArray(r)) return null; a.push(...r.map(x => ({ ...x, market: x.market || mk, p: +x.normalizedPrice })).filter(x => x.p > 0)); } return a.sort((x, y) => x.p - y.p)[0] || null; });
+}
 async function run() {
   const DIR = process.argv[2] || 'd', { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true', H = loadHist(DIR);
   const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), n = addDays(H, byCol(D), last(D)), save = () => { if (!DRY) fs.writeFileSync(DIR + '/hist.json', JSON.stringify(H)); }; console.log('історія: колекцій', Object.keys(H.d).length, '· нових днів', n); save();

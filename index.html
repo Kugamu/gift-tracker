@@ -242,7 +242,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v90</p>
+<p class="ver">Подарунки · v91</p>
 </section>
 </main>
 
@@ -1615,7 +1615,7 @@ $('rtX').onclick=()=>closeSheet();$('cpX').onclick=()=>{if(document.activeElemen
 var MOE=false;
 function myText(){const N=v=>String(v).replace('.',','),cl=s=>String(s||'').replace(/[|\n]/g,' ').trim(),L=['#мої'];
   (S.ords||[]).forEach(o=>L.push(['ордер',cl(o.c),o.mk,N(o.p),cl(o.b),cl(o.m)].join(' | ')));
-  items.filter(g=>!g.sold&&n(g.buyTon)>0).slice(0,40).forEach(g=>{const c=split(g.name)[0],t=ce2(buyerOf(n(g.buyTon)*(1+(n(S.tp)||0)/100)/KN()));if(c)L.push(['подарунок',cl(g.name),cl(c),N(n(g.buyTon)),N(t),blBd(g)].join(' | '))});return L.join('\n')}
+  items.filter(g=>!g.sold&&n(g.buyTon)>0).slice(0,40).forEach(g=>{const c=split(g.name)[0],t=ce2(buyerOf(n(g.buyTon)*(1+(n(S.tp)||0)/100)/KN()));if(c)L.push(['подарунок',cl(g.name),cl(c),N(n(g.buyTon)),N(t),blBd(g),cl(g.date)].join(' | '))});return L.join('\n')}
 function renderMyOrd(){const e=$('myOrd');if(!e||tab!=='deal'||e.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;const O=S.ords||[],h=items.filter(g=>!g.sold&&n(g.buyTon)>0).length,df=(O.length||h||LS.get('gifts.mys',''))&&myText()!==LS.get('gifts.mys','');
   e.innerHTML=`<div class="fch"><b>Мої ордери</b><button type="button" class="mob" data-mo="add">${MOE?'Закрити':'Додати'}</button></div>
 ${MOE?`<div class="mof"><input class="inp" id="moC" list="moL" placeholder="Колекція" autocomplete="off"><datalist id="moL">${(PM.cols||MS.d&&MS.d.cols.map(c=>({name:c.c}))||[]).map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>

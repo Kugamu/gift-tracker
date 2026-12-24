@@ -6,7 +6,8 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 import { pathToFileURL } from 'node:url';
 import { nk } from './black.mjs';
 import { parseCfg, cfgText } from './cfg.mjs';
-import { parseEntry, answer } from './entry.mjs';
+import { parseEntry, answer, balance } from './entry.mjs';
+import { parseMine, parseBal, checkMine, mineText } from './mine.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -24,7 +25,7 @@ export function parseMy(text) {
   for (const l of L.slice(1)) {
     const p = l.split('|').map(x => x.trim().slice(0, 60));
     if (p[0] === 'ордер' && p[1] && MKN[p[2]] && num(p[3])) o.push({ c: p[1], mk: p[2], p: num(p[3]), b: p[4] || '', m: p[5] || '' });
-    else if (p[0] === 'подарунок' && p[1] && p[2] && num(p[3])) g.push({ n: p[1], c: p[2], buy: num(p[3]), t: num(p[4]), b: p[5] || '' });
+    else if (p[0] === 'подарунок' && p[1] && p[2] && num(p[3])) g.push({ n: p[1], c: p[2], buy: num(p[3]), t: num(p[4]), b: p[5] || '', d: Date.parse(p[6]) || 0 });
   }
   return { o: o.slice(0, 20), g: g.slice(0, 40) };
 }
@@ -36,7 +37,7 @@ const ok = o => `${o.c}|${o.mk}|${o.p}|${o.b}|${o.m}`, gk = g => `${g.n}|${g.buy
 // нові дані замінюють старі, але памʼять про вже надіслане лишається для незмінних рядків
 export function merge(st, d) {
   const O = new Map((st.o || []).map(x => [ok(x), x])), G = new Map((st.g || []).map(x => [gk(x), x]));
-  return { ...st, o: d.o.map(x => O.get(ok(x)) || x), g: d.g.map(x => G.get(gk(x)) || x) };
+  return { ...st, o: d.o.map(x => O.get(ok(x)) || x), g: d.g.map(x => G.has(gk(x)) ? { ...G.get(gk(x)), d: x.d || G.get(gk(x)).d || 0 } : x) };
 }
 // top — найкращий чужий ордер; повідомляємо один раз, доки мій знову не стане першим
 export function outbid(o, top) { if (!(top > 0)) return null; if (top <= o.p + .001) { o.s = 0; return null; } if (o.s) return null; o.s = 1; return `<b>Твой ордер перебили</b>\n${esc(o.c)}${o.m ? ', ' + esc(o.m) : ''}${o.b ? ', ' + esc(o.b) : ''}\n\nМаркет: <b>${MKN[o.mk]}</b>\nТвой: <b>${f2(o.p)} TON</b>\nЛучший: <b>${f2(top)} TON</b>`; }
@@ -56,7 +57,7 @@ async function main() {
   if (!BOT_TOKEN || !CHAT_ID || process.env.DRY === 'true') return;
   const sleep = ms => new Promise(r => setTimeout(r, ms)), T0 = Date.now(), late = () => Date.now() - T0 > 100e3;
   const gs = async p => { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(15000) }); await sleep(550); return r.ok ? await r.json() : null; } catch (e) { return null; } };
-  let st = {};
+  let st = {}, bal = null;
   if (fs.existsSync(FILE)) try { st = unseal(fs.readFileSync(FILE, 'utf8'), BOT_TOKEN); } catch (e) { console.log('мої: не розшифрувалось, починаю з порожнього'); }
   const save = () => fs.writeFileSync(FILE, seal(st, BOT_TOKEN));
   const say = async text => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }); await sleep(400); return r.ok; };
@@ -67,14 +68,18 @@ async function main() {
   else {
     const u = await tgSend(BOT_TOKEN, 'getUpdates', { offset: (st.off || 0), timeout: 0, allowed_updates: ['message'] });
     if (!u.ok) console.log('мої: getUpdates', u.status);
-    let got = null, set = null; const asks = [];
-    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const mine = String(x.message?.chat?.id) === String(CHAT_ID), d = mine && parseMy(x.message.text); if (d) got = d; const c = mine && parseCfg(x.message.text); if (c) set = { ...set, ...c, bad: c.bad }; const e = mine && parseEntry(x.message.text); if (e && !asks.some(z => z.q === e.q)) asks.push(e); }
+    let got = null, set = null, mine0 = false; const asks = [];
+    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const mine = String(x.message?.chat?.id) === String(CHAT_ID), d = mine && parseMy(x.message.text); if (d) got = d; const c = mine && parseCfg(x.message.text); if (c) set = { ...set, ...c, bad: c.bad }; const e = mine && parseEntry(x.message.text); if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (mine && parseMine(x.message.text)) mine0 = true; bal = mine && parseBal(x.message.text) || bal; }
+    st.ask = mine0 || st.ask; // відповімо, навіть якщо цього разу не вистачить часу
     if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { st = merge(st, got); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); console.log('мої: дані оновлено'); }
     if (u.json?.result?.length) save(); // спершу запамʼятали, що прочитали: якщо час вийде, повідомлення не прийде вдруге
     for (const e of asks.slice(0, 3)) { let t; try { t = await answer(DIR, e.q, GS_KEY ? gs : null); } catch (err) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('вхід: помилка', err.message); } await say(t); console.log('вхід: відповів'); }
   }
-  if (!GS_KEY || !(st.o?.length || st.g?.length)) return;
+  if (!GS_KEY) return;
+  if (bal) { let t; try { t = await balance(DIR, bal.b, gs); } catch (e) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('баланс: помилка'); } await say(t); console.log('баланс: відповів'); }
+  if (st.ask && !st.g?.length) { await say(mineText([], true)); st.ask = false; save(); }
+  if (!(st.o?.length || st.g?.length)) return;
 
   // Satellite знає колекцію лише за точною назвою, з пробілами й апострофом; на «VintageCigar» відповідає порожнім списком
   let cols = []; try { cols = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')).cols || []; } catch (e) {}
@@ -101,6 +106,11 @@ async function main() {
       } else p = (F[nk(g.c)] || []).length === 2 ? Math.min(...F[nk(g.c)]) : 0; // один маркет не відповів — порівняння було б хибним
       const was = { ...g }, t = giftMsg(g, p, Date.now()); if (t) out.push([t, () => { for (const k of ['r', 'rt', 'up']) g[k] = was[k]; }]);
     }
+  }
+  // 4) поради по подарунках: раз на день після 10:00 за Києвом — лише ті, з якими щось робити; «мои» — усі одразу
+  const kyiv = o => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = kyiv({}), due = !LIGHT && st.adv !== day && +kyiv({ hour: '2-digit', hour12: false }) >= 10;
+  if (st.g?.length && (st.ask || due)) {
+    try { const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), L = await checkMine(gs, D, st.g, api, Date.now(), () => Date.now() - T0 > 160e3), t = mineText(L, st.ask), was = [st.adv, st.ask]; st.adv = due ? day : st.adv; st.ask = false; if (t) out.push([t, () => { [st.adv, st.ask] = was; }]); } catch (e) { console.log('мої поради: помилка'); }
   }
   let sent = 0; for (const [t, undo] of out) (await say(t)) ? sent++ : undo();
   save(); console.log('мої: сповіщень', sent, 'з', out.length);
