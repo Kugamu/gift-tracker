@@ -74,7 +74,9 @@ async function main() {
   }
   if (!GS_KEY || !(st.o?.length || st.g?.length)) return;
 
-  const out = [], api = c => encodeURIComponent(c.replace(/[^A-Za-z0-9]/g, ''));
+  // Satellite знає колекцію лише за точною назвою, з пробілами й апострофом; на «VintageCigar» відповідає порожнім списком
+  let cols = []; try { cols = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')).cols || []; } catch (e) {}
+  const out = [], api = c => encodeURIComponent(cols.find(x => nk(x) === nk(c)) || c);
   // 2) ордери — щоразу
   const by = {}; for (const o of st.o || []) (by[[o.c, o.m, o.b].join('|')] ||= []).push(o);
   for (const L of Object.values(by)) {
