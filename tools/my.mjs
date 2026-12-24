@@ -6,6 +6,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 import { pathToFileURL } from 'node:url';
 import { nk } from './black.mjs';
 import { parseCfg, cfgText } from './cfg.mjs';
+import { parseEntry, answer } from './entry.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -66,11 +67,12 @@ async function main() {
   else {
     const u = await tgSend(BOT_TOKEN, 'getUpdates', { offset: (st.off || 0), timeout: 0, allowed_updates: ['message'] });
     if (!u.ok) console.log('мої: getUpdates', u.status);
-    let got = null, set = null;
-    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const mine = String(x.message?.chat?.id) === String(CHAT_ID), d = mine && parseMy(x.message.text); if (d) got = d; const c = mine && parseCfg(x.message.text); if (c) set = { ...set, ...c, bad: c.bad }; }
+    let got = null, set = null; const asks = [];
+    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const mine = String(x.message?.chat?.id) === String(CHAT_ID), d = mine && parseMy(x.message.text); if (d) got = d; const c = mine && parseCfg(x.message.text); if (c) set = { ...set, ...c, bad: c.bad }; const e = mine && parseEntry(x.message.text); if (e && !asks.some(z => z.q === e.q)) asks.push(e); }
     if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { st = merge(st, got); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); console.log('мої: дані оновлено'); }
-    if (u.json?.result?.length) save();
+    if (u.json?.result?.length) save(); // спершу запамʼятали, що прочитали: якщо час вийде, повідомлення не прийде вдруге
+    for (const e of asks.slice(0, 3)) { let t; try { t = await answer(DIR, e.q, GS_KEY ? gs : null); } catch (err) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('вхід: помилка', err.message); } await say(t); console.log('вхід: відповів'); }
   }
   if (!GS_KEY || !(st.o?.length || st.g?.length)) return;
 
