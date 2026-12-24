@@ -23,9 +23,10 @@ export function history(C, beg, end) {
   return r;
 }
 const f = v => (v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toLocaleString('ru-RU')), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), w3 = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
+// коротко: що сталося і що робити. Радимо брати за поточною ціною лише тоді, коли після більшості таких сплесків ціна справді росла
 export function waveText(D, w) {
-  const M = {}; for (const x of w.h) (M[x[3]] ||= []).push(x[4]); const top = Object.entries(M).filter(([m, a]) => D.mods[m] && a.length > 1).sort((a, b) => b[1].length - a[1].length).slice(0, 3), mk = w.h.filter(x => x[1] === 0).length, p = w.past;
-  return `<b>Начали скупать</b>\n\n<b>${esc(w.c)}</b>\nЗа час: <b>${w.n} ${w3(w.n, 'продажа', 'продажи', 'продаж')}</b>, обычно ${Math.max(1, Math.round(w.rate))}\nЦена: <b>${f(w.now)} TON</b>, за 6 часов <b>+${f(w.up)}%</b>\nMRKT <b>${mk}</b> · Portals <b>${w.n - mk}</b>\n`
-    + (top.length ? `\n<b>Что берут</b>\n<blockquote>${top.map(([m, a]) => `${esc(D.mods[m])} · <b>${a.length}</b> шт · от <b>${f(Math.min(...a))}</b>`).join('\n')}</blockquote>\n` : '')
-    + (p && p.n >= 5 ? `\n<b>Что было дальше</b>\n<blockquote>За неделю таких всплесков: <b>${p.n}</b>\nЧерез сутки дороже на 3% и больше: <b>${p.up}</b>\nДешевле: <b>${p.dn}</b></blockquote>` : '');
+  const p = w.past, ok = p && p.n >= 5, go = ok && p.up / p.n >= .6, lim = f(w.now * (go ? 1 : .97));
+  return `<b>${esc(w.c)}: начали скупать</b>\nСейчас <b>${f(w.now)} TON</b>, ${w.n} ${w3(w.n, 'продажа', 'продажи', 'продаж')} за час вместо ${Math.max(1, Math.round(w.rate))}\n\n`
+    + (go ? `<b>Совет: можно брать, но не дороже ${lim} TON.</b>` : `<b>Совет: по этой цене не покупай, бери только лот до ${lim} TON.</b>`) + '\nЕсли у тебя есть такой подарок, сейчас его проще продать.'
+    + (ok ? `\n\nПосле таких скачков цена за сутки выросла на 3% и больше в ${p.up} ${w3(p.up, 'случае', 'случаях', 'случаях')} из ${p.n}.` : '');
 }
