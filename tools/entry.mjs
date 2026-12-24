@@ -48,20 +48,17 @@ export async function bestOrder(gs, c, until = Date.now() + 40e3) { let r = null
 
 // ---- тексти ----
 const money = v => v >= 1e6 ? '$' + (Math.round(v / 1e5) / 10).toLocaleString('ru-RU') + ' млн' : '$' + Math.round(v / 1e3) + ' тыс';
-const won = r => r.n >= 12 ? (r.fill ? `По такой цене кто-то купил в ${r.fill} ${w3(r.fill, 'случае', 'случаях', 'случаях')} из ${r.n}` : `По такой цене никто не купил`) : '';
-// продати можна не дешевше за найкращий ордер; перебити його вигідно, лише якщо після комісії лишається плюс від дешевого краю
-export const sellOf = x => Math.max(x.now, x.o?.p || 0), left = x => x.now * (1 - FEE) - x.o.p;
-const ord = x => !x.o ? 'Лучший ордер: не удалось проверить\n' : `Лучший ордер: <b>${f(x.o.p)}</b> · ${esc(x.o.mk)}\n${left(x) > x.now * .01 ? `Свой ордер: чуть выше, останется около <b>${sg(left(x))} TON</b>` : 'Свой ордер ставить невыгодно: перебьёшь, и плюса не останется'}\n`;
-const main = x => `<b>${esc(x.c)}</b>\nСейчас: <b>${f(x.now)} TON</b>, ${x.n} ${w3(x.n, 'продажа', 'продажи', 'продаж')} за сутки\n<b>Цена входа: бери лот до ${f(x.hi)} TON</b>, хорошо от ${f(x.lo)}\nПродать: ${x.o?.p > x.now ? 'сразу в ордер' : 'около'} <b>${f(sellOf(x))}</b>, после комиссии ${sg(sellOf(x) * (1 - FEE) - x.hi)}…${sg(sellOf(x) * (1 - FEE) - x.lo)} TON\n${ord(x)}`;
-const crypto = A => A.T ? `TON <b>$${A.T.now.toFixed(2).replace('.', ',')}</b>, за неделю ${pct(A.T.d7)}${A.B ? ` · BTC за неделю ${pct(A.B.d7)}` : ''}` : '';
-const NOTE = 'Это статистика прошлых продаж, а не гарантия.';
+// продати можна не дешевше за найкращий ордер
+export const sellOf = x => Math.max(x.now, x.o?.p || 0);
+const main = x => `<b>${esc(x.c)}</b>\nКупи до <b>${f(x.hi)}</b>, продай ${x.o?.p > x.now ? `в ордер за <b>${f(x.o.p)}</b> (${esc(x.o.mk)})` : `за <b>${f(x.now)}</b>`}\nЗаработок: от <b>${f(Math.max(0, sellOf(x) * (1 - FEE) - x.hi))} TON</b>\n`;
+const link = p => `<a href="${p.url}">${esc(head(p.s))}</a>`;
 export function cardText(x, A, N) {
-  const m = mentions(N, x.c).slice(0, 3); return main(x) + `\n<b>График</b>\n<blockquote>${[x.wk != null && `За неделю: <b>${pct(x.wk)}</b>`, x.d50 != null && `За 50 дней: <b>${pct(x.d50)}</b> в TON${x.u50 != null ? `, <b>${pct(x.u50)}</b> в долларах` : ''}`, x.days >= 20 && `За ${x.days} дн.: от <b>${f(x.mn)}</b> до <b>${f(x.mx)}</b> TON`].filter(Boolean).join('\n') || 'мало данных'}</blockquote>\n<b>Коллекция</b>\n<blockquote>${[x.sup && `Всего <b>${x.sup.toLocaleString('ru-RU')}</b> шт${x.list ? `, выставлено <b>${x.list}</b>` : ''}`, x.cap && `Капитализация: <b>${money(x.cap)}</b>`].filter(Boolean).join('\n') || 'нет данных'}</blockquote>\n`
-    + (won(x.r) ? `<b>Проверка за неделю</b>\n<blockquote>${won(x.r)}</blockquote>\n` : '') + (x.wk > 25 ? '<b>Осторожно:</b> за неделю сильно выросла, может откатиться.\n' : '') + (m.length ? `<b>Пишут в каналах</b>\n<blockquote>${m.map(p => `<a href="${p.url}">${esc(head(p.s))}</a>`).join('\n')}</blockquote>\n` : '') + `\n${crypto(A)}\n${NOTE}`;
+  const m = mentions(N, x.c)[0], g = [x.wk != null && `за неделю ${pct(x.wk)}`, x.d50 != null && `за 50 дней ${pct(x.d50)}`].filter(Boolean).join(', ');
+  return main(x) + (g ? `\nЦена ${g}` : '') + (x.sup ? `\nВсего ${x.sup.toLocaleString('ru-RU')} шт${x.cap ? `, капитализация ${money(x.cap)}` : ''}` : '') + (x.wk > 25 ? '\n<b>Осторожно:</b> сильно выросла, может откатиться' : '') + (m ? `\nНовость: ${link(m)}` : '') + '\n\nПеред покупкой проверь, что цена продажи ещё та же.';
 }
 export function dayText(L, A, N) {
-  const nw = topNews(N); return `<b>Цена входа на сегодня</b>\n${crypto(A)}\n\n` + (L.length ? L.map(x => main(x) + `<blockquote>${[x.wk != null && `Неделя ${pct(x.wk)}`, x.d50 != null && `50 дней ${pct(x.d50)}${x.u50 != null ? ` (в $ ${pct(x.u50)})` : ''}`].filter(Boolean).join(' · ')}${x.sup ? `\n${x.sup.toLocaleString('ru-RU')} шт${x.cap ? ', ' + money(x.cap) : ''}` : ''}\nПроверка за неделю: ${won(x.r).toLowerCase()}</blockquote>`).join('\n') : 'Сегодня подходящих коллекций нет, лучше подождать.\n')
-    + (nw.length ? `\n<b>Новости за сутки</b>\n<blockquote>${nw.map(p => `<a href="${p.url}">${esc(head(p.s))}</a>`).join('\n')}</blockquote>` : '') + `\n${NOTE}\nПодробнее: напиши «вход» и название, например «вход Vintage Cigar».`;
+  const nw = topNews(N)[0]; if (!L.length) return '<b>Что купить сегодня</b>\n\nСегодня подходящего нет, лучше подождать.';
+  return `<b>Что купить сегодня</b>\n\n${L.map(main).join('\n')}\nПеред покупкой проверь, что цена продажи ещё та же.` + (nw ? `\n\nНовость дня: ${link(nw)}` : '');
 }
 // «вход», «цена входа», /vhod — добірка; «вход Vintage Cigar» — одна колекція; null — не наша команда
 export function parseEntry(text) { const m = /^\/?(?:цена входа|ціна входу|вход|вхід|vhod|entry)(?:@\w+)?(?:[\s_:]+(.{1,40}))?$/i.exec(String(text || '').trim()); return m ? { q: (m[1] || '').trim() } : null; }
@@ -70,7 +67,7 @@ export async function answer(DIR, ask, gs) {
   const [A, N] = await Promise.all([around(), news()]), one = c => analyse(c, G[c], H, end, Math.max(beg, end - 7 * DAY), A.P[nk(c)], A.T);
   if (ask) { const k = nk(ask), n = Object.keys(G), hit = n.find(c => nk(c) === k) || (k.length > 2 && n.filter(c => nk(c).includes(k)).sort((a, b) => a.length - b.length)[0]); if (!hit) return `Не нашёл «${esc(ask)}». Напиши название как на маркете, например «вход Vintage Cigar». Есть коллекции от 20 до 1000 TON.`; const x = one(hit); if (!x) return `<b>${esc(hit)}</b>\nЗа сутки слишком мало продаж, цену входа считать не из чего.`; x.o = await bestOrder(gs, hit); return cardText(x, A, N); }
   const L = rank(Object.keys(G).map(one).filter(Boolean)).slice(0, 8); const until = Date.now() + 80e3; for (const x of L) x.o = await bestOrder(gs, x.c, until);
-  return dayText(L.sort((a, b) => (b.o ? sellOf(b) * (1 - FEE) / b.hi : 0) - (a.o ? sellOf(a) * (1 - FEE) / a.hi : 0)).slice(0, 4), A, N); // спершу ті, де дорожче викуплять зараз
+  return dayText(L.sort((a, b) => (b.o ? sellOf(b) * (1 - FEE) / b.hi : 0) - (a.o ? sellOf(a) * (1 - FEE) / a.hi : 0)).slice(0, 3), A, N); // спершу ті, де дорожче викуплять зараз
 }
 
 async function run() {
