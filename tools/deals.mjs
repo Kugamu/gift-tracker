@@ -3,8 +3,8 @@
 // d/market.json — продажі; d2/deals.json — що вже надсилали; d2/whales.json — продажі з giftwhalefeed; d2/grid.json — сітка для аппки
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { tgSend } from './tg.mjs';
-import { card, profit } from './card.mjs';
+import { tgSend, tidy } from './tg.mjs';
+import { worth, shortCard } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { nk, isBlack, heat, lotLink } from './black.mjs';
 import { monoOf, monoFit } from './cfg.mjs';
@@ -75,6 +75,7 @@ async function pass() {
     hits.push({ c, x, ref: q, h: heat(load, c, x.modelName), g: q ? gain(x.p, q) : 0, good: false, mono: v }); }
   hits.sort((a, b) => b.good - a.good || b.g / b.x.p - a.g / a.x.p);
   console.log(`коло ${Math.round((Date.now() - t0) / 1000)} с · лотів ${lots} · нових ${fresh} · вигідних ${hits.filter(z => z.good).length} · цікавих ${hits.filter(z => !z.good).length} · без відповіді ${bad} · запитів ${asks} · «забагато запитів» ${busy}`);
+  if (!DRY) st.msgs = await tidy(BOT_TOKEN, CHAT_ID, st.msgs);
   let sent = 0;
   for (const z of hits) {
     const { c, x, ref, h, good, mono } = z; console.log(good ? 'вигідний' : mono != null ? 'монохром' : 'цікавий', c, '|', x.modelName, '|', x.backdropName, '|', x.market, x.p, '→', ref?.p, `(${ref?.n} продажів)`, z.g.toFixed(1)); if (sent >= 4) { if (mono != null) delete st.mono[x.slug]; continue; } // не вмістився — надішлемо, коли знову дійде черга до колекції
@@ -82,12 +83,12 @@ async function pass() {
     let more = {}; try { more = await lotInfo({ gs, sleep, load, D, late: () => !DRY && left() < -40e3 })(x); } catch (e) {}
     // без ордерів, покупок чи таких самих лотів «вигідно» — лише здогад: не надсилаємо, перевіримо на наступному колі
     if (!more.own || !more.lots || !more.orders) { console.log('  відкладено: не вдалося перевірити'); if (mono != null) delete st.mono[x.slug]; delete st.seen[x.slug]; continue; }
-    const d = { c, m: x.modelName, b: x.backdropName, mk: x.market, p: x.p, ...more, ref: ref && { p: ref.p, own: ref.own ?? true, n: ref.n }, h, mono }, F = profit(d);
-    st.sent[x.slug] = { t: Date.now(), p: x.p }; if (mono == null && !F.good && !(F.mid && !good)) { console.log('  відкинуто: продажі на цьому фоні не підтверджують'); continue; } sent++;
-    const l = lotLink(x), nft = 'https://t.me/nft/' + encodeURIComponent(x.slug), text = card(d) + '\n\n' + nft; if (DRY) { console.log('— повідомлення:\n' + text); continue; }
-    const kb = [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l, ...(F.good ? { style: 'success' } : {}) }, { text: 'Подарок', url: nft }].filter(Boolean)];
+    const d = { c, m: x.modelName, b: x.backdropName, mk: x.market, p: x.p, ...more, ref: ref && { p: ref.p, own: ref.own ?? true, n: ref.n }, h, mono }, W = worth(d);
+    st.sent[x.slug] = { t: Date.now(), p: x.p }; if (!W) { console.log('  відкинуто: заробітку не видно'); continue; } sent++;
+    const l = lotLink(x), nft = 'https://t.me/nft/' + encodeURIComponent(x.slug), text = shortCard(d, W) + '\n\n' + nft; if (DRY) { console.log('— повідомлення:\n' + text); continue; }
+    const kb = [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l, style: 'success' }, { text: 'Подарок', url: nft }].filter(Boolean)];
     const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { url: nft, prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: kb } });
-    console.log('надіслано', r.status, r.ok ? '' : r.json.description); if (r.unsent) delete st.sent[x.slug]; save(); await sleep(400);
+    console.log('надіслано', r.status, r.ok ? '' : r.json.description); if (r.ok && r.json.result?.message_id) (st.msgs ||= []).push({ id: r.json.result.message_id, t: Date.now() }); if (r.unsent) delete st.sent[x.slug]; save(); await sleep(400);
   }
   for (const o of [st.seen, st.sent, st.mono]) for (const [k, v] of Object.entries(o)) if (Date.now() - (v.t || v) > 3 * 864e5) delete o[k]; save();
 }

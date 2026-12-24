@@ -42,3 +42,16 @@ export function card(d, now = Date.now()) {
     + block(['Продают', L && L.length ? ` · ещё <b>${L.length}</b>` : ''], L && L.slice(0, 5).map(l => `<b>${l.url ? `<a href="${esc(l.url)}">${f0(l.p)}</a>` : f0(l.p)}</b> · ${mn(l.mk)} · ${pc(l.p, d.p)}`), 'других таких нет')
     + (fast.length ? block(['Быстро ли продастся'], fast) : '') + (gift.length ? block(['Подарок'], gift) : '');
 }
+// чи варто надсилати (24.12: «тільки вигідні»). Лише два випадки: ордер уже зараз дає плюс, або такі самі подарунки реально купують дорожче.
+// null — не надсилати. MOVE — вивести подарунок на інший маркет, якщо ордер стоїть там
+const MOVE = .6;
+export function worth(d, now = Date.now()) {
+  const own = d.own || [], usual = own.filter(x => now - x.t < 14 * DAY).slice(0, 8), wk = own.filter(x => now - x.t < 7 * DAY).length, pays = o => o.p * (1 - FEE) - d.p - (String(o.mk).toLowerCase() === String(d.mk).toLowerCase() ? 0 : MOVE);
+  const o = [...(d.orders || [])].sort((a, b) => pays(b) - pays(a))[0]; if (o && pays(o) >= Math.max(1, d.p * .03)) return { sell: o.p, pr: pays(o), order: o, wk };
+  if (usual.length < 3 || wk < 2 || !d.lots) return null; const sell = Math.min(med(usual.map(x => x.p)), d.lots[0]?.p ?? Infinity), pr = sell * (1 - FEE) - d.p; return pr >= Math.max(1.5, d.p * .05) ? { sell, pr, wk } : null;
+}
+// коротке сповіщення: що купити, за скільки продати, скільки лишиться
+export function shortCard(d, W, now = Date.now()) {
+  return `<b>${[d.c, d.m, d.b].filter(Boolean).map(esc).join(' · ')}</b>\nКупи за <b>${f0(d.p)}</b> (${mn(d.mk)}), продай ${W.order ? `сразу в ордер за <b>${f0(W.sell)}</b> (${mn(W.order.mk)})` : `за <b>${f0(W.sell)}</b>`}\nЗаработок: <b>${sg(W.pr)} TON</b>`
+    + (W.order ? '\nПеред покупкой проверь, что ордер ещё стоит' : `\nЗа неделю купили ${W.wk >= 20 ? 'больше 20' : W.wk} ${W.wk >= 20 ? 'раз' : w(W.wk, 'раз', 'раза', 'раз')}, последний ${ago(d.own[0].t, now)} назад`);
+}

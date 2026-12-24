@@ -1,11 +1,11 @@
 // Сповіщення в Telegram від твого бота. Працює тільки якщо в Settings → Secrets репозиторію є BOT_TOKEN і CHAT_ID.
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
-import { tgSend } from './tg.mjs';
-import { card, profit, f2 } from './card.mjs';
+import { tgSend, tidy } from './tg.mjs';
+import { card, worth, shortCard, f2 } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { maskRef } from './mask.mjs';
-import { waves, waveText } from './wave.mjs';
+import { waves, waveText, isGo } from './wave.mjs';
 import { tasteRef, niceNew } from './nice.mjs';
 import { valueNew, isTop } from './value.mjs';
 import { goldNames, goldLots, goldNew } from './gold.mjs';
@@ -181,7 +181,7 @@ if (GS_KEY && PLAIN) {
 {
   const D = DD || JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), end = D.s.reduce((a, x) => Math.max(a, x[0]), 0); st.wave ||= {};
   const L = now / 6e4 - end < 30 ? waves(D, st.wave) : []; console.log('сплески:', L.map(w => w.c + ' ' + w.n + ' шт, звичайно ' + w.rate.toFixed(1) + ', +' + w.up.toFixed(1) + '%').join('; ') || 'немає');
-  for (const w of L.slice(0, 2)) { msgs.push({ html: waveText(D, w) }); if (!DRY) st.wave[w.c] = w.t; }
+  for (const w of L.filter(isGo).slice(0, 2)) { msgs.push({ html: waveText(D, w) }); if (!DRY) st.wave[w.c] = w.t; }
   for (const [c, t] of Object.entries(st.wave)) if (end - t > 2880) delete st.wave[c];
 }
 for (const [k, t] of Object.entries(st.seen)) if (now - (t.t || t) > 3 * 864e5) delete st.seen[k];
@@ -191,22 +191,24 @@ if (DRY) for (const { c, x } of [...new Map(blackAll.filter(z => isTop(heat(load
 const tg = (method, body) => tgSend(BOT_TOKEN, method, { chat_id: CHAT_ID, ...body });
 // забути, що лот бачили: тоді наступна перевірка знайде його знову
 const forget = slug => { delete st.seen[slug]; if (st.gold?.seen) delete st.gold.seen[slug]; if (st.nice?.seen) delete st.nice.seen[slug]; };
-let held = 0;
+let held = 0, weak = 0; if (!DRY) st.msgs = await tidy(BOT_TOKEN, CHAT_ID, st.msgs);
 for (const m of msgs) {
   const lot = !!m.x, d = lot ? await lotData(m) : null;
   // без ордерів, покупок чи таких самих лотів оцінка — лише здогад: не надсилаємо, перевіримо наступного разу
   if (lot && !m.info.test && !(d.own && d.lots && d.orders)) { held++; console.log('відкладено: не вдалося перевірити', m.x.slug, ['own', 'lots', 'orders'].filter(k => !d[k]).join(',')); if (!DRY) forget(m.x.slug); continue; }
-  const text = lot ? card(d) : m.html || m;
-  if (lot && m.kb[0][0] && profit(d).good) m.kb[0][0].style = 'success'; // зелена кнопка — лише коли видно заробіток
+  const W = lot && !m.info.test ? worth(d) : null; if (lot && !m.info.test && !W) { weak++; continue; } // заробітку не видно — чат не засмічуємо
+  const text = W ? shortCard(d, W) : lot ? card(d) : m.html || m; if (W) console.log('вигідно', m.x.slug, d.p, '→', W.sell, W.order ? 'ордер' : 'продажі');
+  if (W && m.kb[0][0]) m.kb[0][0].style = 'success';
   if (DRY) { console.log('— повідомлення:\n' + text); continue; }
   const extra = lot || m.html ? { parse_mode: 'HTML', ...(lot && m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r;
   // посилання t.me/nft — Telegram сам показує за ним картку подарунка
   const nft = lot && m.x.slug ? 'https://t.me/nft/' + encodeURIComponent(m.x.slug) : '';
   r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...extra });
   const j = r.json; console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
+  if (r.ok && lot && j.result?.message_id) (st.msgs ||= []).push({ id: j.result.message_id, t: Date.now() });
   if (r.unsent && lot) forget(m.x.slug); // не дійшло — спробуємо наступного разу
   fs.writeFileSync(DIR + '/alerts.json', JSON.stringify(st)); // якщо перевірку обірве ліміт часу, надіслане не прийде вдруге
   await sleep(400);
 }
-console.log('сповіщень', msgs.length - held, '· відкладено', held);
+console.log('сповіщень', msgs.length - held - weak, '· відкладено', held, '· без заробітку', weak);
 if (!DRY) fs.writeFileSync(DIR + '/alerts.json', JSON.stringify(st));

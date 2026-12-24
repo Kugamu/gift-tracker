@@ -24,8 +24,9 @@ export function history(C, beg, end) {
 }
 const f = v => (v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toLocaleString('ru-RU')), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), w3 = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
 // коротко: що сталося і що робити. Радимо брати за поточною ціною лише тоді, коли після більшості таких сплесків ціна справді росла
+export const isGo = w => !!(w.past && w.past.n >= 5 && w.past.up / w.past.n >= .6); // без поради купувати алерт не надсилаємо
 export function waveText(D, w) {
-  const p = w.past, ok = p && p.n >= 5, go = ok && p.up / p.n >= .6, lim = f(w.now * (go ? 1 : .97));
+  const p = w.past, ok = p && p.n >= 5, go = isGo(w), lim = f(w.now * (go ? 1 : .97));
   return `<b>${esc(w.c)}: начали скупать</b>\nСейчас <b>${f(w.now)} TON</b>, ${w.n} ${w3(w.n, 'продажа', 'продажи', 'продаж')} за час вместо ${Math.max(1, Math.round(w.rate))}\n\n`
     + (go ? `<b>Совет: можно брать, но не дороже ${lim} TON.</b>` : `<b>Совет: по этой цене не покупай, бери только лот до ${lim} TON.</b>`) + '\nЕсли у тебя есть такой подарок, сейчас его проще продать.'
     + (ok ? `\n\nПосле таких скачков цена за сутки выросла на 3% и больше в ${p.up} ${w3(p.up, 'случае', 'случаях', 'случаях')} из ${p.n}.` : '');

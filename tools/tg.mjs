@@ -13,3 +13,9 @@ export async function tgSend(token, method, body, pause = 5000) {
     }
   }
 }
+// прибирання чату: алерт про лот живе KEEP годин (лот уже або куплений, або продовжує висіти). Telegram дає боту видаляти лише свої повідомлення до 48 годин
+export const KEEP = 12;
+export async function tidy(token, chat, list, now = Date.now()) {
+  const old = (list || []).filter(x => now - x.t > KEEP * 36e5), live = old.filter(x => now - x.t < 47 * 36e5), rest = (list || []).filter(x => now - x.t <= KEEP * 36e5); if (!live.length) return rest;
+  const r = await tgSend(token, 'deleteMessages', { chat_id: chat, message_ids: live.slice(0, 100).map(x => x.id) }); console.log('прибрано старих алертів', live.length, r.status); return r.ok ? [...rest, ...live.slice(100)] : [...rest, ...live];
+}
