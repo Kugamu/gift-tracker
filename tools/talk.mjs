@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pass, seal, unseal } from './my.mjs';
-import { sealApp, appData } from './own.mjs';
+import { sealApp, appData, feed, watch, free } from './own.mjs';
 import { tgSend, tidy, hush } from './tg.mjs';
 import { table, live } from './cols.mjs';
 import { warm } from './entry.mjs';
@@ -13,7 +13,7 @@ import { satellite } from './sat.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
-const RUN = (+process.env.RUN_FOR || 18000) * 1000, POLL = +(process.env.POLL || 50), T0 = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)), read = (f, z) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return z; } };
+const RUN = (+process.env.RUN_FOR || 18000) * 1000, POLL = +(process.env.POLL || 50), FEED = +(process.env.FEED || 45) * 1000, T0 = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)), read = (f, z) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return z; } };
 const run = promisify(execFile), git = async (a, cwd) => (await run('git', a, { cwd, maxBuffer: 1 << 28, timeout: 60000, encoding: 'buffer' })).stdout; // не блокуємо чат, поки працює git
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(DIR, { recursive: true });
 
@@ -45,7 +45,9 @@ const send = async v => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { cha
 const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {}); if (wh.ok && wh.json.result?.url) { console.log('у бота є вебхук — не читаю'); process.exit(0); }
 for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
 console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, send, store, on: () => alive, busy: () => busy > 0 });
-let fresh = null, tick = 0, full = 0, retry = Date.now(), sold = Date.now(), n = 0;
+// мої продажі — щохвилини зі стрічки каналів, незалежно від розмови
+(async () => { const seen = {}; while (alive) { try { const k = await feed(C.st, seen); if (k.size) { const L = await watch(C.st, Date.now(), undefined, undefined, k); for (const t of L) if (!await send({ text: t })) (C.st.out ||= []).push(t); if (L.length) { free(C.st); console.log('продаж зі стрічки:', L.length); store(); } } } catch (e) { console.log('стрічка: помилка', e.message); } await sleep(FEED); } })();
+let fresh = null, tick = 0, full = 0, retry = Date.now(), n = 0;
 const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query'] });
 while (Date.now() - T0 < RUN) {
   // раз на 5 хвилин: свіжі ціни, ордери, продажі; раз на 15 — флори й поради. Чат слухаємо й тоді: нове повідомлення перериває перевірку
@@ -53,7 +55,6 @@ while (Date.now() - T0 < RUN) {
   if (due && tick) { if (await outdated()) { console.log('є нова версія — передаю зміну'); break; } fresh = market(); }
   C.hurry = false; const wait = poll().then(u => { if (u.json?.result?.length) C.hurry = true; return u; });
   if (due) { await fresh; C.st.msgs = await tidy(BOT_TOKEN, CHAT_ID, C.st.msgs); const f = Date.now() - full > 9e5; await go([], { tick: true, full: f }); const again = C.hurry ? 24e4 : 0; tick = Date.now() - again; if (f) full = C.hurry ? 0 : Date.now(); retry = Date.now(); }
-  else if (C.st.g?.length && Date.now() - sold > 9e4) { sold = Date.now(); await go([], { quick: true }); } // чи не продалося щось моє
   else if (C.st.todo?.length && Date.now() - retry > 6e4) { retry = Date.now(); await go([]); } // канал не відповів — пробуємо ще
   const u = await wait;
   if (!u.ok) { console.log('getUpdates', u.status); if (u.status === 401) process.exit(1); await sleep(5000); continue; }

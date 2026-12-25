@@ -59,18 +59,30 @@ export async function doOwn(st, a, now = Date.now(), page = getPage) {
   return `Записал: <b>${esc(g.n)}</b>, ${f(g.buy)} TON${old ? ', куплен ' + span(mt - s.t) + ' назад' : ''}`; // давню покупку позначаємо: ціна могла бути ще попереднього власника
 }
 // чи продали щось із мого: наступна покупка цього номера після моєї
-export async function watch(st, now = Date.now(), page = getPage, late = () => false) {
-  const out = [], L = (st.g || []).filter(g => (g.slug || /#\s*\d+/.test(g.n)) && g.c), k = L.length ? (st.wi || 0) % L.length : 0, Q = [...L.slice(k), ...L.slice(0, k)].slice(0, 15); st.wi = k + Q.length;
+export async function watch(st, now = Date.now(), page = getPage, late = () => false, only = null) {
+  const out = [], L = (st.g || []).filter(g => (g.slug || /#\s*\d+/.test(g.n)) && g.c && (!only || only.has(keyOf(g.slug || g.n)))), k = L.length && !only ? (st.wi || 0) % L.length : 0, Q = [...L.slice(k), ...L.slice(0, k)];
   for (const g of Q) {
-    if (late()) break; const s = await sales(g.c, (g.slug || g.n).match(/(\d+)\s*$/)[1], page); if (!s) continue;
+    if (late()) break; const s = await sales(g.c, (g.slug || g.n).match(/(\d+)\s*$/)[1], page); if (!only) st.wi = (st.wi || 0) % L.length + 1; if (!s || !st.g.includes(g)) continue; // поки чекали, продаж міг записати інший прохід
     // подарунок зі списку застосунку: своєї покупки ще не знаємо — шукаємо за ціною, інакше рахуємо від кінця наступного дня
     if (!g.bt) { const b = s.find(x => Math.abs(x.p / g.buy - 1) < .03 && (!g.d || Math.abs(x.t - g.d) < 2.5 * DAY)); g.bt = b ? b.t : g.d ? g.d + 1.5 * DAY : now; }
     // до 25.12 продаж майже за ціну покупки міг зійти за запізнілий пост про саму покупку — повертаємо справжню дату покупки
     if (g.fix && g.ask && g.pd === undefined) { const c = s.find(x => x.t === g.bt), b = s.filter(x => x.t < g.bt && x.t <= g.mt + SOON && g.mt - x.t < 3 * DAY && off(x, g.buy) < .03).sort((x, y) => off(x, g.buy) - off(y, g.buy))[0]; if (c && b && off(b, g.buy) <= off(c, g.buy)) { g.bt = g.d = b.t; g.pd = off(b, g.buy); } }
     const z = s.filter(x => x.t > g.bt).at(-1); if (!z) continue;
-    if (g.src && !g.fix && g.mt - g.bt > SOON && z.t - g.mt < SOON / 3 || g.ask && !g.fix && off(z, g.buy) < .03 && off(z, g.buy) + .002 < (g.pd ?? 1) && z.t - g.mt < SOON) { const was = g.buy; g.fix = 1; g.bt = g.d = z.t; if (!g.ask) { g.buy = z.p; out.push(`Исправил: <b>${esc(g.n)}</b>, ${f(z.p)} TON вместо ${f(was)}`); } continue; } // пост про мою ж покупку вийшов пізніше за повідомлення
+    if (g.src && !g.fix && !g.ask && g.mt - g.bt > SOON && z.t > g.mt - SOON && z.t - g.mt < SOON / 3 || g.ask && !g.fix && off(z, g.buy) < .03 && off(z, g.buy) + .002 < (g.pd ?? 1) && z.t - g.mt < SOON) { const was = g.buy; g.fix = 1; g.bt = g.d = z.t; if (!g.ask) { g.buy = z.p; out.push(`Исправил: <b>${esc(g.n)}</b>, ${f(z.p)} TON вместо ${f(was)}`); } continue; } // пост про мою ж покупку вийшов пізніше за повідомлення
     out.push(close(st, g, z, now));
   } return out;
+}
+// стрічки обох каналів щохвилини: чи є там мої подарунки. seen — номер останнього прочитаного поста; сторінка вміщує близько хвилини, тож догортаємо до нього
+export async function feed(st, seen, page = getPage) {
+  const mine = new Set((st.g || []).map(g => keyOf(g.slug || g.n)).filter(Boolean)), hit = new Set(); if (!mine.size) { delete seen.mrktnotification; delete seen.portals_notifications; return hit; }
+  await Promise.all(['mrktnotification', 'portals_notifications'].map(async ch => {
+    const last = seen[ch]; let top = 0, before = 0;
+    for (let i = 0; i < (last ? 8 : 1); i++) {
+      const h = await page('https://t.me/s/' + ch + (before ? '?before=' + before : '')).catch(() => ''), ids = [...h.matchAll(/data-post="[^"\/]+\/(\d+)"/g)].map(m => +m[1]); if (!ids.length) { if (!i) return; break; }
+      for (const m of h.matchAll(/(?:t|telegram)\.me\/nft\/([A-Za-z0-9]+-\d+)/gi)) { const k = keyOf(m[1]); if (mine.has(k)) hit.add(k); } top ||= Math.max(...ids); before = Math.min(...ids); if (!last || before <= last + 1) break;
+    }
+    seen[ch] = top;
+  })); return hit;
 }
 // список із застосунку не стирає те, що додано повідомленням, і не повертає вже продане
 export const keep = (old, app, done = []) => { const mine = (old || []).filter(g => g.src), ks = new Set(mine.map(g => keyOf(g.slug))); return [...app.filter(g => { const k = keyOf(g.n); return !k || !ks.has(k) && !done.some(z => z.k === k && (!g.d || g.d <= z.t)); }), ...mine].slice(-40); };
