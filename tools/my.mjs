@@ -7,8 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { nk } from './black.mjs';
 import { parseCfg, cfgText } from './cfg.mjs';
 import { parseEntry, answer, balance } from './entry.mjs';
-import { parseOwn, doOwn, watch, keep, newKey, sealApp, appData, parseLink, linkMsg } from './own.mjs';
-import { parseMine, parseBal, checkMine, mineText } from './mine.mjs';
+import { parseOwn, doOwn, watch, keep, newKey, sealApp, appData, parseLink, linkMsg, loadTon, parseGoal, goalText } from './own.mjs';
+import { parseMine, parseBal, checkMine, mineText, usual } from './mine.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -70,7 +70,8 @@ async function main() {
     const u = await tgSend(BOT_TOKEN, 'getUpdates', { offset: (st.off || 0), timeout: 0, allowed_updates: ['message'] });
     if (!u.ok) console.log('мої: getUpdates', u.status);
     let got = null, set = null, mine0 = false; const asks = [];
-    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const mine = String(x.message?.chat?.id) === String(CHAT_ID), d = mine && parseMy(x.message.text); if (d) got = d; const c = mine && parseCfg(x.message.text); if (c) set = { ...set, ...c, bad: c.bad }; const e = mine && parseEntry(x.message.text); if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (mine && parseMine(x.message.text)) mine0 = true; if (mine && parseLink(x.message.text)) st.link = 0; const w = mine && parseOwn(x.message.text); if (w) (st.todo ||= []).push(...w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); bal = mine && parseBal(x.message.text) || bal; }
+    for (const x of u.json?.result || []) { st.off = x.update_id + 1; const mine = String(x.message?.chat?.id) === String(CHAT_ID), d = mine && parseMy(x.message.text); if (d) got = d; const c = mine && parseCfg(x.message.text); if (c) set = { ...set, ...c, bad: c.bad }; const e = mine && parseEntry(x.message.text); if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (mine && parseMine(x.message.text)) mine0 = true; if (mine && parseLink(x.message.text)) st.link = 0; const w = mine && parseOwn(x.message.text); if (w) (st.todo ||= []).push(...w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); bal = mine && parseBal(x.message.text) || bal; const q = mine && parseGoal(x.message.text); if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; } }
+    if (bal?.b > 0) st.free = bal.b;
     st.ask = mine0 || st.ask; // відповімо, навіть якщо цього разу не вистачить часу
     if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { const old = st.g; st = merge(st, got); st.g = keep(old, st.g, st.done); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); console.log('мої: дані оновлено'); }
@@ -78,11 +79,12 @@ async function main() {
     for (const e of asks.slice(0, 3)) { let t; try { t = await answer(DIR, e.q, GS_KEY ? gs : null); } catch (err) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('вхід: помилка', err.message); } await say(t); console.log('вхід: відповів'); }
   }
   // «купил»/«продал» і нові продажі. Що канал не показав — наступного разу, але не довше доби; відповіді чекають у st.out, доки не дійдуть
-  { const left = [], had = st.todo?.length; st.out ||= []; for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
+  { const left = [], had = st.todo?.length; st.out ||= []; let M = null; try { M = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); } catch (e) {} await loadTon(st, M?.ton); for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
     st.todo = left; if (st.g?.length && !late()) try { st.out.push(...await watch(st, Date.now(), undefined, late)); } catch (e) { console.log('мої продажі: помилка'); }
-    if (had || st.g?.length) save(); let n = 0; while (st.out.length && await say(st.out[0])) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
+    if (st.askGoal) { st.out.push(goalText(st, g => M && usual(M, g)?.p)); st.askGoal = 0; }
+    if (had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await say(st.out[0])) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, ...linkMsg(st.ak) }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
-    try { fs.writeFileSync(DIR + '/app.enc', sealApp(appData(st, JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')).ton), st.ak)); } catch (e) { console.log('застосунок: угоди не записались'); } }
+    try { fs.writeFileSync(DIR + '/app.enc', sealApp(appData(st), st.ak)); } catch (e) { console.log('застосунок: угоди не записались'); } }
   if (!GS_KEY) return;
   if (bal) { let t; try { t = await balance(DIR, bal.b, gs); } catch (e) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('баланс: помилка'); } await say(t); console.log('баланс: відповів'); }
   if (st.ask && !st.g?.length) { await say(mineText([], true)); st.ask = false; save(); }

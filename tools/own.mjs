@@ -29,11 +29,21 @@ export function parseOwn(text) {
     else { const m = l.match(/([A-Za-z][A-Za-z0-9’' .-]*?)\s*#\s*(\d+)(?:\s*(?:за|по|[-–—:])?\s*(\d+(?:[.,]\d+)?))?/i); if (m) o.push({ k, slug: m[1].replace(/[^A-Za-z0-9]/g, '') + '-' + m[2], p: num(m[3]) }); } }
   return o.length ? o.slice(0, 10) : [{ k, slug: '' }];
 }
+// курс TON у доларах: останні ~10 днів погодинно з market.json, старіше — денний курс Kraken, запамʼятований у st.td
+let HT = [], TD = {}; const dayK = t => Math.floor(t / DAY), hourly = t => { let r = 0; for (const [h, v] of HT) { if (h > t) break; r = v; } return r; };
+export const tonAt = t => t > 0 ? hourly(t) || TD[dayK(t)] || 0 : 0;
+export async function loadTon(st, ton, get = u => fetch(u, { signal: AbortSignal.timeout(15000) }).then(r => r.json())) {
+  HT = (ton || []).map(x => [Date.parse(x[0] + ':00:00Z'), x[1]]); TD = st.td ||= {}; const need = [...(st.g || []), ...(st.done || [])].map(x => x.bt).filter(t => t > 0 && !hourly(t) && !TD[dayK(t)]); if (!need.length) return;
+  try { const j = await get('https://api.kraken.com/0/public/OHLC?interval=1440&pair=TONUSD'), a = Object.values(j.result || {})[0]; if (Array.isArray(a)) for (const x of a) if (need.some(t => dayK(t) === dayK(x[0] * 1000))) TD[dayK(x[0] * 1000)] = +x[4]; } catch (e) {}
+}
+// заробіток у доларах: за курсом у день купівлі й у день продажу; null — курс невідомий
+export const usd = r => { const a = tonAt(r.bt), b = tonAt(r.t); return a && b ? r.net * b - r.buy * a : null; };
+const us = v => v == null ? '' : `, ${v < 0 ? '−' : '+'}$${f(Math.abs(v))}`;
 const newId = () => randomBytes(6).toString('hex');
 const nameOf = g => g.c + ' #' + g.no, same = (g, slug) => (g.slug ? keyOf(g.slug) : keyOf(g.n)) === keyOf(slug);
 const HELP = 'Не вижу подарка. Напиши так:\nкупил https://t.me/nft/DeskCalendar-11';
 function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
-  return `Продано: <b>${esc(g.n)}</b>, ${f(s.p)} TON, <b>${sg(r.net - r.buy)}</b>`; }
+  return `Продано: <b>${esc(g.n)}</b>, ${f(s.p)} TON, <b>${sg(r.net - r.buy)}</b>${us(usd(r))}`; }
 // відповідь на одну команду; undefined — канали не відповіли, спробуємо наступного разу
 export async function doOwn(st, a, now = Date.now(), page = getPage) {
   st.g ||= []; if (!a.slug) return HELP; const have = st.g.find(g => same(g, a.slug));
@@ -65,10 +75,19 @@ export const keep = (old, app, done = []) => { const mine = (old || []).filter(g
 export const newKey = () => randomBytes(32).toString('base64url');
 export function sealApp(obj, key) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), iv); return Buffer.concat([iv, c.update(JSON.stringify(obj), 'utf8'), c.final(), c.getAuthTag()]).toString('base64'); }
 // a — подарунок прийшов зі списку застосунку: там він уже є, тож лише позначаємо продаж. r — курс TON у доларах на той момент
-export function appData(st, ton = []) {
-  const T = ton.map(x => [Date.parse(x[0] + ':00:00Z'), x[1]]), at = t => { let r = 0; for (const [h, v] of T) { if (h > t) break; r = v; } return r; };
+export function appData(st) {
+  const at = tonAt;
   const buy = x => ({ i: x.id || x.i, s: x.slug || x.s, n: x.n, p: x.buy, t: x.bt || 0, r: at(x.bt || 0), ...(x.src ? {} : { a: 1 }) });
-  return { v: 1, tn: T.at(-1)?.[1] || 0, d: [...(st.g || []).filter(g => g.src).map(buy), ...(st.done || []).filter(x => x.i).slice(-100).map(x => ({ ...buy(x), x: { p: x.mk === 'portals' ? x.sell : +x.net.toFixed(4), m: x.mk === 'portals' ? 'cut' : 'top', t: x.t, r: at(x.t) } }))], del: st.del || [] };
+  return { v: 1, tn: HT.at(-1)?.[1] || 0, d: [...(st.g || []).filter(g => g.src).map(buy), ...(st.done || []).filter(x => x.i).slice(-100).map(x => ({ ...buy(x), x: { p: x.mk === 'portals' ? x.sell : +x.net.toFixed(4), m: x.mk === 'portals' ? 'cut' : 'top', t: x.t, r: at(x.t) } }))], del: st.del || [] };
 }
 export const parseLink = t => /^\/?(?:приложение|застосунок|додаток|app)$/i.test(String(t || '').trim());
 export function linkMsg(key) { const u = 'https://kugamu.github.io/gift-tracker/#bk=' + key; return { text: 'Подключи приложение один раз, дальше сделки будут появляться там сами.', reply_markup: { inline_keyboard: [[{ text: 'Подключить в Telegram', web_app: { url: u } }], [{ text: 'В браузере', url: u }, { text: 'Скопировать код', copy_text: { text: 'bk=' + key } }]] } }; }
+
+// «цель» або «цель 500»: скільки є, скільки заробив і коли з таким темпом дійде. price(g) — ціна подарунка зараз або 0
+export function parseGoal(t) { const m = /^\/?(?:цель|ціль|goal)(?:[\s_:]+(\d{1,6}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(String(t || '').trim()); return m ? { v: m[1] ? parseFloat(m[1].replace(',', '.')) : 0 } : null; }
+const term = d => { const n = Math.ceil(d), m = Math.round(d / 30); return n < 60 ? `${n} ${w(n, 'дня', 'дней', 'дней')}` : `${m} ${w(m, 'месяца', 'месяцев', 'месяцев')}`; };
+export function goalText(st, price, now = Date.now()) {
+  const G = st.goal || 500, inG = (st.g || []).reduce((a, g) => a + (price(g) || g.buy), 0), has = st.free != null, tot = inG + (st.free || 0), S = (st.done || []).filter(x => now - x.t < 14 * DAY), first = Math.min(now, ...S.map(x => x.t)), span = Math.max(3, Math.min(14, (now - first) / DAY)), wk = S.filter(x => now - x.t < 7 * DAY), sum = a => a.reduce((k, x) => k + x.net - x.buy, 0), pd = sum(S) / span, U = wk.map(usd), u = wk.length && !U.includes(null) ? U.reduce((a, b) => a + b, 0) : null, left = G - tot;
+  return `<b>Цель ${f(G)} TON</b>\n` + (has ? `Сейчас: <b>${f(tot)}</b>, осталось ${f(Math.max(0, left))}\n` : `В подарках: <b>${f(inG)}</b>. Чтобы посчитать всё, напиши свободные TON: «баланс 130»\n`) + (wk.length ? `За 7 дней: <b>${sg(sum(wk))} TON</b>${us(u)}\n` : 'За 7 дней продаж нет\n')
+    + (!has ? '' : left <= 0 ? 'Цель достигнута' : S.length < 3 ? 'Срок посчитаю после трёх продаж' : pd <= 0 ? 'С таким темпом цель не приближается' : `С таким темпом ещё около ${term(left / pd)}`);
+}
