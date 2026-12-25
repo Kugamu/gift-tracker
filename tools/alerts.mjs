@@ -1,7 +1,7 @@
 // Сповіщення в Telegram від твого бота. Працює тільки якщо в Settings → Secrets репозиторію є BOT_TOKEN і CHAT_ID.
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
-import { tgSend, tidy } from './tg.mjs';
+import { tgSend, tidy, hush } from './tg.mjs';
 import { card, worth, shortCard, f2 } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { maskRef } from './mask.mjs';
@@ -203,7 +203,7 @@ for (const m of msgs) {
   const extra = lot || m.html ? { parse_mode: 'HTML', ...(lot && m.kb[0].length ? { reply_markup: { inline_keyboard: m.kb } } : {}) } : {}; let r;
   // посилання t.me/nft — Telegram сам показує за ним картку подарунка
   const nft = lot && m.x.slug ? 'https://t.me/nft/' + encodeURIComponent(m.x.slug) : '';
-  r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...extra });
+  r = await tg('sendMessage', { text: nft ? text + '\n\n' + nft : text, link_preview_options: nft ? { url: nft, prefer_large_media: true, show_above_text: true } : { is_disabled: true }, ...hush(), ...extra });
   const j = r.json; console.log('надіслано', r.status, j.ok ? 'картка: ' + JSON.stringify(j.result?.link_preview_options || null) : j.description || '');
   if (r.ok && lot && j.result?.message_id) (st.msgs ||= []).push({ id: j.result.message_id, t: Date.now() });
   if (r.unsent && lot) forget(m.x.slug); // не дійшло — спробуємо наступного разу

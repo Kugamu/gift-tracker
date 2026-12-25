@@ -53,7 +53,7 @@ export function giftMsg(g, p, now) {
 }
 
 async function main() {
-  const { tgSend } = await import('./tg.mjs');
+  const { tgSend, hush, KEYS } = await import('./tg.mjs');
   const DIR = process.argv[2] || 'd', { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, LIGHT = process.env.LIGHT === 'true', FILE = DIR + '/my.enc';
   if (!BOT_TOKEN || !CHAT_ID || process.env.DRY === 'true') return;
   const sleep = ms => new Promise(r => setTimeout(r, ms)), T0 = Date.now(), late = () => Date.now() - T0 > 100e3;
@@ -61,7 +61,7 @@ async function main() {
   let st = {}, bal = null;
   if (fs.existsSync(FILE)) try { st = unseal(fs.readFileSync(FILE, 'utf8'), BOT_TOKEN); } catch (e) { console.log('мої: не розшифрувалось, починаю з порожнього'); }
   const save = () => fs.writeFileSync(FILE, seal(st, BOT_TOKEN));
-  const say = async text => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }); await sleep(400); return r.ok; };
+  const say = async (text, soft) => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: KEYS, ...(soft ? hush() : {}) }); await sleep(400); return r.ok; };
 
   // 1) нові повідомлення; якщо в бота є вебхук, його повідомлення не чіпаємо
   const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {});
@@ -83,10 +83,11 @@ async function main() {
     st.todo = left; if (st.g?.length && !late()) try { st.out.push(...await watch(st, Date.now(), undefined, late)); } catch (e) { console.log('мої продажі: помилка'); }
     if (st.askGoal) { st.out.push(goalText(st, g => M && usual(M, g)?.p)); st.askGoal = 0; }
     if (had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await say(st.out[0])) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
-    if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, ...linkMsg(st.ak) }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
+    if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
+    if (!st.kb && await say('Команды теперь на кнопках внизу.', true)) { st.kb = 1; save(); }
     try { fs.writeFileSync(DIR + '/app.enc', sealApp(appData(st), st.ak)); } catch (e) { console.log('застосунок: угоди не записались'); } }
   if (!GS_KEY) return;
-  if (bal) { let t; try { t = await balance(DIR, bal.b, gs); } catch (e) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('баланс: помилка'); } await say(t); console.log('баланс: відповів'); }
+  if (bal) { const own = !(bal.b > 0) && st.free > 0; let t; try { t = await balance(DIR, own ? st.free : bal.b, gs); if (own) t += '\n\nДругая сумма: напиши «баланс 150»'; } catch (e) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('баланс: помилка'); } await say(t); console.log('баланс: відповів'); }
   if (st.ask && !st.g?.length) { await say(mineText([], true)); st.ask = false; save(); }
   if (!(st.o?.length || st.g?.length)) return;
 
@@ -119,9 +120,9 @@ async function main() {
   // 4) поради по подарунках: раз на день після 10:00 за Києвом — лише ті, з якими щось робити; «мои» — усі одразу
   const kyiv = o => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = kyiv({}), due = !LIGHT && st.adv !== day && +kyiv({ hour: '2-digit', hour12: false }) >= 10;
   if (st.g?.length && (st.ask || due)) {
-    try { const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), L = await checkMine(gs, D, st.g, api, Date.now(), () => Date.now() - T0 > 160e3), t = mineText(L, st.ask), was = [st.adv, st.ask]; st.adv = due ? day : st.adv; st.ask = false; if (t) out.push([t, () => { [st.adv, st.ask] = was; }]); } catch (e) { console.log('мої поради: помилка'); }
+    try { const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), L = await checkMine(gs, D, st.g, api, Date.now(), () => Date.now() - T0 > 160e3), t = mineText(L, st.ask), was = [st.adv, st.ask]; st.adv = due ? day : st.adv; st.ask = false; if (t) out.push([t, () => { [st.adv, st.ask] = was; }, was[1]]); } catch (e) { console.log('мої поради: помилка'); }
   }
-  let sent = 0; for (const [t, undo] of out) (await say(t)) ? sent++ : undo();
+  let sent = 0; for (const [t, undo, asked] of out) (await say(t, !asked)) ? sent++ : undo();
   save(); console.log('мої: сповіщень', sent, 'з', out.length);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();

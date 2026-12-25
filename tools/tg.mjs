@@ -19,3 +19,8 @@ export async function tidy(token, chat, list, now = Date.now()) {
   const old = (list || []).filter(x => now - x.t > KEEP * 36e5), live = old.filter(x => now - x.t < 47 * 36e5), rest = (list || []).filter(x => now - x.t <= KEEP * 36e5); if (!live.length) return rest;
   const r = await tgSend(token, 'deleteMessages', { chat_id: chat, message_ids: live.slice(0, 100).map(x => x.id) }); console.log('прибрано старих алертів', live.length, r.status); return r.ok ? [...rest, ...live.slice(100)] : [...rest, ...live];
 }
+// уночі за Києвом (00:00–08:00) алерти приходять без звуку; продажі своїх подарунків і відповіді на команди — як завжди
+export const night = (t = Date.now()) => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }).format(t) % 24 < 8;
+export const hush = t => night(t) ? { disable_notification: true } : {};
+// кнопки під полем вводу: кожна просто надсилає свій напис, його читає my.mjs
+export const KEYS = { keyboard: [[{ text: 'Мои' }, { text: 'Баланс' }], [{ text: 'Цель' }, { text: 'Вход' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'купил и ссылка' };

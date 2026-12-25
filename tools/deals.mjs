@@ -3,7 +3,7 @@
 // d/market.json — продажі; d2/deals.json — що вже надсилали; d2/whales.json — продажі з giftwhalefeed; d2/grid.json — сітка для аппки
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { tgSend, tidy } from './tg.mjs';
+import { tgSend, tidy, hush } from './tg.mjs';
 import { worth, shortCard } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { nk, isBlack, heat, lotLink } from './black.mjs';
@@ -87,7 +87,7 @@ async function pass() {
     st.sent[x.slug] = { t: Date.now(), p: x.p }; if (!W) { console.log('  відкинуто: заробітку не видно'); continue; } sent++;
     const l = lotLink(x), nft = 'https://t.me/nft/' + encodeURIComponent(x.slug), text = shortCard(d, W) + '\n\n' + nft; if (DRY) { console.log('— повідомлення:\n' + text); continue; }
     const kb = [[l && l !== nft && { text: 'Открыть на ' + (MKN[x.market] || 'маркете'), url: l, style: 'success' }, { text: 'Подарок', url: nft }].filter(Boolean)];
-    const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { url: nft, prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: kb } });
+    const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, text, parse_mode: 'HTML', link_preview_options: { url: nft, prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: kb }, ...hush() });
     console.log('надіслано', r.status, r.ok ? '' : r.json.description); if (r.ok && r.json.result?.message_id) (st.msgs ||= []).push({ id: r.json.result.message_id, t: Date.now() }); if (r.unsent) delete st.sent[x.slug]; save(); await sleep(400);
   }
   for (const o of [st.seen, st.sent, st.mono]) for (const [k, v] of Object.entries(o)) if (Date.now() - (v.t || v) > 3 * 864e5) delete o[k]; save();
