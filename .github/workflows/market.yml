@@ -27,6 +27,20 @@ concurrency:
   group: market
   cancel-in-progress: false
 jobs:
+  # розмова з ботом іде окремо (bot.yml) і має працювати завжди; якщо зупинилась — запускаємо
+  wake:
+    if: ${{ github.ref == 'refs/heads/main' && !inputs.dry }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          n=$(gh run list -R "$GITHUB_REPOSITORY" -w bot.yml -L 10 --json status -q '[.[]|select(.status!="completed")]|length') || exit 0
+          if [ "$n" = 0 ]; then gh workflow run bot.yml -R "$GITHUB_REPOSITORY" --ref main; echo "бота запущено"; else echo "бот працює"; fi
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -48,7 +62,6 @@ jobs:
           git show FETCH_HEAD:cfg.json > d/cfg.json 2>/dev/null || rm -f d/cfg.json
           git show FETCH_HEAD:hist.json > d/hist.json 2>/dev/null || rm -f d/hist.json
           git show FETCH_HEAD:my.enc > d/my.enc 2>/dev/null || rm -f d/my.enc
-          git show FETCH_HEAD:app.enc > d/app.enc 2>/dev/null || rm -f d/app.enc
       - run: node tools/market.mjs d/market.json
       - name: Сповіщення в Telegram
         env:
@@ -58,14 +71,6 @@ jobs:
           ALERT_TEST: ${{ inputs.test }}
           DRY: ${{ inputs.dry }}
         run: node tools/alerts.mjs d || true
-      # твої ордери й подарунки: дані зашифровані, у журнал не потрапляють
-      - name: Особисті сповіщення
-        if: ${{ !inputs.test && !inputs.dry && !inputs.pick }}
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-          GS_KEY: ${{ secrets.GS_KEY }}
-        run: timeout 200 node tools/my.mjs d || echo "особиста перевірка не завершилась"
       # раз на день після 09:00 за Києвом: за скільки ставити ордери; довга історія цін — щозапуску
       - name: Ціна входу
         if: ${{ !inputs.test && !inputs.pick }}
@@ -115,7 +120,6 @@ jobs:
             echo "== швидка перевірка, $(date -u +%H:%M:%S)"
             node tools/market.mjs d/market.json || { echo "дані не оновились"; continue; }
             timeout 200 node tools/alerts.mjs d || echo "перевірка не завершилась"
-            timeout 150 node tools/my.mjs d || echo "особиста перевірка не завершилась"
             bash tools/save.sh "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
             echo "== готово, $(date -u +%H:%M:%S)"
           done

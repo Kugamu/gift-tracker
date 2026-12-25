@@ -1,0 +1,41 @@
+name: Розмова з ботом (відповіді за секунди)
+# Слухає чат 5 годин, потім сам запускає собі заміну. Якщо зупинився — market.yml підніме за 15 хвилин.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+# другий читач getUpdates заважав би першому: наступний запуск чекає в черзі
+concurrency:
+  group: bot
+  cancel-in-progress: false
+jobs:
+  talk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Взяти стан бота
+        run: |
+          mkdir -p b d
+          # не вдалося прочитати — зупиняємось, щоб не стерти угоди порожнім станом
+          H=$(git ls-remote origin refs/heads/bot) || exit 1
+          if [ -n "$H" ]; then git fetch -q --depth=1 origin bot; else git fetch -q --depth=1 origin data; fi
+          for f in my.enc cfg.json; do if git cat-file -e FETCH_HEAD:$f 2>/dev/null; then git show FETCH_HEAD:$f > b/$f; fi; done
+          [ -s b/my.enc ] || { echo "немає стану бота"; exit 1; }
+      - name: Слухати чат
+        id: talk
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          GS_KEY: ${{ secrets.GS_KEY }}
+          PUSH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+        run: node tools/talk.mjs b d
+      - name: Передати зміну
+        if: ${{ steps.talk.outputs.next == '1' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run bot.yml -R "$GITHUB_REPOSITORY" --ref main

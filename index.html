@@ -242,7 +242,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v92</p>
+<p class="ver">Подарунки · v93</p>
 </section>
 </main>
 
@@ -1620,7 +1620,7 @@ function myText(){const N=v=>String(v).replace('.',','),cl=s=>String(s||'').repl
 var BKN='',BKB=false;
 const bkOf=t=>{const m=/bk=([\w-]{43})(?![\w-])/.exec(String(t||''));return m?m[1]:''};
 function botKey(k){if(!k)return false;S.bk=k;saveSettings();botSync(true);return true}
-async function botRead(){const r=await fetch('https://raw.githubusercontent.com/Kugamu/gift-tracker/data/app.enc?'+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw 0;
+async function botRead(){const r=await fetch('https://raw.githubusercontent.com/Kugamu/gift-tracker/bot/app.enc?'+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw 0;
   const u=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),b=u((await r.text()).trim()),k=await crypto.subtle.importKey('raw',u(S.bk.replace(/-/g,'+').replace(/_/g,'/')+'='),'AES-GCM',false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))))}
 /* S.bots — що вже переносили: видалене в застосунку вдруге не додаємо. Повертає змінені подарунки */

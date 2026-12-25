@@ -20,8 +20,8 @@ const gs = async (p, body) => { for (let i = 0; i < 2; i++) { asks++; try { cons
 const MKN = { mrkt: 'MRKT', portals: 'Portals' }, run = (f, ...a) => { try { console.log(execFileSync('node', ['tools/' + f, ...a], { encoding: 'utf8', timeout: 90000 }).split('\n').filter(x => /кити|сітка|додано/.test(x)).join('\n')); } catch (e) { console.log(f, 'не вдалося'); } };
 
 let D, M, T, load = null, fed = 0, lim = monoOf(st.cfg);
-// відсоток для монохрому користувач міняє повідомленням боту (my.mjs → cfg.json у гілці data); не прочиталось — лишаємо попередній
-const readCfg = () => { const git = (...a) => execFileSync('git', a, { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] }); try { git('fetch', '-q', '--depth=1', 'origin', 'data'); if (git('ls-tree', '--name-only', 'FETCH_HEAD').split('\n').includes('cfg.json')) st.cfg = JSON.parse(git('show', 'FETCH_HEAD:cfg.json')); } catch (e) { console.log('налаштування не прочитались'); } lim = monoOf(st.cfg); console.log('монохром: поріг', lim); };
+// відсоток для монохрому користувач міняє повідомленням боту (my.mjs → cfg.json у гілці bot); не прочиталось — лишаємо попередній
+const readCfg = () => { const git = (...a) => execFileSync('git', a, { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] }); try { git('fetch', '-q', '--depth=1', 'origin', 'bot'); if (git('ls-tree', '--name-only', 'FETCH_HEAD').split('\n').includes('cfg.json')) st.cfg = JSON.parse(git('show', 'FETCH_HEAD:cfg.json')); } catch (e) { console.log('налаштування не прочитались'); } lim = monoOf(st.cfg); console.log('монохром: поріг', lim); };
 async function refresh() { // раз на 5 хвилин — свіжі продажі, канал китів і сітка
   if (T && Date.now() - fed < 5 * 6e4) return; fed = Date.now(); readCfg();
   run('market.mjs', DIR + '/market.json'); run('whales.mjs', OUT + '/whales.json'); run('grid.mjs', DIR + '/market.json', OUT + '/whales.json', OUT + '/grid.json');
