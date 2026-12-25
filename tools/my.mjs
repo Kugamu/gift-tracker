@@ -7,10 +7,10 @@ import { nk } from './black.mjs';
 import { parseCfg, cfgText } from './cfg.mjs';
 import { dress } from './bought.mjs';
 import { parseEntry, facts } from './entry.mjs';
-import { rival, parseOrder, addOrder, ordersMsg, listMsg, nameOf } from './orders.mjs';
+import { rival, parseOrder, addOrder, ordersMsg, listMsg, budgetMsg, choose, nameOf } from './orders.mjs';
 export { rival };
 import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile } from './own.mjs';
-import { parseCols, find, listView, cardView, mineView, follow } from './cols.mjs';
+import { parseCols, find, listView, cardView, cardTops, mineView, follow } from './cols.mjs';
 import { parseMine, parseBal, checkMine, mineText, usual } from './mine.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
@@ -50,7 +50,9 @@ export function giftMsg(g, p, now) {
 }
 
 const HINT = 'Не понял. Нажми кнопку внизу, напиши название коллекции или пришли ссылку на подарок.';
-const HELLO = '<b>Что умею</b>\n«Коллекции»: выбери, за чем следить, и я напишу, когда можно ставить ордер\n«Ордера»: твои ордера, напишу, если перебьют\n«Вход»: какие ордера поставить сейчас\n«Мои»: за сколько продавать твои подарки\n«Баланс»: ордера на твою сумму\n\nКупил подарок? Просто пришли ссылку на него.';
+const HELLO = '<b>Что умею</b>\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: твои ордера, напишу, если перебьют или сработает\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n\nКупил подарок? Просто пришли ссылку на него.';
+// «подобрать ордер», «ордера 150», «бюджет 150»: 0 — спитати бюджет, null — не наша команда
+export function parseBudget(t) { const m = /^\/?(?:подобрать(?:\s+ордера?)?|підібрати(?:\s+ордер)?|бюджет|pick)(?:\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(t) || /^\/?(?:ордера|ордери|вход|вхід)\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?)(?:\s*(?:ton|тон))?$/i.exec(t); return m ? parseFloat((m[1] || '0').replace(',', '.')) : /^\/?(?:вход|вхід|vhod|entry)$/i.test(t) ? 0 : null; }
 // один прохід. C = { DIR, token, chat, GS_KEY, st, dirty }; msgs — нові повідомлення; tick — чергова перевірка ордерів і продажів, full — ще й флорів та денних порад
 export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   const { tgSend, hush, KEYS } = await import('./tg.mjs'), { DIR, token, chat, GS_KEY } = C;
@@ -58,6 +60,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   const gs = p => C.gs(p, tick ? 0 : p.startsWith('history/orders') ? 3e5 : 3e4), market = () => C.M ||= JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); let said = 0;
   let st = C.st, bal = null; const save = () => { C.st = st; C.dirty = true; };
   const say = async (text, soft, more = {}) => { const w = said + 300 - Date.now(); if (w > 0) await sleep(w); const r = await tgSend(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: KEYS, ...(soft ? hush() : {}), ...more }); said = Date.now(); return r.ok; }, T = C.T || {}, P = C.P || {}, B = C.B || {}, show = v => say('', false, v);
+  const card = async (k, b, p) => { await cardTops(P, B, k, z => C.gs(z, 6e4)); return cardView(T, P, B, st, k, b, p); }, offers = async cap => { const L = await choose(P, B, cap, z => C.gs(z, 3e4), st.o); console.log('підбір: знайдено', L.length); return listMsg(L, cap); };
 
   // унікальні подарунки в профілі власника чату; null — Telegram не відповів повністю
   const profile = async () => { const o = []; let off = ''; for (let i = 0; i < 10; i++) { const r = await tgSend(token, 'getUserGifts', { user_id: +chat, exclude_unlimited: true, exclude_limited_upgradable: true, exclude_limited_non_upgradable: true, offset: off, limit: 100 }); if (!r.ok || !Array.isArray(r.json.result?.gifts)) { console.log('профіль: Telegram', r.status, r.json.description || ''); return null; } o.push(...r.json.result.gifts.filter(x => x.type === 'unique' && x.gift?.name).map(x => x.gift.name)); off = r.json.result.next_offset; if (!off) return o; } return null; };
@@ -67,12 +70,13 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     const mine = String(c.message?.chat?.id) === String(chat) && String(c.from?.id) === String(chat), [a, k, b = 'a', p = '0', fresh] = String(c.data || '').split(':'), done = text => tgSend(token, 'answerCallbackQuery', { callback_query_id: c.id, ...(text ? { text } : {}) }); if (!mine) return done();
     const edit = v => tgSend(token, 'editMessageText', { chat_id: chat, message_id: c.message.message_id, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v }), own = z => (st.todo ||= []).push({ ...z, t: Date.now() });
     if (a === 'l') { done(); const v = listView(T, st, k, +b || 0); return p === 'n' ? show(v) : edit(v); }
-    if (a === 'k') { done(); return edit(cardView(T, P, B, st, k, b, +p || 0)); }
-    if (a === 'w') { done(); return edit(mineView(T, P, B, st)); }
+    if (a === 'k') { done(); return edit(await card(k, b, +p || 0)); }
+    if (a === 'w') { done(); return edit(mineView(T, st)); }
+    if (a === 'q') { done(); if (!(+k > 0)) { st.bud = Date.now(); save(); return edit(budgetMsg(st.free)); } st.bud = 0; await edit({ text: `Смотрю ордера до ${f2(+k)} TON…` }); return edit(await offers(+k)); }
     if (a === 'o') { const x = P[k]; if (!x) return done('Обнови список'); addOrder(st, { c: x.c, b: x.b, mk: b === 'p' ? 'portals' : 'mrkt', p: +p }); save(); done('Слежу за ордером'); return say(`Ордер записал: <b>${esc(nameOf(x))}</b>, ${f2(+p)}. Напишу, если перебьют или сработает.`); }
     if (a === 'u' || a === 'x') { const o = (st.o || []).find(z => z.id === k); if (!o) return done('Такого ордера уже нет'); if (a === 'u') Object.assign(o, { p: +b, s: 0, v: 0, miss: 0 }); else st.o = st.o.filter(z => z !== o); save(); done(a === 'u' ? `Теперь ${f2(+b)}` : 'Убрал'); return edit({ text: a === 'u' ? `Ордер <b>${esc(nameOf(o))}</b> поднят до ${f2(+b)}. Слежу дальше.` : `Ордер <b>${esc(nameOf(o))}</b> убрал.` }); }
-    if (a === 'f') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Слежу' : 'Больше не слежу'); save(); return edit(cardView(T, P, B, st, k, b, +p || 0)); }
-    if (a === 'g') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Слежу за коллекцией' : 'Больше не слежу'); save(); const kb = c.message.reply_markup?.inline_keyboard?.map(r => r.map(z => z.callback_data === c.data ? { ...z, text: on ? 'Не следить' : 'Следить' } : z)); return kb && tgSend(token, 'editMessageReplyMarkup', { chat_id: chat, message_id: c.message.message_id, reply_markup: { inline_keyboard: kb } }); }
+    if (a === 'f') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Добавил' : 'Убрал'); save(); return edit(cardView(T, P, B, st, k, b, +p || 0)); }
+    if (a === 'g') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Добавил в избранное' : 'Убрал из избранного'); save(); const kb = c.message.reply_markup?.inline_keyboard?.map(r => r.map(z => z.callback_data === c.data ? { ...z, text: on ? 'Убрать из избранного' : 'В избранное' } : z)); return kb && tgSend(token, 'editMessageReplyMarkup', { chat_id: chat, message_id: c.message.message_id, reply_markup: { inline_keyboard: kb } }); }
     if (a === 'i') { done(); return say(`<b>${esc(T[k]?.c || k)}</b>\n` + (await facts(DIR, T[k]?.c || k, market()).catch(() => '') || 'Данных пока мало.')); }
     if (a === 'b' || a === 's' || a === 'd') { own({ k: { b: 'buy', s: 'sell', d: 'del' }[a], slug: k, p: a === 'b' ? parseFloat(b) || 0 : 0 }); if (a === 'b') st.msgs = (st.msgs || []).filter(z => z.id !== c.message.message_id); return done('Записываю'); }
     return done();
@@ -80,25 +84,27 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
 
   // 1) нові повідомлення
   if (msgs.length) {
-    let got = null, set = null; const asks = [], views = [];
+    let got = null, set = null, cap = null; const asks = [], views = [];
     for (const x of msgs) {
       st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
-      const d = parseMy(t), c = parseCfg(t), e = parseEntry(t), w = parseOwn(t), b = parseBal(t) || (/^\d{1,5}(?:[.,]\d+)?(?:\s*(?:ton|тон))?$/i.test(t.trim()) ? { b: parseFloat(t.replace(',', '.')) } : null), q = parseGoal(t), m = parseMine(t), l = parseLink(t), z = parseOrder(t);
+      const bare = /^\d{1,5}(?:[.,]\d+)?(?:\s*(?:ton|тон))?$/i.test(t.trim()), g = bare && Date.now() - (st.bud || 0) < 6e5 ? parseFloat(t.replace(',', '.')) : parseBudget(t.trim()); if (g != null) { cap = g; st.bud = g > 0 ? 0 : Date.now(); continue; } // число після «какой бюджет» — це бюджет, а не баланс
+      const d = parseMy(t), c = parseCfg(t), e = parseEntry(t), w = parseOwn(t), b = parseBal(t) || (bare ? { b: parseFloat(t.replace(',', '.')) } : null), q = parseGoal(t), m = parseMine(t), l = parseLink(t), z = parseOrder(t);
       if (d) got = d; if (c) set = { ...set, ...c, bad: c.bad }; if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (m) st.ask = true; if (l) st.link = 0;
       if (w) (st.todo ||= []).push(...w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b) bal = { ...b, t: x.message.date * 1000 }; if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
       if (d || c || e || w || b || q || m || l) continue;
       if (z || /^\/?(?:ордера|ордери|orders)$/i.test(t.trim())) { const c = z && find(T, z.q); if (z && !c) views.push({ text: 'Не нашёл такую коллекцию. Напиши, например: ордер Loot Bag 181,5' }); else { if (z) addOrder(st, { c: T[c].c, b: z.b, mk: z.mk, p: z.p }); views.push(ordersMsg(st)); } continue; }
       const v = parseCols(t), nft = /(?:t|telegram)\.me\/nft\/([A-Za-z0-9]+-\d+)/i.exec(t), k = v?.q ? find(T, v.q) : !v && !nft && find(T, t);
-      if (/^\/start/.test(t)) views.push({ text: HELLO, reply_markup: KEYS }); else if (v?.k === 'list') views.push(listView(T, st)); else if (v?.k === 'mine') views.push(mineView(T, P, B, st));
+      if (/^\/start/.test(t)) views.push({ text: HELLO, reply_markup: KEYS }); else if (v?.k === 'list') views.push(listView(T, st)); else if (v?.k === 'mine') views.push(mineView(T, st));
       else if (nft) { const have = (st.g || []).some(g => nk(g.slug || g.n) === nk(nft[1])); views.push({ text: 'Что сделать с этим подарком?', reply_markup: { inline_keyboard: [have ? [{ text: 'Я продал', callback_data: 's:' + nft[1] }, { text: 'Убрать', callback_data: 'd:' + nft[1] }] : [{ text: 'Я купил', callback_data: 'b:' + nft[1] }]] } }); }
-      else if (k) { if (v) follow(T, st, k, v.k === 'on'); views.push(cardView(T, P, B, st, k)); } else views.push({ text: v?.q ? 'Не нашёл такую коллекцию. Выбери её кнопкой «Коллекции».' : HINT, reply_markup: KEYS });
+      else if (k) { if (v) follow(T, st, k, v.k === 'on'); views.push(await card(k)); } else views.push({ text: v?.q ? 'Не нашёл такую коллекцию. Выбери её кнопкой «Коллекции».' : HINT, reply_markup: KEYS });
     }
     save();
     if (bal?.b > 0) setFree(st, bal.b, bal.t || Date.now());
     for (const v of views.slice(0, 5)) await show(v);
     if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { const old = st.g; st = merge(st, got); st.g = keep(old, st.g, st.done); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); save(); console.log('мої: дані оновлено'); }
-    for (const e of asks.slice(0, 3)) { const k = e.q && find(T, e.q); await show(e.q ? k ? cardView(T, P, B, st, k) : { text: 'Не нашёл такую коллекцию. Выбери её кнопкой «Коллекции».' } : listMsg(P, B)); }
+    for (const e of asks.slice(0, 3)) { const k = find(T, e.q); await show(k ? await card(k) : { text: 'Не нашёл такую коллекцию. Выбери её кнопкой «Коллекции».' }); }
+    if (cap != null) await show(cap > 0 ? GS_KEY ? await offers(cap) : { text: 'Сейчас не могу проверить ордера.' } : budgetMsg(st.free));
   }
   // «купил»/«продал» і нові продажі. Що канал не показав — наступного разу, але не довше доби; відповіді чекають у st.out, доки не дійдуть
   { const left = [], had = st.todo?.length; st.out ||= []; let M = null; try { M = market(); } catch (e) {} await loadTon(st, M?.ton); for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(a.k === 'buy' && GS_KEY ? await dress(gs, st, a.slug, t) : t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
@@ -108,9 +114,9 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (st.askGoal) { st.out.push(goalText(st, g => M && usual(M, g)?.p)); st.askGoal = 0; }
     if (tick || had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await (typeof st.out[0] === 'string' ? say(st.out[0]) : show(st.out[0]))) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(token, 'sendMessage', { chat_id: chat, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
-    if (st.kb !== 3 && await say('Теперь работаю только по ордерам: пишу, куда поставить, когда перебили и когда сработал.', true)) { st.kb = 3; save(); } }
+    if (st.kb !== 4 && await say('Сам ордера больше не присылаю. Нажми «Подобрать ордер» и выбери бюджет.', true)) { st.kb = 4; save(); } }
   if (!GS_KEY) return;
-  if (bal) { const b = bal.b > 0 ? bal.b : st.free || 0; if (b > 0) await show(listMsg(P, B, b)); else await say('Напиши, сколько у тебя свободных TON, например 130.'); }
+  if (bal) { const b = bal.b > 0 ? bal.b : st.free || 0; if (b > 0) await say(`Свободно <b>${f2(b)} TON</b>`, false, { reply_markup: { inline_keyboard: [[{ text: 'Подобрать ордер на эту сумму', callback_data: 'q:' + b }]] } }); else await say('Напиши, сколько у тебя свободных TON, например 130.'); }
   if (st.ask && !st.g?.length) { await say(mineText([], true)); st.ask = false; save(); }
   if (!tick && !st.ask || !(st.o?.length || st.g?.length)) return;
 

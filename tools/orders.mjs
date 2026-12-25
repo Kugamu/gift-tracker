@@ -1,6 +1,8 @@
-// Ордери: користувач купує лише ордерами, лотів з ринку не бере (25.12). Де поставити, за скільки, чи перебили, чи спрацював.
-// Перевірка 25.12 на 76 тис. продажів за тиждень (кроком 4 год, ціна колекції рівна два дні): ордер на колекцію, що спрацював, дав плюс у 95–97%, на чорний фон — 79–89%.
-// За нерівної ціни мінуси доходили до −50%, ордери на моделі спрацьовували у 2% спроб — тому їх не радимо. Усе це без гарантії: чужі ордери тоді ми не бачили.
+// Ордери: користувач купує лише ордерами, лотів з ринку не бере (25.12). Підбір — тільки на запит, під названий бюджет, і лише там, де часто продають.
+// Перевірка 25.12 на тижні продажів. Ціна продажу — найнижча з трьох: сьогодні, вчора, останні 6 год (за сьогоднішньою після стрибка ціни у плюс було лише 33%). Запас від 2%.
+// Колекції від 40 продажів на добу: ловились за добу у 33%, за дві — у 43%, у плюс усі 100. Чорні фони від 20 на добу: 42% і 49%, у плюс 21 з 22. Чорні 8–20 на добу: лише 13% за добу, у плюс ~80% — показуємо окремо як повільніші.
+// У ліквідних колекціях перший ордер зазвичай стоїть майже на ціні продажу, тож місце є лише в кількох.
+// Моделі ловились у 10% — їх не радимо. Комісії з ордера немає: у каналі продажі йдуть рівно за ціною ордера.
 import { nk, isBlack } from './black.mjs';
 const DAY = 1440, FEE = .02, E = encodeURIComponent, MKN = { mrkt: 'MRKT', portals: 'Portals' }, MK = ['mrkt', 'portals'], URL = { mrkt: 'https://t.me/mrkt/app', portals: 'https://t.me/portals/market' };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU'), q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; }, up = v => Math.ceil(v * 100 - 1e-6) / 100;
@@ -10,41 +12,65 @@ const has = (l, v) => (l || []).some(x => nk(x?.name ?? x) === nk(v));
 export const rival = (z, o) => z.market === o.mk && !(z.symbols || []).length && (!(z.models || []).length || o.m && has(z.models, o.m)) && (!(z.backdrops || []).length || o.b && has(z.backdrops, o.b));
 export const topOf = (R, o) => R.filter(z => rival(z, o)).reduce((a, z) => Math.max(a, +z.normalizedPrice || 0), 0);
 
-// план: y — за скільки реально продати, max — дорожче ордер не ставити, mk — скільки разів за 2 доби на маркеті продали не дорожче за max
+// план: y — за скільки реально продати, max — дорожче ордер не ставити, n — продажів за добу, mk — ціни продажів за 2 доби на кожному маркеті
 const planKey = (c, b) => nk(c) + (b ? '-' + (/^onyx/i.test(b) ? 'o' : 'b') : '');
 export function plan(c, b, a, end) {
-  const d1 = a.filter(x => x[0] > end - DAY).map(x => x[1]), d2 = a.filter(x => x[0] > end - 2 * DAY), dd = d2.filter(x => x[0] <= end - DAY).map(x => x[1]), base = d1.length >= 6 ? d1 : d2.map(x => x[1]); if (base.length < 6) return null;
-  const y = q(base, .25), h = a.filter(x => x[0] > end - 360).map(x => x[1]), q6 = h.length >= 3 ? q(h, .25) / y : 1, t = dd.length >= 5 ? y / q(dd, .25) : 0, calm = t > .95 && t < 1.08 && q6 > .97 && q6 < 1.1 && q(base, .5) / q(base, .1) < 1.25, max = y * (1 - FEE) - Math.max(1.5, y * (b ? .05 : .03)), mk = {};
-  MK.forEach((m, i) => { const L = d2.filter(x => x[2] === i && x[1] <= max).map(x => x[1]).sort((x, z) => x - z); mk[m] = { n: L.length, low: L[Math.min(1, L.length - 1)] || 0 }; });
-  return { c, b, y, max, calm, n: d1.length, mk };
+  const d2 = a.filter(x => x[0] > end - 2 * DAY), P = (lo, hi) => d2.filter(x => x[0] > end - lo && x[0] <= end - hi).map(x => x[1]), d = P(DAY, 0), dd = P(2 * DAY, DAY), h = P(360, 0); if (d.length < 4 || dd.length < 4) return null;
+  const now = q(d, .25), was = q(dd, .25), y = Math.min(now, was, h.length >= 3 ? q(h, .25) : 1e9), calm = now / was > .9 && now / was < 1.25, max = Math.min(y * (1 - FEE) - .5, y * (1 - FEE) / 1.02), mk = {};
+  MK.forEach((m, i) => { const L = d2.filter(x => x[2] === i); mk[m] = L.map(x => x[1]).sort((x, z) => x - z); }); return { c, b, y, max, calm, n: d2.length / 2, mk, low: q(d2.map(x => x[1]), .02) };
 }
 export function plans(D) {
   const G = {}; for (const x of D.s) { const c = D.cols[x[2]], b = D.bds[x[5]], k = isBlack(b) ? b : ''; (G[planKey(c, k)] ||= { c, b: k, a: [] }).a.push([x[0], x[4], x[1]]); }
-  const end = D.s.reduce((a, x) => Math.max(a, x[0]), 0), P = {}; for (const [k, g] of Object.entries(G)) { g.a.sort((x, z) => x[0] - z[0]); const p = plan(g.c, g.b, g.a, end); if (p && p.y >= 30 && p.y <= 500) P[k] = p; } return P;
+  const end = D.s.reduce((a, x) => Math.max(a, x[0]), 0), P = {}; for (const [k, g] of Object.entries(G)) { g.a.sort((x, z) => x[0] - z[0]); const p = plan(g.c, g.b, g.a, end); if (p && p.y >= 25) P[k] = p; } return P;
 }
-// куди стати на маркеті: першим, але не нижче за ціну, по якій там справді продають. null — місця з заробітком немає
-export function place(p, mk, top) { const m = p.mk[mk]; if (!p.calm || !m?.n || !(top >= 0)) return null; const x = up(Math.max(top + .01, m.low)); return x <= p.max ? { mk, p: x, net: p.y * (1 - FEE) - x, top } : null; }
-export const watchable = P => Object.entries(P).filter(([, p]) => p.calm && MK.some(m => p.mk[m].n)).sort((a, b) => b[1].mk.mrkt.n + b[1].mk.portals.n - a[1].mk.mrkt.n - a[1].mk.portals.n).map(x => x[0]);
-export const best = (p, B) => B && MK.map(m => place(p, m, B[m])).filter(Boolean).sort((a, b) => b.net - a.net)[0] || null;
+// часто продають: колекція — від 40 на добу, чорний фон — від 20 (від 8 — повільніші)
+export const liquid = p => p.n >= (p.b ? 8 : 40), slow = p => !!p.b && p.n < 20;
+const SPEED = [[12, .8], [6, .6], [2, .4]]; // продажів не дорожче за ордер за 2 доби → частка спійманих за добу
+// у даних лише продажі від 20 TON: якщо перші ордери далеко під «ціною продажу», то вона завищена, бо дешевих продажів ми не бачимо
+export const honest = (p, top) => !!top && p.low >= 21.5 && Math.max(top.mrkt || 0, top.portals || 0) >= p.y * .8;
+// куди стати: першим і там, де за 2 доби так дешево продали хоча б двічі. top — перші чужі ордери; cap — бюджет. null — місця немає
+export function pick(p, top, cap = 1e9) {
+  if (!p || !p.calm || !liquid(p) || p.low < 21.5 || !top) return null; let r = null;
+  for (const mk of MK) { const t = top[mk]; if (!(t >= 0)) continue; const lo = up(t + .01);
+    for (const x of new Set([lo, ...p.mk[mk].filter(v => v > lo).map(up)])) { if (x > p.max || x > cap) continue; const n = p.mk[mk].filter(v => v <= x + 1e-6).length, w = SPEED.find(z => n >= z[0]); if (!w) continue; const net = p.y * (1 - FEE) - x, s = Math.sqrt(net) * w[1]; if (!r || s > r.s) r = { mk, p: x, net, n, s, slow: slow(p) }; } }
+  return r;
+}
+export const maybe = (p, cap) => pick(p, { mrkt: 0, portals: 0 }, cap)?.s || 0; // чи можливе місце взагалі, якби чужих ордерів не було
+export const best = (p, top, cap) => p && honest(p, top) ? pick(p, top, cap) : null;
+// перші чужі ордери на обох маркетах; ask(шлях) → список або null. На маркеті порожньо — не знаємо, тому туди не радимо
+export async function topsOf(p, ask) { const r = await ask(pathOf(p)); if (!Array.isArray(r)) return null; const o = {}; for (const mk of MK) { const t = topOf(r, { mk, b: p.b }); if (t > 0) o[mk] = t; } return o; }
+// мій ордер у цьому ж місці: свій не перебиваємо
+export const mineOf = (own, p) => p && (own || []).find(o => !o.m && nk(o.c) === nk(p.c) && nk(o.b) === nk(p.b));
+// підбір під бюджет: B — ордери, які бот бачив щойно; чого немає — питаємо, а найкращі перевіряємо ще раз просто зараз
+export async function choose(P, B, cap, ask, own = [], now = Date.now()) {
+  const Q = Object.keys(P).filter(k => !mineOf(own, P[k])).map(k => ({ k, p: P[k], s: maybe(P[k], cap) })).filter(x => x.s).sort((a, b) => b.s - a.s), old = Q.filter(x => !(B[x.k] && now - B[x.k].t < 9e5)).slice(0, 25);
+  const upd = async x => { const t = await topsOf(x.p, ask); if (t) B[x.k] = { ...t, t: Date.now() }; }; await Promise.all(old.map(upd));
+  const rank = c => Q.map(x => ({ ...x, s: best(x.p, B[x.k], c) })).filter(x => x.s).sort((a, b) => a.s.slow - b.s.slow || b.s.s - a.s.s); await Promise.all(rank(cap).slice(0, 6).filter(x => !old.includes(x) && now - B[x.k].t > 6e4).map(upd));
+  const L = rank(cap).slice(0, 4); L.near = L.length ? null : Object.keys(P).filter(k => !mineOf(own, P[k])).map(k => ({ k, p: P[k], s: best(P[k], B[k]) })).filter(x => x.s).sort((a, b) => a.s.p - b.s.p)[0] || null; L.ok = Q.length === 0 || Q.some(x => B[x.k]); return L;
+}
 
 // ---- тексти ----
 const times = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'раз' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'раза' : 'раз'}`;
-const body = (p, s) => `Ордер <b>${f2(s.p)}</b> на ${MKN[s.mk]}, продай за <b>${f(p.y)}</b>\nЗаработок: <b>+${f(s.net)} TON</b>`;
 const put = (k, s) => ({ text: `Я поставил ${f2(s.p)}`, callback_data: `o:${k}:${s.mk === 'mrkt' ? 'm' : 'p'}:${s.p}` });
-export function orderMsg(p, k, s, fol) { return { text: `<b>Ставь ордер: ${esc(nameOf(p))}</b>\n${body(p, s)}\nТак дёшево за 2 дня продали ${times(p.mk[s.mk].n)}`, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: 'Открыть ' + MKN[s.mk], url: URL[s.mk], style: 'success' }, put(k, s)], ...(p.b ? [] : [[{ text: fol ? 'Не следить' : 'Следить', callback_data: 'g:' + k }]])] } }; }
-// добірка «Вход» і «Баланс»: лише ті, де просто зараз можна стати першим із заробітком
-export function listMsg(P, B, free = 0) {
-  const L = Object.entries(P).map(([k, p]) => ({ k, p, s: best(p, B[k]) })).filter(x => x.s && (!free || x.s.p <= free)).sort((a, b) => b.s.net * Math.min(5, b.p.mk[b.s.mk].n) - a.s.net * Math.min(5, a.p.mk[a.s.mk].n)).slice(0, 4), head = `<b>${free ? `Ордера на ${f(free)} TON` : 'Какие ордера поставить'}</b>\n\n`;
-  if (!L.length) return { text: head + (Object.keys(B).length ? 'Сейчас выгодных нет: чужие ордера стоят слишком высоко. Напишу сам, когда появится место.' : 'Ещё собираю ордера, спроси через пару минут.') };
-  return { text: head + L.map(x => `<b>${esc(nameOf(x.p))}</b>\n${body(x.p, x.s)}`).join('\n\n'), reply_markup: { inline_keyboard: L.map(x => [{ ...put(x.k, x.s), text: `Поставил: ${nameOf(x.p)}, ${f2(x.s.p)}` }]) } };
+const body = (p, s) => `${MKN[s.mk]}: ставь <code>${s.p.toFixed(2)}</code>, продай за <b>${f(p.y)}</b>\n<b>+${f(s.net)} TON</b>, за 2 дня так дёшево продали ${times(s.n)}`;
+const SLOW = '<i>Эти ловятся медленнее, могут висеть несколько дней:</i>';
+export function budgetMsg(free = 0) { const b = v => ({ text: String(v), callback_data: 'q:' + v }); return { text: '<b>Какой бюджет на один ордер?</b>\nВыбери или напиши число.', reply_markup: { inline_keyboard: [[50, 100, 150].map(b), [200, 300, 500].map(b), ...(free >= 25 ? [[{ text: `Весь баланс: ${f(free)}`, callback_data: 'q:' + Math.floor(free * 100) / 100 }]] : [])] } }; }
+export function listMsg(L, cap) {
+  const nav = [{ text: 'Обновить', callback_data: 'q:' + cap }, { text: 'Другой бюджет', callback_data: 'q:0' }], head = `<b>Ордера до ${f2(cap)} TON</b>\n\n`;
+  if (!L.length) return { text: head + (!L.ok ? 'Маркеты не ответили, нажми «Обновить» через минуту.' : 'Сейчас ставить нечего: чужие ордера стоят так высоко, что заработка не останется.' + (L.near ? `\n\nБлижайший вариант: <b>${esc(nameOf(L.near.p))}</b> за ${f2(L.near.s.p)}.` : '')), reply_markup: { inline_keyboard: [nav] } };
+  const one = x => `<b>${esc(nameOf(x.p))}</b>\n${body(x.p, x.s)}`, A = L.filter(x => !x.s.slow), R = L.filter(x => x.s.slow);
+  return { text: head + [...A.map(one), ...(R.length ? [A.length ? SLOW : 'Быстрых сейчас нет. ' + SLOW, ...R.map(one)] : [])].join('\n\n'), reply_markup: { inline_keyboard: [...L.map(x => [{ ...put(x.k, x.s), text: `Поставил: ${nameOf(x.p)}, ${f2(x.s.p)}` }]), nav] } };
 }
-export function stateLine(p, B) { if (!p) return ''; if (!p.calm) return 'Цена сейчас скачет, ордер лучше не ставить'; const s = best(p, B); if (s) return `Ставь ордер <b>${f2(s.p)}</b> на ${MKN[s.mk]}: <b>+${f(s.net)} TON</b>`; const t = B && Math.max(...MK.map(m => B[m] || 0)); return t > 0 ? `Первый ордер уже <b>${f2(t)}</b>, ${t >= p.max ? 'дорого, подожди' : 'но так дёшево почти не продают'}` : ''; }
+export function stateLine(p, top) {
+  if (!p || !top) return ''; if (!honest(p, top)) return p.b ? '' : 'Дешёвых продаж не вижу, цену ордера не посчитать'; const s = best(p, top); if (s) return body(p, s) + (s.slow ? '\nЛовится медленно' : '');
+  const t = MK.filter(m => top[m]).map(m => `${MKN[m]} ${f2(top[m])}`).join(', '); return !liquid(p) ? 'Продают редко, ордер будет висеть долго' : !p.calm ? 'Цена сейчас скачет, ордер лучше не ставить' : `Заработка сейчас не будет, чужие ордера: ${t}`;
+}
 
 // ---- мої ордери ----
 export const oid = () => Math.random().toString(36).slice(2, 7);
 export function addOrder(st, o, now = Date.now()) { st.o ||= []; const same = st.o.find(x => nk(x.c) === nk(o.c) && nk(x.b) === nk(o.b) && !x.m && x.mk === o.mk); if (same) { Object.assign(same, { p: o.p, s: 0, v: 0, miss: 0, at: now }); return same; } const x = { id: oid(), c: o.c, mk: o.mk, p: o.p, b: o.b || '', m: '', at: now }; st.o = [...st.o, x].slice(-20); return x; }
 export function parseOrder(t) { const m = /^\/?(?:ордер|order)\s+(.+?)\s+(\d{1,5}(?:[.,]\d{1,2})?)(?:\s*(?:ton|тон))?(?:\s+(?:на\s+)?(mrkt|мркт|portals|порталс?))?$/i.exec(String(t || '').trim()); if (!m) return null; const b = /[\s,]+(?:фон\s+)?(onyx black|onyx|black|чёрный|черный|оникс)$/i.exec(m[1]); return { q: b ? m[1].slice(0, b.index) : m[1], b: b ? (/^on|оник/i.test(b[1]) ? 'Onyx Black' : 'Black') : '', p: parseFloat(m[2].replace(',', '.')), mk: /^[pп]/i.test(m[3] || '') ? 'portals' : 'mrkt' }; }
-export function ordersMsg(st) { const L = st.o || []; if (!L.length) return { text: 'Твоих ордеров не вижу. Нажми «Я поставил» под советом или напиши:\nордер Loot Bag 181,5' }; return { text: '<b>Твои ордера</b>\n\n' + L.map(o => `<b>${esc(nameOf(o))}</b>${o.m ? ', ' + esc(o.m) : ''}\n${f2(o.p)} на ${MKN[o.mk]}${o.s ? `, <b>перебили: ${f2(o.top)}</b>` : o.v ? ', первый' : ''}`).join('\n\n'), reply_markup: { inline_keyboard: L.filter(o => o.id).map(o => [{ text: `Снял: ${nameOf(o)}, ${f2(o.p)}`, callback_data: 'x:' + o.id }]) } }; }
+export function ordersMsg(st) { const L = st.o || []; if (!L.length) return { text: 'Твоих ордеров не вижу. Нажми «Поставил» под подбором или напиши:\nордер Loot Bag 181,5' }; return { text: '<b>Твои ордера</b>\n\n' + L.map(o => `<b>${esc(nameOf(o))}</b>${o.m ? ', ' + esc(o.m) : ''}\n${f2(o.p)} на ${MKN[o.mk]}${o.s ? `, <b>перебили: ${f2(o.top)}</b>` : o.v ? ', первый' : ''}`).join('\n\n'), reply_markup: { inline_keyboard: L.filter(o => o.id).map(o => [{ text: `Снял: ${nameOf(o)}, ${f2(o.p)}`, callback_data: 'x:' + o.id }]) } }; }
 // R — свіжий список ордерів. Повертає {out} — перебили, {gone} — ордер зник (спрацював або знятий)
 export function checkOrder(o, R, p) {
   o.id ||= oid(); const L = R.filter(z => rival(z, o)).map(z => +z.normalizedPrice || 0).filter(x => x > 0), top = Math.max(0, ...L), here = L.some(x => Math.abs(x - o.p) < .006), deep = L.some(x => x < o.p - .006); if (!top) return null; o.top = top;
