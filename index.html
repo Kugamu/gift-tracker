@@ -242,7 +242,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v91</p>
+<p class="ver">Подарунки · v92</p>
 </section>
 </main>
 
@@ -981,7 +981,7 @@ const RU_P=[
 ["Маркет","Маркет"],
 ["Вигідні","Выгодные"],
 ["Мова","Язык"],
-["Мої ордери","Мои ордера"],["Під баланс","Под баланс"],["Скопіювати для бота","Скопировать для бота"],["Скопійовано — надішли боту","Скопировано — отправь боту"],["Додати","Добавить"],["Список для бота актуальний","Список для бота актуален"],["Фон, якщо є","Фон, если есть"],["Модель, якщо є","Модель, если есть"],["Ціна, TON","Цена, TON"],["Вибери колекцію зі списку","Выбери коллекцию из списка"],["Впиши ціну","Впиши цену"],["Не вдалося скопіювати","Не удалось скопировать"],["Капіталізація","Капитализация"],["Зміна за день","Изменение за день"],["Продажі за 24 год","Продажи за 24 ч"],["Ще раз","Ещё раз"]
+["Мої ордери","Мои ордера"],["Угоди з бота приходять самі","Сделки из бота приходят сами"],["Вставити код від бота","Вставить код от бота"],["Угоди з бота оновлено","Сделки из бота обновлены"],["Бота підключено, угоди зʼявляться згодом","Бот подключён, сделки появятся позже"],["Бота підключено","Бот подключён"],["Скопіюй код у чаті з ботом","Скопируй код в чате с ботом"],["Під баланс","Под баланс"],["Скопіювати для бота","Скопировать для бота"],["Скопійовано — надішли боту","Скопировано — отправь боту"],["Додати","Добавить"],["Список для бота актуальний","Список для бота актуален"],["Фон, якщо є","Фон, если есть"],["Модель, якщо є","Модель, если есть"],["Ціна, TON","Цена, TON"],["Вибери колекцію зі списку","Выбери коллекцию из списка"],["Впиши ціну","Впиши цену"],["Не вдалося скопіювати","Не удалось скопировать"],["Капіталізація","Капитализация"],["Зміна за день","Изменение за день"],["Продажі за 24 год","Продажи за 24 ч"],["Ще раз","Ещё раз"]
 ];
 const RU_W={"усі":"все","менше дня":"меньше дня","Час купівлі":"Время покупки","Час продажу":"Время продажи","Продаж не може бути раніше за купівлю":"Продажа не может быть раньше покупки","Карта":"Карта","подарунки":"подарки","Подарунок":"Подарок","подарунок":"подарок","подарунків":"подарков","подарунка":"подарка","Покупки":"Покупки","Продажі":"Продажи","Звіт":"Отчёт","Опції":"Опции","Статистика":"Статистика",
 "Купив":"Купил","купив":"купил","Продав":"Продал","продав":"продал","Заробив":"Заработал","заробив":"заработал","Заробиш":"Заработаешь","Отримав":"Получил","Тримав":"Держал","Куплено":"Куплено","Продано":"Продано","продано":"продано",
@@ -1616,13 +1616,37 @@ var MOE=false;
 function myText(){const N=v=>String(v).replace('.',','),cl=s=>String(s||'').replace(/[|\n]/g,' ').trim(),L=['#мої'];
   (S.ords||[]).forEach(o=>L.push(['ордер',cl(o.c),o.mk,N(o.p),cl(o.b),cl(o.m)].join(' | ')));
   items.filter(g=>!g.sold&&n(g.buyTon)>0).slice(0,40).forEach(g=>{const c=split(g.name)[0],t=ce2(buyerOf(n(g.buyTon)*(1+(n(S.tp)||0)/100)/KN()));if(c)L.push(['подарунок',cl(g.name),cl(c),N(n(g.buyTon)),N(t),blBd(g),cl(g.date)].join(' | '))});return L.join('\n')}
+/* угоди з бота: app.enc у публічній гілці зашифровано, ключ приходить посиланням із чату (#bk=…) і лежить у S.bk */
+var BKN='',BKB=false;
+const bkOf=t=>{const m=/bk=([\w-]{43})(?![\w-])/.exec(String(t||''));return m?m[1]:''};
+function botKey(k){if(!k)return false;S.bk=k;saveSettings();botSync(true);return true}
+async function botRead(){const r=await fetch('https://raw.githubusercontent.com/Kugamu/gift-tracker/data/app.enc?'+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw 0;
+  const u=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),b=u((await r.text()).trim()),k=await crypto.subtle.importKey('raw',u(S.bk.replace(/-/g,'+').replace(/_/g,'/')+'='),'AES-GCM',false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))))}
+/* S.bots — що вже переносили: видалене в застосунку вдруге не додаємо. Повертає змінені подарунки */
+function botMerge(j){const now=n(S.rate),B=S.bots=S.bots||{},ch=[];if(!(now>0)||!Array.isArray(j.d))return null;
+  const rate=x=>+(x>0&&j.tn>0?now*x/j.tn:now).toFixed(4),put=g=>{items=items.some(x=>x.id===g.id)?items.map(x=>x.id===g.id?g:x):[g,...items];ch.push(g);return g};
+  for(const d of j.d){const gp=parseGift(d.s);if(!gp||!(d.p>0))continue;const at=d.t||Date.now();let g=items.find(x=>x.bot===d.i);
+    if(!g&&!B[d.i]){g=items.find(x=>!x.bot&&x.slug===gp.slug&&(!x.sold||(sellTs(x)||+new Date(x.sellDate)||0)>=at-864e5));
+      if(g)g=put({...g,bot:d.i});else if(!d.a)g=put({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sold:false,name:d.n||gp.name,link:gp.link,slug:gp.slug,buyTon:d.p,buyRate:rate(d.r),date:dayOfTs(at),buyAt:at,bot:d.i,botP:d.p})}
+    else if(g&&g.botP!=null&&g.botP!==d.p&&!g.sold)g=put({...g,botP:d.p,...(n(g.buyTon)===g.botP?{buyTon:d.p,buyRate:rate(d.r),date:dayOfTs(at),buyAt:at}:{})});
+    if(g)B[d.i]=1;
+    if(g&&d.x&&!g.botS)put(g.sold?{...g,botS:1}:{...g,sold:true,sellTon:d.x.p,sellRate:rate(d.x.r),sellFee:2,sellMode:d.x.m==='cut'?'cut':'top',sellDate:dayOfTs(d.x.t),sellAt:d.x.t,botS:1})}
+  for(const i of j.del||[]){const g=items.find(x=>x.bot===i&&x.botP!=null&&!x.sold);if(g){items=items.filter(x=>x!==g);ch.push(g);delItem(g.id)}}
+  return ch}
+async function botSync(say){if(!S.bk||BKB||CS&&!cloudReady)return;BKB=true;
+  try{const ch=botMerge(await botRead());if(ch&&ch.length){items.filter(g=>ch.some(x=>x.id===g.id)).forEach(putItem);saveSettings();render();toast('Угоди з бота оновлено')}else if(say)toast('Бота підключено')}catch(e){if(say)toast('Бота підключено, угоди зʼявляться згодом')}
+  BKB=false;if(say)renderMyOrd()}
+function botInit(){BKN=bkOf(location.hash);if(BKN)try{const h=location.hash.replace(/[#&]bk=[\w-]{43}/,'').replace(/^&/,'#');history.replaceState(null,'',location.pathname+location.search+h)}catch(e){}
+  let k=0;const go=()=>{if(CS&&!cloudReady&&k++<40)return setTimeout(go,500);BKN&&BKN!==S.bk?botKey(BKN):botSync(!!BKN)};setTimeout(go,1500);
+  setInterval(()=>{if(!document.hidden)botSync()},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)botSync()})}
 function renderMyOrd(){const e=$('myOrd');if(!e||tab!=='deal'||e.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;const O=S.ords||[],h=items.filter(g=>!g.sold&&n(g.buyTon)>0).length,df=(O.length||h||LS.get('gifts.mys',''))&&myText()!==LS.get('gifts.mys','');
   e.innerHTML=`<div class="fch"><b>Мої ордери</b><button type="button" class="mob" data-mo="add">${MOE?'Закрити':'Додати'}</button></div>
 ${MOE?`<div class="mof"><input class="inp" id="moC" list="moL" placeholder="Колекція" autocomplete="off"><datalist id="moL">${(PM.cols||MS.d&&MS.d.cols.map(c=>({name:c.c}))||[]).map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>
 <div><input class="inp" id="moP" inputmode="decimal" placeholder="Ціна, TON" autocomplete="off"><div class="seg" id="moK"><button type="button" class="on" data-mk="mrkt">MRKT</button><button type="button" data-mk="portals">Portals</button></div></div>
 <div><input class="inp" id="moB" placeholder="Фон, якщо є" autocomplete="off"><input class="inp" id="moM" placeholder="Модель, якщо є" autocomplete="off"></div><button type="button" class="mos" data-mo="save">Зберегти</button></div>`:''}
 ${O.map((o,i)=>`<div class="mor"><span><b>${esc(o.c)}</b><small>${MKN[o.mk]}${o.m?', '+esc(o.m):''}${o.b?', '+esc(o.b):''}</small></span><b>${fTn(o.p)} TON</b><button type="button" data-mo="del" data-i="${i}" aria-label="Видалити">${I.trash}</button></div>`).join('')}
-${MOE?"":df?`<button type="button" class="mos" data-mo="send">Скопіювати для бота</button>`:O.length||h?'<p class="mon">Список для бота актуальний</p>':''}`}
+${MOE?"":df?`<button type="button" class="mos" data-mo="send">Скопіювати для бота</button>`:O.length||h?'<p class="mon">Список для бота актуальний</p>':''}${MOE?'':S.bk?'<p class="mon">Угоди з бота приходять самі</p>':'<button type="button" class="mos" data-mo="bot">Вставити код від бота</button>'}`}
 document.addEventListener('click',ev=>{const k=ev.target.closest('#moK button');if(k){document.querySelectorAll('#moK button').forEach(x=>x.classList.toggle('on',x===k));return}
   const b=ev.target.closest('[data-mo]');if(!b)return;const a=b.dataset.mo;b.blur();
   if(a==='add'){MOE=!MOE;renderMyOrd();if(MOE)$('moC').focus()}
@@ -1630,6 +1654,7 @@ document.addEventListener('click',ev=>{const k=ev.target.closest('#moK button');
   else if(a==='save'){const v=$('moC').value.trim(),p=n($('moP').value),A=(PM.cols||[]).map(c=>c.name).concat(MS.d?MS.d.cols.map(c=>c.c):[]),c=A.find(x=>nk(x)===nk(v));
     if(!c){toast('Вибери колекцію зі списку');$('moC').focus();return}if(!(p>0)){toast('Впиши ціну');$('moP').focus();return}
     S.ords=[...(S.ords||[]),{c,p,mk:document.querySelector('#moK .on').dataset.mk,b:$('moB').value.trim(),m:$('moM').value.trim()}].slice(-20);MOE=false;saveSettings();renderMyOrd()}
+  else if(a==='bot'){const go=t=>{if(!botKey(bkOf(t)))toast('Скопіюй код у чаті з ботом')};(navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText():Promise.reject()).then(go,()=>{const t=prompt(LANG==='ru'?'Вставь код от бота':'Встав код від бота');if(t!==null)go(t)})}
   else if(a==='send'){const t=myText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{LS.set('gifts.mys',t);renderMyOrd();toast('Скопійовано — надішли боту')},()=>toast('Не вдалося скопіювати'))}});
 function renderCap(hold){const e=$('cap');if(!e||e.hidden)return;if(e.contains(document.activeElement))return;e.innerHTML=capHTML(hold)}
 document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='psB'){LS.set('gifts.free',t.value.replace(',','.').replace(/[^\d.]/g,''));PSO.b=pmBal()>0;LS.set('gifts.pso',PSO);t.blur();pmRows();return}if(t.id==='capF'||t.id==='capG'){const v=t.value.replace(',','.').replace(/[^\d.]/g,'');LS.set(t.id==='capF'?'gifts.free':'gifts.capg',v);t.blur();render();capInfo()}});
@@ -1946,7 +1971,7 @@ addEventListener('resize',()=>{clearTimeout(mapRT);mapRT=setTimeout(renderMap,15
 
 function goTab(t){if(t!==tab)hap('sel');tab=TABS.includes(t)?t:'hold';LS.set('gifts.tab',tab);render();window.scrollTo(0,0)}
 
-items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();fetchRate();cloudPull();cloudUI();
+items=LS.get('gifts.items',[]);S={...S,...LS.get('gifts.s',{})};tab=LS.get('gifts.tab','hold');if(!TABS.includes(tab))tab='hold';loadSettingsUI();render();fetchRate();cloudPull();cloudUI();botInit();
 
 $('auto').addEventListener('change',e=>{S.auto=e.target.checked;rateSt='';saveSettings();renderTag();if(S.auto)fetchRate(true)});
 $('goalIn').addEventListener('input',e=>{S.goal=e.target.value.replace(/[^\d.,]/g,'');if(S.goal!==e.target.value)e.target.value=S.goal;saveSettings();render()});
@@ -2050,7 +2075,7 @@ $('xc').onclick=async()=>{const t=JSON.stringify({v:1,S,items});$('xt').value=t;
   try{await navigator.clipboard.writeText(t);$('xm').textContent='Скопійовано: '+items.length+' '+pl(items.length,'подарунок','подарунки','подарунків')+'. Встав у Нотатки.'}catch(e){$('xt').select();$('xm').textContent='Текст у полі нижче — виділи й скопіюй вручну.'}};
 $('xi').onclick=()=>{try{const d=JSON.parse($('xt').value);if(!d||!Array.isArray(d.items))throw 0;
   let add=0;d.items.forEach(g=>{if(!g||typeof g.id!=='string')return;const ng={id:g.id,name:String(g.name||'Подарунок'),buyTon:n(g.buyTon),buyRate:n(g.buyRate),date:String(g.date||''),sold:!!g.sold};
-    if(g.sold){ng.sellTon=n(g.sellTon);ng.sellRate=n(g.sellRate);ng.sellFee=n(g.sellFee);ng.sellMode=g.sellMode==='top'?'top':'cut';ng.sellDate=String(g.sellDate||'');if(g.sellAt>0)ng.sellAt=+g.sellAt}if(g.buyAt>0)ng.buyAt=+g.buyAt
+    if(g.sold){ng.sellTon=n(g.sellTon);ng.sellRate=n(g.sellRate);ng.sellFee=n(g.sellFee);ng.sellMode=g.sellMode==='top'?'top':'cut';ng.sellDate=String(g.sellDate||'');if(g.sellAt>0)ng.sellAt=+g.sellAt}if(g.buyAt>0)ng.buyAt=+g.buyAt;if(g.bot){ng.bot=String(g.bot);if(g.botP!=null)ng.botP=n(g.botP);if(g.botS)ng.botS=1}
     items=items.filter(x=>x.id!==ng.id).concat(ng);putItem(ng);add++});
   if(d.S){['rate','tp','fee'].forEach(k=>{if(d.S[k]!==undefined)S[k]=d.S[k]});if(d.S.cs)S.cs=String(d.S.cs);if(d.S.fm)S.fm=d.S.fm==='cut'?'cut':'top';loadSettingsUI();saveSettings()}
   render();$('xm').textContent='Додано: '+add+'.';$('xt').value='';toast('Дані додано')}catch(e){$('xm').textContent='Не схоже на дані з програми. Скопіюй ще раз.'}};

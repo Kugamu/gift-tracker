@@ -1,7 +1,8 @@
 // «купил https://t.me/nft/DeskCalendar-11» — бот сам знаходить останню покупку цього номера в публічних каналах продажів, а потім чекає на наступну: це і є продаж.
 // Дані особисті: у журнал пишемо лише кількість. st.g — що є зараз, st.done — продане.
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { nk } from './black.mjs';
-const H = 36e5, DAY = 24 * H, SOON = .5 * H, E = encodeURIComponent, MKN = { mrkt: 'MRKT', portals: 'Portals' };
+const H = 36e5, DAY = 24 * H, SOON = .5 * H, E = encodeURIComponent;
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), sg = v => (Math.round(v * 10) > 0 ? '+' : '') + f(v);
 const w = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
 export const span = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.round(m / 60), d = Math.round(h / 24); return m < 60 ? `${m} мин` : h < 48 ? `${h} ${w(h, 'час', 'часа', 'часов')}` : `${d} ${w(d, 'день', 'дня', 'дней')}`; };
@@ -28,22 +29,22 @@ export function parseOwn(text) {
     else { const m = l.match(/([A-Za-z][A-Za-z0-9’' .-]*?)\s*#\s*(\d+)(?:\s*(?:за|по|[-–—:])?\s*(\d+(?:[.,]\d+)?))?/i); if (m) o.push({ k, slug: m[1].replace(/[^A-Za-z0-9]/g, '') + '-' + m[2], p: num(m[3]) }); } }
   return o.length ? o.slice(0, 10) : [{ k, slug: '' }];
 }
+const newId = () => randomBytes(6).toString('hex');
 const nameOf = g => g.c + ' #' + g.no, same = (g, slug) => (g.slug ? keyOf(g.slug) : keyOf(g.n)) === keyOf(slug);
 const HELP = 'Не вижу подарка. Напиши так:\nкупил https://t.me/nft/DeskCalendar-11';
-function close(st, g, s, now) { const r = { n: g.n, k: keyOf(g.slug || g.n), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
-  const mon = st.done.filter(x => now - x.t < 30 * DAY), sum = mon.reduce((a, x) => a + x.net - x.buy, 0);
-  return `<b>Продано: ${esc(g.n)}</b>\nКупил за <b>${f(g.buy)}</b>, продал за <b>${f(s.p)}</b>${s.mk ? ` (${MKN[s.mk]})` : ''}\nЗаработок: <b>${sg(r.net - r.buy)} TON</b>${r.bt ? ' за ' + span(s.t - r.bt) : ''}` + (mon.length > 1 ? `\nЗа 30 дней: <b>${sg(sum)} TON</b>, продаж ${mon.length}` : ''); }
+function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
+  return `Продано: <b>${esc(g.n)}</b>, ${f(s.p)} TON, <b>${sg(r.net - r.buy)}</b>`; }
 // відповідь на одну команду; undefined — канали не відповіли, спробуємо наступного разу
 export async function doOwn(st, a, now = Date.now(), page = getPage) {
   st.g ||= []; if (!a.slug) return HELP; const have = st.g.find(g => same(g, a.slug));
-  if (a.k === 'del') { if (!have) return 'Такого подарка в списке нет.'; st.g = st.g.filter(g => g !== have); return `<b>${esc(have.n)}</b>: убрал из списка.`; }
+  if (a.k === 'del') { if (!have) return 'Такого подарка в списке нет.'; st.g = st.g.filter(g => g !== have); if (have.id) st.del = [...(st.del || []), have.id].slice(-50); return `Убрал: <b>${esc(have.n)}</b>`; }
   if (a.k === 'sell') { if (!have) return 'Такого подарка в списке нет. Сначала добавь его: «купил» и ссылка.'; if (a.p) return close(st, have, { p: a.p, t: now, own: true }, now); const s = await sales(have.c, (have.slug || have.n).match(/(\d+)$/)[1], page); if (!s) return undefined; const z = have.bt && s.filter(x => x.t > have.bt).at(-1); return z ? close(st, have, z, now) : 'Продажу в каналах не нашёл. Напиши с ценой, которую получил:\nпродал ' + `https://t.me/nft/${esc(a.slug)} 60`; }
   const G = await gift(a.slug, page); if (G === undefined) return undefined; if (!G) return HELP; const L = await sales(G.c, G.no, page); if (!L) return undefined; const z = L[0], mt = a.t || now;
   const near = a.p && L.find(x => Math.abs(x.p / a.p - 1) < .03 && Math.abs(x.t - mt) < 3 * DAY), s = near || (a.p ? null : z);
-  if (!s && !a.p) return `<b>${esc(nameOf(G))}</b>\nПокупку в каналах не нашёл. Напиши с ценой:\nкупил https://t.me/nft/${esc(a.slug)} 52`;
-  const g = { n: nameOf(G), c: G.c, slug: a.slug, m: G.m, bd: G.bd, b: /^(onyx )?black$/i.test(G.bd) ? G.bd : '', buy: a.p || s.p, t: 0, bt: s ? s.t : mt, d: s ? s.t : mt, at: mt, mt, src: 1, ask: a.p ? 1 : 0 };
+  if (!s && !a.p) return `Не нашёл покупку <b>${esc(nameOf(G))}</b>. Пришли с ценой:\nкупил https://t.me/nft/${esc(a.slug)} 52`;
+  const g = { id: have?.id || newId(), n: nameOf(G), c: G.c, slug: a.slug, m: G.m, bd: G.bd, b: /^(onyx )?black$/i.test(G.bd) ? G.bd : '', buy: a.p || s.p, t: 0, bt: s ? s.t : mt, d: s ? s.t : mt, at: mt, mt, src: 1, ask: a.p ? 1 : 0 };
   st.g = [...st.g.filter(x => x !== have), g].slice(-40); const old = s && mt - s.t > DAY;
-  return `<b>Записал: ${esc(g.n)}</b>\nКупил за <b>${f(g.buy)} TON</b>${s ? ` (${MKN[s.mk]}), ${span(Math.max(6e4, mt - s.t))} назад` : ''}` + (old ? `\nЭто последняя покупка, которую нашёл. Если цена другая, напиши:\nкупил https://t.me/nft/${esc(a.slug)} 52` : '') + '\nКогда продашь, напишу сам.';
+  return `Записал: <b>${esc(g.n)}</b>, ${f(g.buy)} TON${old ? ', куплен ' + span(mt - s.t) + ' назад' : ''}`; // давню покупку позначаємо: ціна могла бути ще попереднього власника
 }
 // чи продали щось із мого: наступна покупка цього номера після моєї
 export async function watch(st, now = Date.now(), page = getPage, late = () => false) {
@@ -53,9 +54,21 @@ export async function watch(st, now = Date.now(), page = getPage, late = () => f
     // подарунок зі списку застосунку: своєї покупки ще не знаємо — шукаємо за ціною, інакше рахуємо від кінця наступного дня
     if (!g.bt) { const b = s.find(x => Math.abs(x.p / g.buy - 1) < .03 && (!g.d || Math.abs(x.t - g.d) < 2.5 * DAY)); g.bt = b ? b.t : g.d ? g.d + 1.5 * DAY : now; }
     const z = s.filter(x => x.t > g.bt).at(-1); if (!z) continue;
-    if (g.src && !g.fix && g.mt - g.bt > SOON && Math.abs(z.t - g.mt) < SOON || g.ask && !g.fix && Math.abs(z.p / g.buy - 1) < .03 && z.t - g.mt < SOON) { const was = g.buy; g.fix = 1; g.bt = g.d = z.t; if (!g.ask) { g.buy = z.p; out.push(`<b>${esc(g.n)}</b>\nНашёл покупку свежее: <b>${f(z.p)} TON</b>, было ${f(was)}. Исправил.`); } continue; } // пост про мою ж покупку вийшов пізніше за повідомлення
+    if (g.src && !g.fix && g.mt - g.bt > SOON && Math.abs(z.t - g.mt) < SOON || g.ask && !g.fix && Math.abs(z.p / g.buy - 1) < .03 && z.t - g.mt < SOON) { const was = g.buy; g.fix = 1; g.bt = g.d = z.t; if (!g.ask) { g.buy = z.p; out.push(`Исправил: <b>${esc(g.n)}</b>, ${f(z.p)} TON вместо ${f(was)}`); } continue; } // пост про мою ж покупку вийшов пізніше за повідомлення
     out.push(close(st, g, z, now));
   } return out;
 }
 // список із застосунку не стирає те, що додано повідомленням, і не повертає вже продане
 export const keep = (old, app, done = []) => { const mine = (old || []).filter(g => g.src), ks = new Set(mine.map(g => keyOf(g.slug))); return [...app.filter(g => { const k = keyOf(g.n); return !k || !ks.has(k) && !done.some(z => z.k === k && (!g.d || g.d <= z.t)); }), ...mine].slice(-40); };
+
+// ---- угоди для застосунку: app.enc у публічній гілці, AES-256-GCM; ключ бачать лише бот (my.enc) і застосунок (посилання з чату) ----
+export const newKey = () => randomBytes(32).toString('base64url');
+export function sealApp(obj, key) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), iv); return Buffer.concat([iv, c.update(JSON.stringify(obj), 'utf8'), c.final(), c.getAuthTag()]).toString('base64'); }
+// a — подарунок прийшов зі списку застосунку: там він уже є, тож лише позначаємо продаж. r — курс TON у доларах на той момент
+export function appData(st, ton = []) {
+  const T = ton.map(x => [Date.parse(x[0] + ':00:00Z'), x[1]]), at = t => { let r = 0; for (const [h, v] of T) { if (h > t) break; r = v; } return r; };
+  const buy = x => ({ i: x.id || x.i, s: x.slug || x.s, n: x.n, p: x.buy, t: x.bt || 0, r: at(x.bt || 0), ...(x.src ? {} : { a: 1 }) });
+  return { v: 1, tn: T.at(-1)?.[1] || 0, d: [...(st.g || []).filter(g => g.src).map(buy), ...(st.done || []).filter(x => x.i).slice(-100).map(x => ({ ...buy(x), x: { p: x.mk === 'portals' ? x.sell : +x.net.toFixed(4), m: x.mk === 'portals' ? 'cut' : 'top', t: x.t, r: at(x.t) } }))], del: st.del || [] };
+}
+export const parseLink = t => /^\/?(?:приложение|застосунок|додаток|app)$/i.test(String(t || '').trim());
+export function linkMsg(key) { const u = 'https://kugamu.github.io/gift-tracker/#bk=' + key; return { text: 'Подключи приложение один раз, дальше сделки будут появляться там сами.', reply_markup: { inline_keyboard: [[{ text: 'Подключить в Telegram', web_app: { url: u } }], [{ text: 'В браузере', url: u }, { text: 'Скопировать код', copy_text: { text: 'bk=' + key } }]] } }; }

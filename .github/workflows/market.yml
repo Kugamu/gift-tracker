@@ -48,6 +48,7 @@ jobs:
           git show FETCH_HEAD:cfg.json > d/cfg.json 2>/dev/null || rm -f d/cfg.json
           git show FETCH_HEAD:hist.json > d/hist.json 2>/dev/null || rm -f d/hist.json
           git show FETCH_HEAD:my.enc > d/my.enc 2>/dev/null || rm -f d/my.enc
+          git show FETCH_HEAD:app.enc > d/app.enc 2>/dev/null || rm -f d/app.enc
       - run: node tools/market.mjs d/market.json
       - name: Сповіщення в Telegram
         env:

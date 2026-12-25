@@ -11,6 +11,7 @@ if [ -f report.json ]; then git add report.json; fi
 if [ -f cfg.json ]; then git add cfg.json; fi
 if [ -f hist.json ]; then git add hist.json; fi
 if [ -f my.enc ]; then git add my.enc; fi
+if [ -f app.enc ]; then git add app.enc; fi
 git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Дані ринку"
 for i in 1 2 3; do git push -qf "$1" data && exit 0; sleep $((i*5)); done
 echo "дані не збереглися"; exit 1
