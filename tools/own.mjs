@@ -42,7 +42,7 @@ const us = v => v == null ? '' : `, ${v < 0 ? '−' : '+'}$${f(Math.abs(v))}`;
 const newId = () => randomBytes(6).toString('hex');
 const nameOf = g => g.c + ' #' + g.no, same = (g, slug) => (g.slug ? keyOf(g.slug) : keyOf(g.n)) === keyOf(slug);
 const HELP = 'Не вижу подарка. Напиши так:\nкупил https://t.me/nft/DeskCalendar-11';
-function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
+function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), ...(g.b ? { b: g.b } : {}), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
   return `Продано: <b>${esc(g.n)}</b>, ${f(s.p)} TON, <b>${sg(r.net - r.buy)}</b>${us(usd(r))}`; }
 // наскільки ціна поста відрізняється від моєї; MRKT інколи показує її разом із 2% покупця
 const off = (x, buy) => Math.min(Math.abs(x.p / buy - 1), x.mk === 'mrkt' ? Math.abs(x.p / 1.02 / buy - 1) : 1);

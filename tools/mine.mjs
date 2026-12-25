@@ -16,13 +16,13 @@ export function usual(D, g) {
 export function advice(g, r, next, order, held) {
   if (!r) return { k: 'none' }; const net = p => p * (1 - FEE) - g.buy, ask = Math.max(r.p * .93, Math.min(r.p, next > 0 ? next * .995 : Infinity)), per = Math.max(1, Math.round(1 / r.day)), min = Math.max(1, g.buy * .03);
   if (order > 0 && net(order) >= min && order >= ask * .97) return { k: 'order', p: order, net: net(order) };
-  const stuck = held != null && held >= Math.max(4, per * 3); if (stuck) { const p = ask * .97; return { k: 'stuck', p, net: net(p), held, per }; }
+  const stuck = held != null && held >= Math.max(3, per * 3); if (stuck) { const p = ask * .97; return { k: 'stuck', p, net: net(p), held, per, ...(order > 0 ? { o: order, on: net(order) } : {}) }; }
   return net(ask) >= min ? { k: 'sell', p: ask, net: net(ask) } : { k: 'wait', p: ask, net: net(ask) };
 }
 const line = (g, a) => `<b>${esc(g.n)}</b>\n` + (a.k === 'none' ? 'Мало продаж, цену не посчитать'
   : a.k === 'order' ? `Продай сразу в ордер за <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>`
   : a.k === 'sell' ? `Продавай за <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>`
-  : a.k === 'stuck' ? `Завис: у тебя ${days(a.held)}, а такие покупают ${a.per > 1 ? 'раз в ' + days(a.per) : 'каждый день'}\nБыстро продать можно за <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>`
+  : a.k === 'stuck' ? `Завис: у тебя ${days(a.held)}, а такие покупают ${a.per > 1 ? 'раз в ' + days(a.per) : 'каждый день'}\n${a.o >= a.p * .97 ? '' : `Снизь до <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>${a.o ? '\n' : ''}`}${a.o ? `${a.o >= a.p * .97 ? 'Лучше сразу отдай' : 'Или сразу отдай'} в ордер за <b>${f(a.o)}</b>: <b>${sg(a.on)} TON</b>` : ''}`
   : `Пока подожди: сейчас за ${f(a.p)} выйдет ${sg(a.net)} TON`);
 const RANK = { order: 0, sell: 1, stuck: 2, wait: 3, none: 4 };
 // all — показати всі (команда «мои»); інакше лише ті, з якими треба щось зробити

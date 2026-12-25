@@ -39,14 +39,16 @@ export const maybe = (p, cap) => pick(p, { mrkt: 0, portals: 0 }, cap)?.s || 0; 
 export const best = (p, top, cap) => p && honest(p, top) ? pick(p, top, cap) : null;
 // перші чужі ордери на обох маркетах; ask(шлях) → список або null. На маркеті порожньо — не знаємо, тому туди не радимо
 export async function topsOf(p, ask) { const r = await ask(pathOf(p)); if (!Array.isArray(r)) return null; const o = {}; for (const mk of MK) { const t = topOf(r, { mk, b: p.b }); if (t > 0) o[mk] = t; } return o; }
+// те саме без жодного запиту, лише з того, що бот щойно бачив, — щоб перевіряти свої поради, навіть коли їх не питали
+export const quiet = (P, B, now = Date.now()) => Object.keys(P).filter(k => B[k] && now - B[k].t < 9e5).map(k => ({ k, p: P[k], s: best(P[k], B[k]) })).filter(x => x.s && !x.s.slow).sort((a, b) => b.s.s - a.s.s).slice(0, 4);
 // мій ордер у цьому ж місці: свій не перебиваємо
 export const mineOf = (own, p) => p && (own || []).find(o => !o.m && nk(o.c) === nk(p.c) && nk(o.b) === nk(p.b));
 // підбір під бюджет: B — ордери, які бот бачив щойно; чого немає — питаємо, а найкращі перевіряємо ще раз просто зараз
-export async function choose(P, B, cap, ask, own = [], now = Date.now()) {
-  const Q = Object.keys(P).filter(k => !mineOf(own, P[k])).map(k => ({ k, p: P[k], s: maybe(P[k], cap) })).filter(x => x.s).sort((a, b) => b.s - a.s), old = Q.filter(x => !(B[x.k] && now - B[x.k].t < 9e5)).slice(0, 25);
+export async function choose(P, B, cap, ask, own = [], skip = new Set(), now = Date.now()) {
+  const Q = Object.keys(P).filter(k => !mineOf(own, P[k]) && !skip.has(k)).map(k => ({ k, p: P[k], s: maybe(P[k], cap) })).filter(x => x.s).sort((a, b) => b.s - a.s), old = Q.filter(x => !(B[x.k] && now - B[x.k].t < 9e5)).slice(0, 25);
   const upd = async x => { const t = await topsOf(x.p, ask); if (t) B[x.k] = { ...t, t: Date.now() }; }; await Promise.all(old.map(upd));
   const rank = c => Q.map(x => ({ ...x, s: best(x.p, B[x.k], c) })).filter(x => x.s).sort((a, b) => a.s.slow - b.s.slow || b.s.s - a.s.s); await Promise.all(rank(cap).slice(0, 6).filter(x => !old.includes(x) && now - B[x.k].t > 6e4).map(upd));
-  const L = rank(cap).slice(0, 4); L.near = L.length ? null : Object.keys(P).filter(k => !mineOf(own, P[k])).map(k => ({ k, p: P[k], s: best(P[k], B[k]) })).filter(x => x.s).sort((a, b) => a.s.p - b.s.p)[0] || null; L.ok = Q.length === 0 || Q.some(x => B[x.k]); return L;
+  const L = rank(cap).slice(0, 4); L.near = L.length ? null : Object.keys(P).filter(k => !mineOf(own, P[k]) && !skip.has(k)).map(k => ({ k, p: P[k], s: best(P[k], B[k]) })).filter(x => x.s).sort((a, b) => a.s.p - b.s.p)[0] || null; L.ok = Q.length === 0 || Q.some(x => B[x.k]); return L;
 }
 
 // ---- тексти ----
@@ -55,11 +57,11 @@ const put = (k, s) => ({ text: `Я поставил ${f2(s.p)}`, callback_data: 
 const body = (p, s) => `${MKN[s.mk]}: ставь <code>${s.p.toFixed(2)}</code>, продай за <b>${f(p.y)}</b>\n<b>+${f(s.net)} TON</b>, за 2 дня так дёшево продали ${times(s.n)}`;
 const SLOW = '<i>Эти ловятся медленнее, могут висеть несколько дней:</i>';
 export function budgetMsg(free = 0) { const b = v => ({ text: String(v), callback_data: 'q:' + v }); return { text: '<b>Какой бюджет на один ордер?</b>\nВыбери или напиши число.', reply_markup: { inline_keyboard: [[50, 100, 150].map(b), [200, 300, 500].map(b), ...(free >= 25 ? [[{ text: `Весь баланс: ${f(free)}`, callback_data: 'q:' + Math.floor(free * 100) / 100 }]] : [])] } }; }
-export function listMsg(L, cap) {
+export function listMsg(L, cap, foot = '') {
   const nav = [{ text: 'Обновить', callback_data: 'q:' + cap }, { text: 'Другой бюджет', callback_data: 'q:0' }], head = `<b>Ордера до ${f2(cap)} TON</b>\n\n`;
   if (!L.length) return { text: head + (!L.ok ? 'Маркеты не ответили, нажми «Обновить» через минуту.' : 'Сейчас ставить нечего: чужие ордера стоят так высоко, что заработка не останется.' + (L.near ? `\n\nБлижайший вариант: <b>${esc(nameOf(L.near.p))}</b> за ${f2(L.near.s.p)}.` : '')), reply_markup: { inline_keyboard: [nav] } };
   const one = x => `<b>${esc(nameOf(x.p))}</b>\n${body(x.p, x.s)}`, A = L.filter(x => !x.s.slow), R = L.filter(x => x.s.slow);
-  return { text: head + [...A.map(one), ...(R.length ? [A.length ? SLOW : 'Быстрых сейчас нет. ' + SLOW, ...R.map(one)] : [])].join('\n\n'), reply_markup: { inline_keyboard: [...L.map(x => [{ ...put(x.k, x.s), text: `Поставил: ${nameOf(x.p)}, ${f2(x.s.p)}` }]), nav] } };
+  return { text: head + [...A.map(one), ...(R.length ? [A.length ? SLOW : 'Быстрых сейчас нет. ' + SLOW, ...R.map(one)] : [])].join('\n\n') + (foot ? `\n\n<i>${foot}</i>` : ''), reply_markup: { inline_keyboard: [...L.map(x => [{ ...put(x.k, x.s), text: `Поставил: ${nameOf(x.p)}, ${f2(x.s.p)}` }]), nav] } };
 }
 export function stateLine(p, top) {
   if (!p || !top) return ''; if (!honest(p, top)) return p.b ? '' : 'Дешёвых продаж не вижу, цену ордера не посчитать'; const s = best(p, top); if (s) return body(p, s) + (s.slow ? '\nЛовится медленно' : '');

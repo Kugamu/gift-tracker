@@ -4,6 +4,7 @@ import { nk } from './black.mjs';
 import { analyse, byCol, loadHist } from './entry.mjs';
 import { doOwn } from './own.mjs';
 import { dress } from './bought.mjs';
+import { undercut } from './undercut.mjs';
 import { oid, best, maybe, mineOf, stateLine, topsOf, nameOf, pathOf, checkOrder, findFill } from './orders.mjs';
 const DAY = 1440, PAGE = 14;
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; };
@@ -43,14 +44,16 @@ export function mineView(T, st) {
 export function follow(T, st, k, on) { st.fol ||= {}; if (on) st.fol[k] = T[k]?.c || k; else delete st.fol[k]; }
 
 // ---- живе стеження ----
-// один запит на 5 секунд: свої ордери — раз на хвилину, решта часу — перші ордери там, де місце можливе, щоб підбір відповідав одразу. Сам бот про них не пише
+const GAP = +(process.env.GAP || 300) * 1000; // як часто дивимось на кожен свій подарунок
+// крок на 5 секунд: свої ордери — раз на хвилину, свої подарунки (чи не підрізали) — раз на 5 хвилин, решта часу — перші ордери там, де місце можливе, щоб підбір відповідав одразу. Сам бот про них не пише
 export async function live(C, { gs, send, store, on = () => true, step = 5000, busy = () => false }) {
   const sleep = ms => new Promise(r => setTimeout(r, ms)); let i = 0;
   while (on()) {
     try {
       if (busy() || !C.P) { await sleep(400); continue; }
-      const now = Date.now(), o = (C.st.o || []).find(x => now - (C.seen[x.id] || 0) > 6e4);
+      const now = Date.now(), o = (C.st.o || []).find(x => now - (C.seen[x.id] || 0) > 6e4), gift = (C.st.g || []).find(x => now - (C.seen['g:' + x.n] || 0) > GAP);
       if (o) { o.id ||= oid(); const r = await gs(pathOf(o)); if (Array.isArray(r)) await mine(C, o, r, send, store); C.seen[o.id] = now; }
+      else if (gift) { const k = 'g:' + gift.n; C.seen[k] = now; const c = C.M?.cols?.find(x => nk(x) === nk(gift.c)) || gift.c, v = await undercut(gs, gift, c); if (v) { if (!await send(v)) { gift.l.first = 1; delete gift.l.t; } console.log('підрізали: повідомив'); store(); } else if (gift.l?.w && now - gift.l.w < 6e4) C.seen[k] = now - GAP + Math.min(6e4, GAP); }
       else { const Q = Object.keys(C.P).filter(k => maybe(C.P[k])), k = Q[i++ % Q.length], t = k && await topsOf(C.P[k], gs); if (t) C.B[k] = { ...t, t: Date.now() }; }
     } catch (e) { console.log('стеження: помилка', e.message); }
     await sleep(step);
