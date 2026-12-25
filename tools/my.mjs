@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
 import { nk } from './black.mjs';
 import { parseCfg, cfgText } from './cfg.mjs';
-import { dress } from './bought.mjs';
+import { dress, moveLine } from './bought.mjs';
 import { parseEntry, facts } from './entry.mjs';
 import { record, settle, proofLine, losers, parseStats, statsText } from './proof.mjs';
 import { fresh as clean, quiet, rival, parseOrder, addOrder, ordersMsg, listMsg, budgetMsg, choose, nameOf } from './orders.mjs';
@@ -146,7 +146,8 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   // 4) поради по подарунках: раз на день після 10:00 за Києвом — лише ті, з якими щось робити; «мои» — усі одразу
   const kyiv = o => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = kyiv({}), due = full && st.adv !== day && +kyiv({ hour: '2-digit', hour12: false }) >= 10;
   if (st.g?.length && (st.ask || due && !C.hurry)) {
-    try { const D = market(), L = await checkMine(gs, D, st.g, api, Date.now(), () => Date.now() - T0 > 160e3 || tick && C.hurry && !st.ask), cut = tick && C.hurry && !st.ask, t = !cut && mineText(L, st.ask), was = [st.adv, st.ask]; if (cut) throw Error('перервано'); st.adv = due ? day : st.adv; st.ask = false; if (t) out.push([t, () => { [st.adv, st.ask] = was; }, was[1]]); } catch (e) { console.log('мої поради: помилка'); }
+    try { const D = market(), L = await checkMine(gs, D, st.g, api, Date.now(), () => Date.now() - T0 > 160e3 || tick && C.hurry && !st.ask), cut = tick && C.hurry && !st.ask, FL = {}; if (!cut) { for (const mk of ['mrkt', 'portals']) { const r = await gs('history/floors?market=' + mk); for (const k in r || {}) (FL[mk] ||= {})[nk(k)] = +r[k]; } for (const x of L) if (x.a.p) x.mv = moveLine(x.g, FL, Object.values(P).find(z => nk(z.c) === nk(x.g.c) && !z.b), x.a.p); }
+      const t = !cut && mineText(L, st.ask), was = [st.adv, st.ask]; if (cut) throw Error('перервано'); st.adv = due ? day : st.adv; st.ask = false; if (t) out.push([t, () => { [st.adv, st.ask] = was; }, was[1]]); } catch (e) { console.log('мої поради: помилка'); }
   }
   let sent = 0; for (const [t, undo, asked] of out) (await say(t, !asked)) ? sent++ : undo();
   save(); if (out.length) console.log('мої: сповіщень', sent, 'з', out.length);

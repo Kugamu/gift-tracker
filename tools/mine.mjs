@@ -26,7 +26,7 @@ const line = (g, a) => `<b>${esc(g.n)}</b>\n` + (a.k === 'none' ? 'Мало пр
   : `Пока подожди: сейчас за ${f(a.p)} выйдет ${sg(a.net)} TON`);
 const RANK = { order: 0, sell: 1, stuck: 2, wait: 3, none: 4 };
 // all — показати всі (команда «мои»); інакше лише ті, з якими треба щось зробити
-export function mineText(L, all) { const S = L.filter(x => all || RANK[x.a.k] < 3).sort((x, y) => RANK[x.a.k] - RANK[y.a.k] || y.a.net - x.a.net); return S.length ? '<b>Твои подарки</b>\n\n' + S.slice(0, 15).map(x => line(x.g, x.a)).join('\n\n') : all ? 'Не вижу твоих подарков. Пришли «купил» и ссылку на подарок.' : null; }
+export function mineText(L, all) { const S = L.filter(x => all || RANK[x.a.k] < 3).sort((x, y) => RANK[x.a.k] - RANK[y.a.k] || y.a.net - x.a.net); return S.length ? '<b>Твои подарки</b>\n\n' + S.slice(0, 15).map(x => line(x.g, x.a) + (x.mv ? '\n' + x.mv : '')).join('\n\n') : all ? 'Не вижу твоих подарков. Пришли «купил» и ссылку на подарок.' : null; }
 const near = (mk, r) => (Array.isArray(r) ? r : []).map(x => ({ ...x, market: x.market || mk, p: +x.normalizedPrice })).filter(x => x.p > 0);
 export async function checkMine(gs, D, G, api, now = Date.now(), late = () => false) {
   const L = [], memo = {}; for (const g of G) {

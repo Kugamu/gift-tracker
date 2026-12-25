@@ -31,6 +31,7 @@ export function parseOwn(text) {
 }
 // курс TON у доларах: останні ~10 днів погодинно з market.json, старіше — денний курс Kraken, запамʼятований у st.td
 let HT = [], TD = {}; const dayK = t => Math.floor(t / DAY), hourly = t => { let r = 0; for (const [h, v] of HT) { if (h > t) break; r = v; } return r; };
+export const rate = () => HT.at(-1)?.[1] || 0; // курс зараз
 export const tonAt = t => t > 0 ? hourly(t) || TD[dayK(t)] || 0 : 0;
 export async function loadTon(st, ton, get = u => fetch(u, { signal: AbortSignal.timeout(15000) }).then(r => r.json())) {
   HT = (ton || []).map(x => [Date.parse(x[0] + ':00:00Z'), x[1]]); TD = st.td ||= {}; const need = [...(st.g || []), ...(st.done || [])].map(x => x.bt).filter(t => t > 0 && !hourly(t) && !TD[dayK(t)]); if (!need.length) return;
@@ -54,7 +55,7 @@ export async function doOwn(st, a, now = Date.now(), page = getPage) {
   const G = await gift(a.slug, page); if (G === undefined) return undefined; if (!G) return HELP; const L = await sales(G.c, G.no, page); if (!L) return undefined; const z = L[0], mt = a.t || now;
   const near = a.p && L.filter(x => off(x, a.p) < .03 && Math.abs(x.t - mt) < 3 * DAY).sort((x, y) => off(x, a.p) - off(y, a.p))[0], s = near || (a.p ? null : z);
   if (!s && !a.p) return `Не нашёл покупку <b>${esc(nameOf(G))}</b>. Пришли с ценой:\nкупил https://t.me/nft/${esc(a.slug)} 52`;
-  const g = { id: have?.id || newId(), n: nameOf(G), c: G.c, slug: a.slug, m: G.m, bd: G.bd, b: /^(onyx )?black$/i.test(G.bd) ? G.bd : '', buy: a.p || s.p, t: 0, bt: s ? s.t : mt, d: s ? s.t : mt, at: mt, mt, src: 1, ask: a.p ? 1 : 0, ...(near ? { pd: off(near, a.p) } : {}) };
+  const g = { id: have?.id || newId(), n: nameOf(G), c: G.c, slug: a.slug, m: G.m, bd: G.bd, b: /^(onyx )?black$/i.test(G.bd) ? G.bd : '', buy: a.p || s.p, t: 0, bt: s ? s.t : mt, d: s ? s.t : mt, at: mt, mt, src: 1, ask: a.p ? 1 : 0, ...(s ? { bm: s.mk } : {}), /* де куплений, там і лежить */ ...(near ? { pd: off(near, a.p) } : {}) };
   st.g = [...st.g.filter(x => x !== have), g].slice(-40); const old = s && mt - s.t > DAY;
   return `Записал: <b>${esc(g.n)}</b>, ${f(g.buy)} TON${old ? ', куплен ' + span(mt - s.t) + ' назад' : ''}`; // давню покупку позначаємо: ціна могла бути ще попереднього власника
 }
@@ -128,7 +129,7 @@ export async function fromProfile(st, names, now = Date.now(), page = getPage, l
   for (const s of names.filter(x => !known.has(keyOf(x)))) {
     const k = keyOf(s); if ((st.g || []).some(g => same(g, s))) { keep.add(k); continue; } if (late() || out.length >= 5) continue;
     const was = st.g || [], t = await doOwn(st, { k: 'buy', slug: s, t: now }, now, page); if (t === undefined) continue; keep.add(k);
-    const g = st.g.find(x => same(x, s)); if (!g) continue;
+    const g = st.g.find(x => same(x, s)); if (!g) continue; g.bm = 'tg'; // лежить у профілі
     if (now - g.bt > 3 * DAY || (st.done || []).some(d => keyOf(d.s) === k && d.t >= g.bt)) st.g = was; else out.push(t);
   }
   st.pr = [...keep]; return out;
