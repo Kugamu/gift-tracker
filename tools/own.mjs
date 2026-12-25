@@ -91,3 +91,22 @@ export function goalText(st, price, now = Date.now()) {
   return `<b>Цель ${f(G)} TON</b>\n` + (has ? `Сейчас: <b>${f(tot)}</b>, осталось ${f(Math.max(0, left))}\n` : `В подарках: <b>${f(inG)}</b>. Чтобы посчитать всё, напиши свободные TON: «баланс 130»\n`) + (wk.length ? `За 7 дней: <b>${sg(sum(wk))} TON</b>${us(u)}\n` : 'За 7 дней продаж нет\n')
     + (!has ? '' : left <= 0 ? 'Цель достигнута' : S.length < 3 ? 'Срок посчитаю после трёх продаж' : pd <= 0 ? 'С таким темпом цель не приближается' : `С таким темпом ещё около ${term(left / pd)}`);
 }
+// вільні TON: сума, яку назвав користувач, мінус пізніші покупки, плюс пізніші продажі. Рахуємо щоразу з угод, тож виправлення й видалення враховуються самі
+export function setFree(st, v, now = Date.now()) { st.base = { v, at: now }; st.free = v; }
+export function free(st, now = Date.now()) {
+  if (!st.base) { if (st.free == null) return; st.base = { v: st.free, at: now }; } const { v, at } = st.base, D = st.done || [];
+  st.free = Math.max(0, Math.round((v - [...(st.g || []), ...D].filter(x => x.bt > at).reduce((a, x) => a + x.buy, 0) + D.filter(x => x.t > at).reduce((a, x) => a + x.net, 0)) * 100) / 100);
+}
+// покупки без команди: новий подарунок у профілі користувача (getUserGifts) — записуємо, якщо його купили на маркеті за останні 3 дні.
+// names — усі унікальні подарунки профілю зараз; перший раз лише запамʼятовуємо. Подарунки, що лежать на маркеті, тут не видно
+export async function fromProfile(st, names, now = Date.now(), page = getPage, late = () => false) {
+  const out = [], cur = names.map(keyOf); if (!st.pr) { st.pr = cur; return out; }
+  const known = new Set(st.pr), keep = new Set(cur.filter(k => known.has(k)));
+  for (const s of names.filter(x => !known.has(keyOf(x)))) {
+    const k = keyOf(s); if ((st.g || []).some(g => same(g, s))) { keep.add(k); continue; } if (late() || out.length >= 5) continue;
+    const was = st.g || [], t = await doOwn(st, { k: 'buy', slug: s, t: now }, now, page); if (t === undefined) continue; keep.add(k);
+    const g = st.g.find(x => same(x, s)); if (!g) continue;
+    if (now - g.bt > 3 * DAY || (st.done || []).some(d => keyOf(d.s) === k && d.t >= g.bt)) st.g = was; else out.push(t);
+  }
+  st.pr = [...keep]; return out;
+}

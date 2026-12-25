@@ -6,7 +6,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 import { nk } from './black.mjs';
 import { parseCfg, cfgText } from './cfg.mjs';
 import { parseEntry, answer, balance } from './entry.mjs';
-import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText } from './own.mjs';
+import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile } from './own.mjs';
 import { parseCols, find, listView, cardView, mineView, follow } from './cols.mjs';
 import { parseMine, parseBal, checkMine, mineText, usual } from './mine.mjs';
 
@@ -62,6 +62,9 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   let st = C.st, bal = null; const save = () => { C.st = st; C.dirty = true; };
   const say = async (text, soft, more = {}) => { const r = await tgSend(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: KEYS, ...(soft ? hush() : {}), ...more }); await sleep(300); return r.ok; }, T = C.T || {}, show = v => say('', false, v);
 
+  // унікальні подарунки в профілі власника чату; null — Telegram не відповів повністю
+  const profile = async () => { const o = []; let off = ''; for (let i = 0; i < 10; i++) { const r = await tgSend(token, 'getUserGifts', { user_id: +chat, exclude_unlimited: true, exclude_limited_upgradable: true, exclude_limited_non_upgradable: true, offset: off, limit: 100 }); if (!r.ok || !Array.isArray(r.json.result?.gifts)) { console.log('профіль: Telegram', r.status, r.json.description || ''); return null; } o.push(...r.json.result.gifts.filter(x => x.type === 'unique' && x.gift?.name).map(x => x.gift.name)); off = r.json.result.next_offset; if (!off) return o; } return null; };
+
   // натиснута кнопка під повідомленням: змінюємо те саме повідомлення, щоб не засмічувати чат
   const press = async c => {
     const mine = String(c.message?.chat?.id) === String(chat) && String(c.from?.id) === String(chat), [a, k, b = 'a', p = '0', fresh] = String(c.data || '').split(':'), done = text => tgSend(token, 'answerCallbackQuery', { callback_query_id: c.id, ...(text ? { text } : {}) }); if (!mine) return done();
@@ -82,7 +85,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
       st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
       const d = parseMy(t), c = parseCfg(t), e = parseEntry(t), w = parseOwn(t), b = parseBal(t) || (/^\d{1,5}(?:[.,]\d+)?(?:\s*(?:ton|тон))?$/i.test(t.trim()) ? { b: parseFloat(t.replace(',', '.')) } : null), q = parseGoal(t), m = parseMine(t), l = parseLink(t);
       if (d) got = d; if (c) set = { ...set, ...c, bad: c.bad }; if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (m) st.ask = true; if (l) st.link = 0;
-      if (w) (st.todo ||= []).push(...w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b) bal = b; if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
+      if (w) (st.todo ||= []).push(...w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b) bal = { ...b, t: x.message.date * 1000 }; if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
       if (d || c || e || w || b || q || m || l) continue;
       const v = parseCols(t), nft = /(?:t|telegram)\.me\/nft\/([A-Za-z0-9]+-\d+)/i.exec(t), k = v?.q ? find(T, v.q) : !v && !nft && find(T, t);
       if (/^\/start/.test(t)) views.push({ text: HELLO, reply_markup: KEYS }); else if (v?.k === 'list') views.push(listView(T, st)); else if (v?.k === 'mine') views.push(mineView(T, C.F, st));
@@ -90,7 +93,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
       else if (k) { if (v) follow(T, st, k, v.k === 'on'); views.push(cardView(T, C.F, st, k)); } else views.push({ text: v?.q ? 'Не нашёл такую коллекцию. Выбери её кнопкой «Коллекции».' : HINT, reply_markup: KEYS });
     }
     save();
-    if (bal?.b > 0) st.free = bal.b;
+    if (bal?.b > 0) setFree(st, bal.b, bal.t || Date.now());
     for (const v of views.slice(0, 5)) await show(v);
     if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { const old = st.g; st = merge(st, got); st.g = keep(old, st.g, st.done); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); save(); console.log('мої: дані оновлено'); }
@@ -99,8 +102,10 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   // «купил»/«продал» і нові продажі. Що канал не показав — наступного разу, але не довше доби; відповіді чекають у st.out, доки не дійдуть
   { const left = [], had = st.todo?.length; st.out ||= []; let M = null; try { M = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); } catch (e) {} await loadTon(st, M?.ton); for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
     st.todo = left; if (tick && st.g?.length && !late()) try { st.out.push(...await watch(st, Date.now(), undefined, late)); } catch (e) { console.log('мої продажі: помилка'); }
+    if (tick && !late()) try { const N = await profile(); if (N) st.out.push(...await fromProfile(st, N, Date.now(), undefined, late)); } catch (e) { console.log('профіль: помилка'); }
+    free(st);
     if (st.askGoal) { st.out.push(goalText(st, g => M && usual(M, g)?.p)); st.askGoal = 0; }
-    if (had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await say(st.out[0])) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
+    if (tick || had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await say(st.out[0])) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(token, 'sendMessage', { chat_id: chat, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
     if (st.kb !== 2 && await say('Новые кнопки внизу. Нажми «Коллекции» и выбери, за чем следить.', true)) { st.kb = 2; save(); } }
   if (!GS_KEY) return;

@@ -77,7 +77,7 @@ export async function live(C, { gs, send, store, on = () => true, step = 3000, b
 export async function check(C, k, mk, gs, send, store, now = Date.now()) {
   const x = C.T[k], r = x && await gs('search/' + mk + '/' + E(x.c)); if (!Array.isArray(r)) return false;
   const L = r.map(z => ({ ...z, market: z.market || mk, p: +z.normalizedPrice })).filter(z => z.slug && z.p > 0), own = new Set((C.st.g || []).map(g => nk(g.slug || g.n))); if (L.length) (C.F[k] ||= {})[mk] = Math.min(...L.map(z => z.p));
-  const s = signal(x, L.filter(z => !own.has(nk(z.slug))), { fol: !!C.st.fol?.[k], free: C.st.free || 0 }); if (!s) return false;
+  const s = signal(x, L.filter(z => !own.has(nk(z.slug))), { fol: !!C.st.fol?.[k], free: C.st.free >= 40 ? C.st.free : 0 }); if (!s) return false;
   // один лот — один раз (знову лише дешевшим на 3%); одна колекція — не частіше, ніж раз на годину, якщо лот не дешевший
   const S = C.st.sig ||= {}; for (const [a, v] of Object.entries(S)) if (now - v.t > 864e5) delete S[a]; const a = S['l' + nk(s.z.slug)], b = S['c' + k]; if (a && s.z.p > a.p * .97 || b && now - b.t < 36e5 && s.z.p > b.p * .97) return false;
   const id = await send(signalMsg(x, k, s, C.st)); if (!id) return false; S['l' + nk(s.z.slug)] = S['c' + k] = { p: s.z.p, t: now }; (C.st.msgs ||= []).push({ id, t: now }); store(); console.log('сигнал надіслано'); return true;
