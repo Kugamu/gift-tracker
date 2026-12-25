@@ -7,6 +7,7 @@ import { nk } from './black.mjs';
 import { parseCfg, cfgText } from './cfg.mjs';
 import { parseEntry, answer, balance } from './entry.mjs';
 import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText } from './own.mjs';
+import { parseCols, find, listView, cardView, mineView, follow } from './cols.mjs';
 import { parseMine, parseBal, checkMine, mineText, usual } from './mine.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
@@ -51,28 +52,46 @@ export function giftMsg(g, p, now) {
   return null;
 }
 
-const HINT = 'Не понял. Нажми кнопку внизу или напиши:\nкупил и ссылка на подарок';
+const HINT = 'Не понял. Нажми кнопку внизу, напиши название коллекции или пришли ссылку на подарок.';
+const HELLO = '<b>Что умею</b>\n«Коллекции»: выбери, за чем следить, и я напишу, когда можно заходить\n«Мои»: за сколько продавать твои подарки\n«Баланс»: что купить на твою сумму\n\nКупил подарок? Просто пришли ссылку на него.';
 // один прохід. C = { DIR, token, chat, GS_KEY, st, dirty }; msgs — нові повідомлення; tick — чергова перевірка ордерів і продажів, full — ще й флорів та денних порад
 export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   const { tgSend, hush, KEYS } = await import('./tg.mjs'), { DIR, token, chat, GS_KEY } = C;
   const sleep = ms => new Promise(r => setTimeout(r, ms)), T0 = Date.now(), late = () => Date.now() - T0 > 100e3 || tick && C.hurry; // hurry: під час планової перевірки прийшло повідомлення — спершу відповідаємо
   const gs = async p => { try { const r = await fetch('https://gift-satellite.dev/api/' + p, { headers: { Authorization: 'Token ' + GS_KEY }, signal: AbortSignal.timeout(15000) }); await sleep(550); return r.ok ? await r.json() : null; } catch (e) { return null; } };
   let st = C.st, bal = null; const save = () => { C.st = st; C.dirty = true; };
-  const say = async (text, soft) => { const r = await tgSend(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: KEYS, ...(soft ? hush() : {}) }); await sleep(300); return r.ok; };
+  const say = async (text, soft, more = {}) => { const r = await tgSend(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: KEYS, ...(soft ? hush() : {}), ...more }); await sleep(300); return r.ok; }, T = C.T || {}, show = v => say('', false, v);
+
+  // натиснута кнопка під повідомленням: змінюємо те саме повідомлення, щоб не засмічувати чат
+  const press = async c => {
+    const mine = String(c.message?.chat?.id) === String(chat) && String(c.from?.id) === String(chat), [a, k, b = 'a', p = '0', fresh] = String(c.data || '').split(':'), done = text => tgSend(token, 'answerCallbackQuery', { callback_query_id: c.id, ...(text ? { text } : {}) }); if (!mine) return done();
+    const edit = v => tgSend(token, 'editMessageText', { chat_id: chat, message_id: c.message.message_id, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v }), own = z => (st.todo ||= []).push({ ...z, t: Date.now() });
+    if (a === 'l') { done(); const v = listView(T, st, k, +b || 0); return p === 'n' ? show(v) : edit(v); }
+    if (a === 'k') { done(); return edit(cardView(T, C.F, st, k, b, +p || 0)); }
+    if (a === 'f') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Слежу' : 'Больше не слежу'); save(); return edit(cardView(T, C.F, st, k, b, +p || 0)); }
+    if (a === 'g') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Слежу за коллекцией' : 'Больше не слежу'); save(); const kb = c.message.reply_markup?.inline_keyboard?.map(r => r.map(z => z.callback_data === c.data ? { ...z, text: on ? 'Не следить' : 'Следить' } : z)); return kb && tgSend(token, 'editMessageReplyMarkup', { chat_id: chat, message_id: c.message.message_id, reply_markup: { inline_keyboard: kb } }); }
+    if (a === 'i') { done(); return say(await answer(DIR, T[k]?.c || k, GS_KEY ? gs : null).catch(() => 'Не получилось посчитать, попробуй ещё раз.')); }
+    if (a === 'b' || a === 's' || a === 'd') { own({ k: { b: 'buy', s: 'sell', d: 'del' }[a], slug: k, p: a === 'b' ? parseFloat(b) || 0 : 0 }); if (a === 'b') st.msgs = (st.msgs || []).filter(z => z.id !== c.message.message_id); return done('Записываю'); }
+    return done();
+  };
 
   // 1) нові повідомлення
   if (msgs.length) {
-    let got = null, set = null, unk = false; const asks = [];
+    let got = null, set = null; const asks = [], views = [];
     for (const x of msgs) {
-      st.off = x.update_id + 1; const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
-      const d = parseMy(t), c = parseCfg(t), e = parseEntry(t), w = parseOwn(t), b = parseBal(t), q = parseGoal(t), m = parseMine(t), l = parseLink(t);
+      st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
+      const d = parseMy(t), c = parseCfg(t), e = parseEntry(t), w = parseOwn(t), b = parseBal(t) || (/^\d{1,5}(?:[.,]\d+)?(?:\s*(?:ton|тон))?$/i.test(t.trim()) ? { b: parseFloat(t.replace(',', '.')) } : null), q = parseGoal(t), m = parseMine(t), l = parseLink(t);
       if (d) got = d; if (c) set = { ...set, ...c, bad: c.bad }; if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (m) st.ask = true; if (l) st.link = 0;
       if (w) (st.todo ||= []).push(...w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b) bal = b; if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
-      if (!(d || c || e || w || b || q || m || l)) unk = true;
+      if (d || c || e || w || b || q || m || l) continue;
+      const v = parseCols(t), nft = /(?:t|telegram)\.me\/nft\/([A-Za-z0-9]+-\d+)/i.exec(t), k = v?.q ? find(T, v.q) : !v && !nft && find(T, t);
+      if (/^\/start/.test(t)) views.push({ text: HELLO, reply_markup: KEYS }); else if (v?.k === 'list') views.push(listView(T, st)); else if (v?.k === 'mine') views.push(mineView(T, C.F, st));
+      else if (nft) { const have = (st.g || []).some(g => nk(g.slug || g.n) === nk(nft[1])); views.push({ text: 'Что сделать с этим подарком?', reply_markup: { inline_keyboard: [have ? [{ text: 'Я продал', callback_data: 's:' + nft[1] }, { text: 'Убрать', callback_data: 'd:' + nft[1] }] : [{ text: 'Я купил', callback_data: 'b:' + nft[1] }]] } }); }
+      else if (k) { if (v) follow(T, st, k, v.k === 'on'); views.push(cardView(T, C.F, st, k)); } else views.push({ text: v?.q ? 'Не нашёл такую коллекцию. Выбери её кнопкой «Коллекции».' : HINT, reply_markup: KEYS });
     }
     save();
     if (bal?.b > 0) st.free = bal.b;
-    if (unk) await say(HINT);
+    for (const v of views.slice(0, 5)) await show(v);
     if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { const old = st.g; st = merge(st, got); st.g = keep(old, st.g, st.done); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); save(); console.log('мої: дані оновлено'); }
     for (const e of asks.slice(0, 3)) { let t; try { t = await answer(DIR, e.q, GS_KEY ? gs : null); } catch (err) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('вхід: помилка', err.message); } await say(t); console.log('вхід: відповів'); }
@@ -83,7 +102,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (st.askGoal) { st.out.push(goalText(st, g => M && usual(M, g)?.p)); st.askGoal = 0; }
     if (had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await say(st.out[0])) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(token, 'sendMessage', { chat_id: chat, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
-    if (!st.kb && await say('Команды теперь на кнопках внизу.', true)) { st.kb = 1; save(); } }
+    if (st.kb !== 2 && await say('Новые кнопки внизу. Нажми «Коллекции» и выбери, за чем следить.', true)) { st.kb = 2; save(); } }
   if (!GS_KEY) return;
   if (bal) { const own = !(bal.b > 0) && st.free > 0; let t; try { t = await balance(DIR, own ? st.free : bal.b, gs); if (own) t += '\n\nДругая сумма: напиши «баланс 150»'; } catch (e) { t = 'Не получилось посчитать, попробуй ещё раз через несколько минут.'; console.log('баланс: помилка'); } await say(t); console.log('баланс: відповів'); }
   if (st.ask && !st.g?.length) { await say(mineText([], true)); st.ask = false; save(); }
