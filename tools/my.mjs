@@ -8,9 +8,9 @@ import { parseCfg, cfgText } from './cfg.mjs';
 import { dress } from './bought.mjs';
 import { parseEntry, facts } from './entry.mjs';
 import { record, settle, proofLine, losers, parseStats, statsText } from './proof.mjs';
-import { quiet, rival, parseOrder, addOrder, ordersMsg, listMsg, budgetMsg, choose, nameOf } from './orders.mjs';
+import { fresh as clean, quiet, rival, parseOrder, addOrder, ordersMsg, listMsg, budgetMsg, choose, nameOf } from './orders.mjs';
 export { rival };
-import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile } from './own.mjs';
+import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile, weekText } from './own.mjs';
 import { parseCols, find, listView, cardView, cardTops, mineView, follow } from './cols.mjs';
 import { parseMine, parseBal, checkMine, mineText, usual } from './mine.mjs';
 
@@ -75,7 +75,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (a === 'w') { done(); return edit(mineView(T, st)); }
     if (a === 'q') { done(); if (!(+k > 0)) { st.bud = Date.now(); save(); return edit(budgetMsg(st.free)); } st.bud = 0; await edit({ text: `Смотрю ордера до ${f2(+k)} TON…` }); return edit(await offers(+k)); }
     if (a === 'o') { const x = P[k]; if (!x) return done('Обнови список'); addOrder(st, { c: x.c, b: x.b, mk: b === 'p' ? 'portals' : 'mrkt', p: +p }); save(); done('Слежу за ордером'); return say(`Ордер записал: <b>${esc(nameOf(x))}</b>, ${f2(+p)}. Напишу, если перебьют или сработает.`); }
-    if (a === 'u' || a === 'x') { const o = (st.o || []).find(z => z.id === k); if (!o) return done('Такого ордера уже нет'); if (a === 'u') Object.assign(o, { p: +b, s: 0, v: 0, miss: 0 }); else st.o = st.o.filter(z => z !== o); save(); done(a === 'u' ? `Теперь ${f2(+b)}` : 'Убрал'); return edit({ text: a === 'u' ? `Ордер <b>${esc(nameOf(o))}</b> поднят до ${f2(+b)}. Слежу дальше.` : `Ордер <b>${esc(nameOf(o))}</b> убрал.` }); }
+    if (a === 'u' || a === 'x') { const o = (st.o || []).find(z => z.id === k); if (!o) return done('Такого ордера уже нет'); if (a === 'u') Object.assign(o, { p: +b, ...clean() }); else st.o = st.o.filter(z => z !== o); save(); done(a === 'u' ? `Теперь ${f2(+b)}` : 'Убрал'); return edit({ text: a === 'u' ? `Ордер <b>${esc(nameOf(o))}</b> теперь ${f2(+b)}. Слежу дальше.` : `Ордер <b>${esc(nameOf(o))}</b> убрал.` }); }
     if (a === 'f') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Добавил' : 'Убрал'); save(); return edit(cardView(T, P, B, st, k, b, +p || 0)); }
     if (a === 'g') { const on = !st.fol?.[k]; follow(T, st, k, on); done(on ? 'Добавил в избранное' : 'Убрал из избранного'); save(); const kb = c.message.reply_markup?.inline_keyboard?.map(r => r.map(z => z.callback_data === c.data ? { ...z, text: on ? 'Убрать из избранного' : 'В избранное' } : z)); return kb && tgSend(token, 'editMessageReplyMarkup', { chat_id: chat, message_id: c.message.message_id, reply_markup: { inline_keyboard: kb } }); }
     if (a === 'i') { done(); return say(`<b>${esc(T[k]?.c || k)}</b>\n` + (await facts(DIR, T[k]?.c || k, market()).catch(() => '') || 'Данных пока мало.')); }
@@ -109,15 +109,17 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (cap != null) await show(cap > 0 ? GS_KEY ? await offers(cap) : { text: 'Сейчас не могу проверить ордера.' } : budgetMsg(st.free));
   }
   // «купил»/«продал» і нові продажі. Що канал не показав — наступного разу, але не довше доби; відповіді чекають у st.out, доки не дійдуть
-  { const left = [], had = st.todo?.length; st.out ||= []; let M = null; try { M = market(); } catch (e) {} await loadTon(st, M?.ton); for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(a.k === 'buy' && GS_KEY ? await dress(gs, st, a.slug, t) : t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
+  { const left = [], had = st.todo?.length; st.out ||= []; let M = null; try { M = market(); } catch (e) {} await loadTon(st, M?.ton); for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(a.k === 'buy' && GS_KEY ? await dress(gs, st, a.slug, t, P) : t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
     st.todo = left; if (tick && st.g?.length && !late()) try { st.out.push(...await watch(st, Date.now(), undefined, late)); } catch (e) { console.log('мої продажі: помилка'); }
-    if (tick && !late()) try { const N = await profile(); if (N) for (const t of await fromProfile(st, N, Date.now(), undefined, late)) { const g = st.g.find(z => t.includes(esc(z.n))); st.out.push(g && GS_KEY ? await dress(gs, st, g.slug, t) : t); } } catch (e) { console.log('профіль: помилка'); }
+    if (tick && !late()) try { const N = await profile(); if (N) for (const t of await fromProfile(st, N, Date.now(), undefined, late)) { const g = st.g.find(z => t.includes(esc(z.n))); st.out.push(g && GS_KEY ? await dress(gs, st, g.slug, t, P) : t); } } catch (e) { console.log('профіль: помилка'); }
     free(st);
     if (st.askGoal) { st.out.push(goalText(st, g => M && usual(M, g)?.p)); st.askGoal = 0; }
     if (tick || had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await (typeof st.out[0] === 'string' ? say(st.out[0]) : show(st.out[0]))) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(token, 'sendMessage', { chat_id: chat, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
     if (st.kb !== 5 && await say('Новое: кнопка «Статистика». И слежу за твоими подарками до продажи: если флор упадёт, напишу, за сколько перевыставить.', true)) { st.kb = 5; save(); } }
   if (tick) try { const n = settle(st, market()); if (n) console.log('поради: перевірено', n); if (Date.now() - (st.rq || 0) > 6 * 36e5) { const L = quiet(P, B); if (L.length) { record(st, L); st.rq = Date.now(); } } } catch (e) { console.log('поради: помилка'); }
+  // підсумок тижня: у неділю з 20:00 за Києвом, один раз
+  if (tick) { const K = o => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = K({}); if (K({ weekday: 'short' }) === 'Sun' && +K({ hour: '2-digit', hour12: false }) >= 20 && st.wk !== day) { let M = null; try { M = market(); } catch (e) {} const t = weekText(st, g => M && usual(M, g)?.p); if (!t || await say(t)) { st.wk = day; save(); if (t) console.log('підсумок тижня: надіслано'); } } }
   if (!GS_KEY) return;
   if (bal) { const b = bal.b > 0 ? bal.b : st.free || 0; if (b > 0) await say(`Свободно <b>${f2(b)} TON</b>`, false, { reply_markup: { inline_keyboard: [[{ text: 'Подобрать ордер на эту сумму', callback_data: 'q:' + b }]] } }); else await say('Напиши, сколько у тебя свободных TON, например 130.'); }
   if (st.ask && !st.g?.length) { await say(mineText([], true)); st.ask = false; save(); }

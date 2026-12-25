@@ -61,9 +61,9 @@ export async function live(C, { gs, send, store, on = () => true, step = 5000, b
 }
 // мій ордер: перебили — кажемо, до якої ціни піднімати; зник і в каналі є така сама покупка — записуємо подарунок
 export async function mine(C, o, r, send, store, now = Date.now(), fill = findFill, own = doOwn) {
-  const p = o.m ? null : Object.values(C.P).find(x => nk(x.c) === nk(o.c) && nk(x.b) === nk(o.b)), e = checkOrder(o, r, p); if (o.v && !o.miss) o.sn = now; if (!e) return;
-  if (e.out) { if (!await send(e.out)) o.s = 0; store(); return; }
+  const p = o.m ? null : Object.values(C.P).find(x => nk(x.c) === nk(o.c) && nk(x.b) === nk(o.b)), e = checkOrder(o, r, p, now); if (o.v && !o.miss) o.sn = now; if (!e) return;
+  if (e.out) { if (!await send(e.out)) e.undo ? e.undo() : o.s = 0; store(); return; }
   const L = await fill(o, (o.sn || now) - 18e4); if (!L) return; const st = C.st; let text = `Ордер <b>${esc(nameOf(o))}</b> за ${o.p} больше не стоит.\nЕсли он сработал, пришли ссылку на подарок.`, kb = null;
-  if (L.length === 1 && !(st.g || []).some(g => nk(g.slug) === nk(L[0].slug))) { const t = await own(st, { k: 'buy', slug: L[0].slug, p: o.p, t: now }); if (!t) return; if (/^Записал/.test(t)) { const v = C.gs ? await dress(C.gs, st, L[0].slug, t) : t; text = `<b>Ордер сработал</b>\n\n${v.text || t}`; kb = [...(v.reply_markup?.inline_keyboard || []), [{ text: 'Это не мой', callback_data: 'd:' + L[0].slug }]]; } }
+  if (L.length === 1 && !(st.g || []).some(g => nk(g.slug) === nk(L[0].slug))) { const t = await own(st, { k: 'buy', slug: L[0].slug, p: o.p, t: now }); if (!t) return; if (/^Записал/.test(t)) { const v = C.gs ? await dress(C.gs, st, L[0].slug, t, C.P) : t; text = `<b>Ордер сработал</b>\n\n${v.text || t}`; kb = [...(v.reply_markup?.inline_keyboard || []), [{ text: 'Это не мой', callback_data: 'd:' + L[0].slug }]]; } }
   st.o = st.o.filter(x => x !== o); await send({ text, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}) }); store(); console.log('мій ордер: зник');
 }

@@ -107,6 +107,13 @@ export function goalText(st, price, now = Date.now()) {
   return `<b>Цель ${f(G)} TON</b>\n` + (has ? `Сейчас: <b>${f(tot)}</b>, осталось ${f(Math.max(0, left))}\n` : `В подарках: <b>${f(inG)}</b>. Чтобы посчитать всё, напиши свободные TON: «баланс 130»\n`) + (wk.length ? `За 7 дней: <b>${sg(sum(wk))} TON</b>${us(u)}\n` : 'За 7 дней продаж нет\n')
     + (!has ? '' : left <= 0 ? 'Цель достигнута' : S.length < 3 ? 'Срок посчитаю после трёх продаж' : pd <= 0 ? 'С таким темпом цель не приближается' : `С таким темпом ещё около ${term(left / pd)}`);
 }
+// підсумок тижня в неділю ввечері; null — за тиждень нічого не було
+export function weekText(st, price, now = Date.now()) {
+  const D = (st.done || []).filter(x => x.buy > 0 && x.net > 0), cut = (a, b) => D.filter(x => now - x.t >= a * DAY && now - x.t < b * DAY), W = cut(0, 7), sum = a => a.reduce((k, x) => k + x.net - x.buy, 0), got = (st.g || []).filter(g => now - (g.bt || g.at || 0) < 7 * DAY).length; if (!W.length && !got) return null;
+  const U = W.map(usd), u = W.length && !U.includes(null) ? U.reduce((a, b) => a + b, 0) : null, B = [...W].sort((a, b) => b.net - b.buy - a.net + a.buy)[0], was = cut(7, 14), G = st.goal || 500, tot = st.free != null ? (st.g || []).reduce((a, g) => a + (price(g) || g.buy), 0) + st.free : null;
+  return '<b>Итоги недели</b>\n' + (W.length ? `${W.length} ${w(W.length, 'продажа', 'продажи', 'продаж')}: <b>${sg(sum(W))} TON</b>${us(u)}\n` + (W.length > 1 && B.net > B.buy ? `Лучшая: ${esc(B.n)}, <b>${sg(B.net - B.buy)}</b>\n` : '') + (was.length ? `Неделей раньше: ${sg(sum(was))} TON\n` : '') : `Продаж не было, купил ${got}\n`)
+    + (tot == null ? 'Напиши свободные TON, например «баланс 130», и покажу, сколько до цели.' : tot >= G ? `Цель ${f(G)} TON достигнута` : `До цели ${f(G)}: сейчас <b>${f(tot)}</b>, осталось ${f(G - tot)}`);
+}
 // вільні TON: сума, яку назвав користувач, мінус пізніші покупки, плюс пізніші продажі. Рахуємо щоразу з угод, тож виправлення й видалення враховуються самі
 export function setFree(st, v, now = Date.now()) { st.base = { v, at: now }; st.free = v; }
 export function free(st, now = Date.now()) {

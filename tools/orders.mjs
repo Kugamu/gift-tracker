@@ -17,7 +17,7 @@ const planKey = (c, b) => nk(c) + (b ? '-' + (/^onyx/i.test(b) ? 'o' : 'b') : ''
 export function plan(c, b, a, end) {
   const d2 = a.filter(x => x[0] > end - 2 * DAY), P = (lo, hi) => d2.filter(x => x[0] > end - lo && x[0] <= end - hi).map(x => x[1]), d = P(DAY, 0), dd = P(2 * DAY, DAY), h = P(360, 0); if (d.length < 4 || dd.length < 4) return null;
   const now = q(d, .25), was = q(dd, .25), y = Math.min(now, was, h.length >= 3 ? q(h, .25) : 1e9), calm = now / was > .9 && now / was < 1.25, max = Math.min(y * (1 - FEE) - .5, y * (1 - FEE) / 1.02), mk = {};
-  MK.forEach((m, i) => { const L = d2.filter(x => x[2] === i); mk[m] = L.map(x => x[1]).sort((x, z) => x - z); }); return { c, b, y, max, calm, n: d2.length / 2, mk, low: q(d2.map(x => x[1]), .02) };
+  MK.forEach((m, i) => { const L = d2.filter(x => x[2] === i); mk[m] = L.map(x => x[1]).sort((x, z) => x - z); }); return { c, b, y, max, calm, day: now, n: d2.length / 2, mk, low: q(d2.map(x => x[1]), .02) };
 }
 export function plans(D) {
   const G = {}; for (const x of D.s) { const c = D.cols[x[2]], b = D.bds[x[5]], k = isBlack(b) ? b : ''; (G[planKey(c, k)] ||= { c, b: k, a: [] }).a.push([x[0], x[4], x[1]]); }
@@ -69,15 +69,28 @@ export function stateLine(p, top) {
 }
 
 // ---- мої ордери ----
+// прапорці стеження, які скидаємо разом із ціною: s — перебили, v — бачили його, w/wd — невигідний з якого часу і чи казали, ch/cd — можна дешевше
+export const fresh = () => ({ s: 0, v: 0, miss: 0, w: 0, wd: 0, ch: 0, cd: 0 });
+// найнижча ціна, за якої так дешево продають не рідше, ніж треба для тієї самої швидкості
+const same = (p, mk, x) => { const n = SPEED.find(z => p.mk[mk].filter(v => v <= x + 1e-6).length >= z[0])?.[0]; return n ? up(p.mk[mk][n - 1]) : 1e9; };
 export const oid = () => Math.random().toString(36).slice(2, 7);
-export function addOrder(st, o, now = Date.now()) { st.o ||= []; const same = st.o.find(x => nk(x.c) === nk(o.c) && nk(x.b) === nk(o.b) && !x.m && x.mk === o.mk); if (same) { Object.assign(same, { p: o.p, s: 0, v: 0, miss: 0, at: now }); return same; } const x = { id: oid(), c: o.c, mk: o.mk, p: o.p, b: o.b || '', m: '', at: now }; st.o = [...st.o, x].slice(-20); return x; }
+export function addOrder(st, o, now = Date.now()) { st.o ||= []; const same = st.o.find(x => nk(x.c) === nk(o.c) && nk(x.b) === nk(o.b) && !x.m && x.mk === o.mk); if (same) { Object.assign(same, { p: o.p, ...fresh(), at: now }); return same; } const x = { id: oid(), c: o.c, mk: o.mk, p: o.p, b: o.b || '', m: '', at: now }; st.o = [...st.o, x].slice(-20); return x; }
 export function parseOrder(t) { const m = /^\/?(?:ордер|order)\s+(.+?)\s+(\d{1,5}(?:[.,]\d{1,2})?)(?:\s*(?:ton|тон))?(?:\s+(?:на\s+)?(mrkt|мркт|portals|порталс?))?$/i.exec(String(t || '').trim()); if (!m) return null; const b = /[\s,]+(?:фон\s+)?(onyx black|onyx|black|чёрный|черный|оникс)$/i.exec(m[1]); return { q: b ? m[1].slice(0, b.index) : m[1], b: b ? (/^on|оник/i.test(b[1]) ? 'Onyx Black' : 'Black') : '', p: parseFloat(m[2].replace(',', '.')), mk: /^[pп]/i.test(m[3] || '') ? 'portals' : 'mrkt' }; }
 export function ordersMsg(st) { const L = st.o || []; if (!L.length) return { text: 'Твоих ордеров не вижу. Нажми «Поставил» под подбором или напиши:\nордер Loot Bag 181,5' }; return { text: '<b>Твои ордера</b>\n\n' + L.map(o => `<b>${esc(nameOf(o))}</b>${o.m ? ', ' + esc(o.m) : ''}\n${f2(o.p)} на ${MKN[o.mk]}${o.s ? `, <b>перебили: ${f2(o.top)}</b>` : o.v ? ', первый' : ''}`).join('\n\n'), reply_markup: { inline_keyboard: L.filter(o => o.id).map(o => [{ text: `Снял: ${nameOf(o)}, ${f2(o.p)}`, callback_data: 'x:' + o.id }]) } }; }
 // R — свіжий список ордерів. Повертає {out} — перебили, {gone} — ордер зник (спрацював або знятий)
-export function checkOrder(o, R, p) {
+export function checkOrder(o, R, p, now = Date.now()) {
   o.id ||= oid(); const L = R.filter(z => rival(z, o)).map(z => +z.normalizedPrice || 0).filter(x => x > 0), top = Math.max(0, ...L), here = L.some(x => Math.abs(x - o.p) < .006), deep = L.some(x => x < o.p - .006); if (!top) return null; o.top = top;
   if (here) { o.v = 1; o.miss = 0; } else if (o.v && deep && ++o.miss >= 2) return { gone: true }; // список ордерів буває обрізаний: зник — лише коли видно й дешевші
-  if (top <= o.p + .001) { o.s = 0; return null; } if (o.s) return null; o.s = 1;
+  // «сними»: ордер уже не дає заробітку за цінами останньої доби, і так щонайменше годину. Перевірка на тижні: з таких, що потім спрацювали, у мінус пішла половина проти 12% зазвичай.
+  // Поріг за «ціною продажу» (найнижчою з трьох) не годиться: після нього у плюс виходили 82%
+  const get = p?.day > 0 && !o.m ? p.day * (1 - FEE) - o.p : 1; if (get >= (o.wd ? o.p * .01 : 0)) o.w = o.wd = 0; else { o.w ||= now; if (o.wd) return null; if (now - o.w >= 36e5) { o.wd = 1;
+    return { undo: () => { o.wd = 0; }, out: { text: `<b>Лучше сними ордер: ${esc(nameOf(o))}</b>\nСейчас обычно продают за <b>${f(p.day)}</b>, а твой ордер ${f2(o.p)}. Если сработает, ${get > -.05 ? 'заработка не будет' : `выйдет <b>${f(get)} TON</b>`}.` + (p.max > 0 ? `\nС заработком можно ставить не выше <b>${f2(Math.floor(p.max * 100) / 100)}</b>` : ''), reply_markup: { inline_keyboard: [[{ text: 'Снял', callback_data: 'x:' + o.id }]] } } }; } }
+  if (top <= o.p + .001) { o.s = 0; if (!p?.mk || o.m || !here) return null;
+    // «можно дешевле»: другий ордер далеко, а за нижчою ціною продають так само часто. Чекаємо 10 хвилин, бо ордери часто переставляють
+    const rest = [...L]; rest.splice(rest.findIndex(x => Math.abs(x - o.p) < .006), 1); const next = Math.max(0, ...rest), x = Math.max(up(next + .01), same(p, o.mk, o.p)), many = R.some(z => rival(z, o) && Math.abs(+z.normalizedPrice - o.p) < .006 && z.quantity > 1);
+    if (!next || many || o.p - x < Math.max(1, o.p * .015)) { o.ch = 0; return null; } o.ch ||= now; if (now - o.ch < 6e5 || now - (o.cd || 0) < 432e5) return null; o.cd = now;
+    return { undo: () => { o.cd = 0; }, out: { text: `<b>Можно дешевле: ${esc(nameOf(o))}</b>\nТы первый за ${f2(o.p)}, следующий ордер всего ${f2(next)}.\nОпусти до <code>${x.toFixed(2)}</code>: останешься первым и сэкономишь <b>${f(o.p - x)} TON</b>`, reply_markup: { inline_keyboard: [[{ text: `Опустил до ${f2(x)}`, callback_data: `u:${o.id}:${x}`, style: 'success' }]] } } }; }
+  o.ch = 0; if (o.s) return null; o.s = 1;
   const x = up(top + .01), ok = p && !o.m && x <= p.max;
   return { out: { text: `<b>Твой ордер перебили: ${esc(nameOf(o))}</b>${o.m ? '\n' + esc(o.m) : ''}\n` + (ok ? `Подними до <b>${f2(x)}</b>, продашь за <b>${f(p.y)}</b>: <b>+${f(p.y * (1 - FEE) - x)} TON</b>` : `Первый теперь <b>${f2(top)}</b>, у тебя ${f2(o.p)}` + (p && !o.m ? `\nВыше <b>${f2(p.max)}</b> не поднимай: заработка не будет` : '')), reply_markup: { inline_keyboard: [[...(ok ? [{ text: `Поднял до ${f2(x)}`, callback_data: `u:${o.id}:${x}`, style: 'success' }] : []), { text: 'Снял', callback_data: 'x:' + o.id }]] } } };
 }
