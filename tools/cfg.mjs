@@ -3,6 +3,8 @@
 export const MONO = 10;
 export const monoOf = c => c?.mono === 'off' || Number.isFinite(c?.mono) ? c.mono : MONO;
 // null — не наша команда; {} — лише показати; {mono} — змінити; {bad: 1} — число поза межами
+// користувач купує лише ордерами (25.12) — сповіщення про лоти з ринку вимкнено; true поверне їх
+export const LOTS = false;
 export function parseCfg(text) {
   const m = /^\/?(?:моно(?:хром)?|mono)(?:@\w+)?(?:[\s_:+]*(выкл|викл|off|[-−–]?\d{1,4}(?:[.,]\d+)?)\s*%?)?$/i.exec(String(text || '').trim()); if (!m) return null; if (!m[1]) return {};
   if (/^(выкл|викл|off)$/i.test(m[1])) return { mono: 'off' }; const v = parseFloat(m[1].replace(/[−–]/, '-').replace(',', '.')); return v >= -50 && v <= 100 ? { mono: v } : { bad: 1 };

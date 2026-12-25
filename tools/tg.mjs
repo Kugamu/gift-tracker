@@ -23,4 +23,4 @@ export async function tidy(token, chat, list, now = Date.now()) {
 export const night = (t = Date.now()) => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }).format(t) % 24 < 8;
 export const hush = t => night(t) ? { disable_notification: true } : {};
 // кнопки під полем вводу: кожна просто надсилає свій напис, його читає my.mjs
-export const KEYS = { keyboard: [[{ text: 'Коллекции' }, { text: 'Слежу' }], [{ text: 'Мои' }, { text: 'Баланс' }], [{ text: 'Цель' }, { text: 'Вход' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'купил и ссылка' };
+export const KEYS = { keyboard: [[{ text: 'Коллекции' }, { text: 'Ордера' }], [{ text: 'Мои' }, { text: 'Баланс' }], [{ text: 'Цель' }, { text: 'Вход' }]], resize_keyboard: true, is_persistent: true, input_field_placeholder: 'купил и ссылка' };

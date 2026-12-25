@@ -7,7 +7,7 @@ import { tgSend, tidy, hush } from './tg.mjs';
 import { worth, shortCard } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { nk, isBlack, heat, lotLink } from './black.mjs';
-import { monoOf, monoFit } from './cfg.mjs';
+import { LOTS, monoOf, monoFit } from './cfg.mjs';
 import { salesByModel, refAt, gain, LO, HI } from './deals-ref.mjs';
 
 const [, , DIR = 'd', OUT = 'd2'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true';
@@ -54,6 +54,7 @@ let turn = 0;
 // колекції, де багато моделей за 100–200 TON, — щокола; решта — по черзі, третина за коло: так удвічі менше запитів
 const queue = () => { const a = Object.values(T), big = a.filter(x => Object.keys(x.m).length >= 5), rest = a.filter(x => !big.includes(x)); turn++; return [...big, ...rest.filter((x, i) => i % 3 === turn % 3)]; };
 async function pass() {
+  if (!LOTS) { if (!DRY) { st.msgs = await tidy(BOT_TOKEN, CHAT_ID, st.msgs); save(); } return; }
   const hits = [], t0 = Date.now(); let lots = 0, bad = 0, fresh = 0;
   for (const { c, m } of queue()) {
     if (!DRY && left() < 45e3) break; // лишаємо час перевірити знайдене

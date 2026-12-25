@@ -2,6 +2,7 @@
 // GS_KEY (ключ Gift Satellite) — необовʼязково: без нього лише курс TON, з ним ще й дешеві лоти 50–500 TON.
 import fs from 'node:fs';
 import { tgSend, tidy, hush } from './tg.mjs';
+import { LOTS } from './cfg.mjs';
 import { card, worth, shortCard, f2 } from './card.mjs';
 import { lotInfo } from './lotinfo.mjs';
 import { maskRef } from './mask.mjs';
@@ -12,7 +13,7 @@ import { goldNames, goldLots, goldNew } from './gold.mjs';
 import { nk, isBlack, heat, blackRef, heatFactors, backtest, lotLink } from './black.mjs';
 
 const [, , DIR = 'd'] = process.argv;
-const { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env;
+const { BOT_TOKEN, CHAT_ID } = process.env, GS_KEY = LOTS || process.env.ALERT_TEST === 'true' ? process.env.GS_KEY : ''; // без лотів Satellite тут не потрібен
 if (!BOT_TOKEN || !CHAT_ID) { console.log('BOT_TOKEN/CHAT_ID не задані — сповіщення вимкнені'); process.exit(0); }
 
 const S = JSON.parse(fs.readFileSync(DIR + '/stats.json', 'utf8'));

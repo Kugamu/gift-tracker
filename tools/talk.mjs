@@ -8,6 +8,7 @@ import { sealApp, appData } from './own.mjs';
 import { tgSend, tidy, hush } from './tg.mjs';
 import { table, live } from './cols.mjs';
 import { warm } from './entry.mjs';
+import { plans } from './orders.mjs';
 import { satellite } from './sat.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
@@ -17,11 +18,11 @@ const run = promisify(execFile), git = async (a, cwd) => (await run('git', a, { 
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(DIR, { recursive: true });
 
 // стан, який не розшифрувався, не перезаписуємо: краще зупинитись, ніж стерти угоди
-const C = { DIR, token: BOT_TOKEN, chat: CHAT_ID, GS_KEY, gs: satellite(GS_KEY), st: {}, F: {}, T: null, M: null }, enc = read(OUT + '/my.enc');
+const C = { DIR, token: BOT_TOKEN, chat: CHAT_ID, GS_KEY, gs: satellite(GS_KEY), st: {}, B: {}, seen: {}, P: null, T: null, M: null }, enc = read(OUT + '/my.enc');
 if (enc) try { C.st = unseal(enc, BOT_TOKEN); } catch (e) { console.log('стан не розшифрувався — зупиняюсь'); process.exit(1); }
 if (read(OUT + '/cfg.json')) fs.copyFileSync(OUT + '/cfg.json', DIR + '/cfg.json');
 
-async function market() { try { await git(['fetch', '-q', '--depth=1', 'origin', 'data']); for (const f of ['market.json', 'hist.json']) { const b = await git(['show', 'FETCH_HEAD:' + f]); const j = JSON.parse(b); fs.writeFileSync(DIR + '/' + f, b); if (f === 'market.json') C.M = j; } C.T = table(DIR); warm(); return true; } catch (e) { console.log('дані ринку не оновились'); return false; } }
+async function market() { try { await git(['fetch', '-q', '--depth=1', 'origin', 'data']); for (const f of ['market.json', 'hist.json']) { const b = await git(['show', 'FETCH_HEAD:' + f]); const j = JSON.parse(b); fs.writeFileSync(DIR + '/' + f, b); if (f === 'market.json') C.M = j; } C.T = table(DIR, C.M); C.P = plans(C.M); warm(); return true; } catch (e) { console.log('дані ринку не оновились'); return false; } }
 const outdated = async () => { try { const h = String(await git(['ls-remote', 'origin', 'refs/heads/main'])).slice(0, 40); return !!GITHUB_SHA && h.length === 40 && h !== GITHUB_SHA; } catch (e) { return false; } };
 // зберігаємо у фоні, по одному разу; номер останнього повідомлення не рахуємо за зміну — його памʼятає й сам Telegram
 const snap = () => [JSON.stringify({ ...C.st, off: 0 }), C.st.ak ? JSON.stringify(appData(C.st)) : '', read(DIR + '/cfg.json', '')]; let was = '', job = null;
@@ -39,11 +40,11 @@ async function push() {
 const store = () => job ||= push().catch(() => console.log('стан не зберігся')).finally(() => { job = null; });
 const flush = async () => { while (job) await job; await store(); };
 let busy = 0; const go = async (m, o) => { busy++; try { await pass(C, m, o); } catch (e) { console.log('помилка проходу:', e.message); } busy--; store(); };
-const send = async v => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, parse_mode: 'HTML', ...v, ...hush() }); return r.ok ? r.json.result.message_id : 0; };
+const send = async v => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v, ...hush() }); return r.ok ? r.json.result.message_id : 0; };
 
 const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {}); if (wh.ok && wh.json.result?.url) { console.log('у бота є вебхук — не читаю'); process.exit(0); }
 for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
-console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, warm: C.gs, send, store, on: () => alive, busy: () => busy > 0 });
+console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, send, store, on: () => alive, busy: () => busy > 0 });
 let fresh = null, tick = 0, full = 0, retry = Date.now(), n = 0;
 const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query'] });
 while (Date.now() - T0 < RUN) {
