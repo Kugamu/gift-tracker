@@ -11,7 +11,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 export function table(DIR) {
   const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), G = byCol(D), H = loadHist(DIR), end = D.s.reduce((a, x) => Math.max(a, x[0]), 0), beg = Math.max(D.s.reduce((a, x) => Math.min(a, x[0]), end), end - 7 * DAY), T = {}, A = [];
   for (const [c, a] of Object.entries(G)) { const x = analyse(c, a, H, end, beg, null, null); if (!x) continue; const h = a.filter(z => z[0] > end - 360).map(z => z[1]); A.push(x); T[nk(c)] = { c, now: x.now, hi: x.now * HIGH, n: x.n, wk: x.wk, good: false, calm: h.length < 4 || q(h, .15) >= x.now * .98 }; }
-  for (const x of rank(A)) T[nk(x.c)].good = true; return T;
+  rank(A).forEach((x, i) => Object.assign(T[nk(x.c)], { good: true, i })); return T;
 }
 export const find = (T, s) => { const k = nk(s); if (k.length < 3) return null; if (T[k]) return k; return Object.keys(T).filter(x => x.includes(k)).sort((a, b) => a.length - b.length)[0] || null; };
 
@@ -56,7 +56,7 @@ export function signalMsg(x, k, s, st) {
 
 // ---- живе стеження ----
 // Флори всіх колекцій — раз на хвилину (по одному запиту на маркет), далі перевіряємо лише кандидатів і по колу ті, за якими стежимо: один запит на 3 секунди
-export async function live(C, { gs, send, store, on = () => true, step = 3000, busy = () => false }) {
+export async function live(C, { gs, send, store, warm = null, on = () => true, step = 3000, busy = () => false }) {
   const sleep = ms => new Promise(r => setTimeout(r, ms)), seen = {}; let at = 0, i = 0, Q = []; C.F ||= {};
   while (on()) {
     try {
@@ -68,6 +68,8 @@ export async function live(C, { gs, send, store, on = () => true, step = 3000, b
         for (const [k, x] of Object.entries(C.T)) for (const mk of ['portals', 'mrkt']) { const p = N[k]?.[mk], id = k + mk + p; if (!(p > 0) || p > x.now * (C.st.fol?.[k] ? HIGH : ALL) || !C.st.fol?.[k] && !(x.good && x.calm) || Date.now() - (seen[id] || 0) < 18e5) continue; seen[id] = Date.now(); Q.push([k, mk]); }
         Q = Q.slice(-20); for (const [id, t] of Object.entries(seen)) if (Date.now() - t > 36e5) delete seen[id];
       }
+      // найкращі ордери кандидатів тримаємо свіжими, щоб «Вход» і «Баланс» відповідали одразу
+      const G = Object.values(C.T).filter(x => x.good).sort((a, b) => a.i - b.i), W = [...new Set([...G.slice(0, 8), ...(C.st.free > 0 ? G.filter(x => x.hi <= C.st.free).slice(0, 6) : [])])].map(x => 'history/orders?collection=' + E(x.c)), old = warm && !Q.length && W.find(p => warm.age(p) > 2e5); if (old) { await warm(old); await sleep(step); continue; }
       let job = Q.shift(); if (!job) { const R = Object.keys(C.st.fol || {}).filter(k => C.T[k]).flatMap(k => [[k, 'portals'], [k, 'mrkt']]); if (R.length) job = R[i++ % R.length]; }
       if (job) await check(C, job[0], job[1], gs, send, store);
     } catch (e) { console.log('стеження: помилка', e.message); }

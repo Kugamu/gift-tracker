@@ -46,7 +46,7 @@ export function parseBal(t) { const m = /^\/?(?:баланс|balance|bal)(?:@\w+
 export async function balText(b, L, sellOf, lot) {
   if (!(b > 0)) return 'Напиши сумму, например «баланс 130».';
   const A = L.filter(x => x.hi <= b).map(x => ({ x, pr: sellOf(x) * (1 - FEE) - x.hi })).filter(z => z.pr >= 1).map(z => ({ ...z, k: Math.min(3, Math.floor(b / z.x.hi)) })).sort((a, c) => c.pr * c.k - a.pr * a.k).slice(0, 3);
-  if (!A.length) return `<b>На ${f(b)} TON</b>\n\nСейчас подходящего нет, лучше подождать.`; const o = [];
-  for (const { x, pr, k } of A) { const l = await lot(x.c), ok = l && l.p <= x.hi, u = ok && lotLink(l); o.push(`<b>${esc(x.c)}</b>\nКупи до <b>${f(x.hi)}</b>, продай ${x.o?.p > x.now ? `в ордер за <b>${f(x.o.p)}</b> (${MKN[String(x.o.mk).toLowerCase()] || esc(x.o.mk)})` : `за <b>${f(x.now)}</b>`}\nЗаработок: от <b>${f(pr)} TON</b>${k > 1 ? `, хватит на ${k} шт` : ''}\n${ok ? `Есть лот за <b>${u ? `<a href="${esc(u)}">${f(l.p)}</a>` : f(l.p)}</b>` : l ? `Сейчас самый дешёвый ${f(l.p)}, подожди лот дешевле` : 'Лоты проверить не удалось'}`); }
+  if (!A.length) return `<b>На ${f(b)} TON</b>\n\nСейчас подходящего нет, лучше подождать.`; const o = [], lots = await Promise.all(A.map(z => lot(z.x.c)));
+  for (const [i, { x, pr, k }] of A.entries()) { const l = lots[i], ok = l && l.p <= x.hi, u = ok && lotLink(l); o.push(`<b>${esc(x.c)}</b>\nКупи до <b>${f(x.hi)}</b>, продай ${x.o?.p > x.now ? `в ордер за <b>${f(x.o.p)}</b> (${MKN[String(x.o.mk).toLowerCase()] || esc(x.o.mk)})` : `за <b>${f(x.now)}</b>`}\nЗаработок: от <b>${f(pr)} TON</b>${k > 1 ? `, хватит на ${k} шт` : ''}\n${ok ? `Есть лот за <b>${u ? `<a href="${esc(u)}">${f(l.p)}</a>` : f(l.p)}</b>` : l ? `Сейчас самый дешёвый ${f(l.p)}, подожди лот дешевле` : 'Лоты проверить не удалось'}`); }
   return `<b>На ${f(b)} TON</b>\n\n${o.join('\n\n')}`;
 }

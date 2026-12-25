@@ -63,9 +63,12 @@ export function dayText(L, A, N) {
 }
 // «вход», «цена входа», /vhod — добірка; «вход Vintage Cigar» — одна колекція; null — не наша команда
 export function parseEntry(text) { const m = /^\/?(?:цена входа|ціна входу|вход|вхід|vhod|entry)(?:@\w+)?(?:[\s_:]+(.{1,40}))?$/i.exec(String(text || '').trim()); return m ? { q: (m[1] || '').trim() } : null; }
+// крипта й новини змінюються повільно: у постійному боті беремо їх з памʼяті до 10 хвилин
+const mem = {}, memo = (k, fn) => mem[k] && Date.now() - mem[k].t < 6e5 ? mem[k].v : (mem[k] = { t: Date.now(), v: fn().catch(e => { delete mem[k]; throw e; }) }).v;
+export const warm = () => Promise.all([memo('a', around), memo('n', () => news())]).catch(() => {});
 export async function answer(DIR, ask, gs) {
   const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), G = byCol(D), H = loadHist(DIR), end = last(D), beg = D.s.reduce((a, x) => Math.min(a, x[0]), end); addDays(H, G, end);
-  const [A, N] = await Promise.all([around(), news()]), one = c => analyse(c, G[c], H, end, Math.max(beg, end - 7 * DAY), A.P[nk(c)], A.T);
+  const [A, N] = await Promise.all([memo('a', around), memo('n', () => news())]), one = c => analyse(c, G[c], H, end, Math.max(beg, end - 7 * DAY), A.P[nk(c)], A.T);
   if (ask) { const k = nk(ask), n = Object.keys(G), hit = n.find(c => nk(c) === k) || (k.length > 2 && n.filter(c => nk(c).includes(k)).sort((a, b) => a.length - b.length)[0]); if (!hit) return `Не нашёл «${esc(ask)}». Напиши название как на маркете, например «вход Vintage Cigar». Есть коллекции от 20 до 1000 TON.`; const x = one(hit); if (!x) return `<b>${esc(hit)}</b>\nЗа сутки слишком мало продаж, цену входа считать не из чего.`; x.o = await bestOrder(gs, hit); return cardText(x, A, N); }
   const L = rank(Object.keys(G).map(one).filter(Boolean)).slice(0, 8); const until = Date.now() + 80e3; for (const x of L) x.o = await bestOrder(gs, x.c, until);
   return dayText(L.sort((a, b) => (b.o ? sellOf(b) * (1 - FEE) / b.hi : 0) - (a.o ? sellOf(a) * (1 - FEE) / a.hi : 0)).slice(0, 3), A, N); // спершу ті, де дорожче викуплять зараз
@@ -75,7 +78,7 @@ export async function answer(DIR, ask, gs) {
 export async function balance(DIR, b, gs) {
   const D = JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')), G = byCol(D), H = loadHist(DIR), end = last(D), beg = D.s.reduce((a, x) => Math.min(a, x[0]), end);
   const L = b > 0 ? rank(Object.keys(G).map(c => analyse(c, G[c], H, end, Math.max(beg, end - 7 * DAY), null, null)).filter(x => x && x.hi <= b)).slice(0, 6) : [], until = Date.now() + 45e3; for (const x of L) x.o = await bestOrder(gs, x.c, until);
-  return balText(b, L, sellOf, async c => { const a = []; for (const mk of ['portals', 'mrkt']) { const r = await gs('search/' + mk + '/' + encodeURIComponent(c)); if (!Array.isArray(r)) return null; a.push(...r.map(x => ({ ...x, market: x.market || mk, p: +x.normalizedPrice })).filter(x => x.p > 0)); } return a.sort((x, y) => x.p - y.p)[0] || null; });
+  return balText(b, L, sellOf, async c => { const a = [], R = await Promise.all(['portals', 'mrkt'].map(async mk => [mk, await gs('search/' + mk + '/' + encodeURIComponent(c))])); for (const [mk, r] of R) { if (!Array.isArray(r)) return null; a.push(...r.map(x => ({ ...x, market: x.market || mk, p: +x.normalizedPrice })).filter(x => x.p > 0)); } return a.sort((x, y) => x.p - y.p)[0] || null; });
 }
 async function run() {
   const DIR = process.argv[2] || 'd', { BOT_TOKEN, CHAT_ID, GS_KEY } = process.env, DRY = process.env.DRY === 'true', H = loadHist(DIR);
