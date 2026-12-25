@@ -49,7 +49,6 @@ export async function live(C, { gs, send, store, on = () => true, step = 3000, b
       const now = Date.now(), o = (C.st.o || []).find(x => now - (C.seen[x.id] || 0) > 6e4);
       if (o) { o.id ||= oid(); const r = await gs(pathOf(o)); if (Array.isArray(r)) await mine(C, o, r, send, store); C.seen[o.id] = now; }
       else { const fol = Object.keys(C.st.fol || {}).flatMap(k => [k, k + '-b', k + '-o']).filter(k => C.P[k]), Q = [...new Set([...fol, ...watchable(C.P)])]; if (Q.length) { const k = Q[i++ % Q.length]; await look(C, k, gs, send, store); if (i % Q.length === 0) C.full = true; } }
-      await daily(C, send, store);
     } catch (e) { console.log('стеження: помилка', e.message); }
     await sleep(step);
   }
@@ -57,6 +56,7 @@ export async function live(C, { gs, send, store, on = () => true, step = 3000, b
 export async function look(C, k, gs, send, store, now = Date.now()) {
   const p = C.P[k], r = p && await gs(pathOf(p)); if (!Array.isArray(r)) return false;
   const B = C.B[k] = {}; for (const mk of ['mrkt', 'portals']) B[mk] = Math.max(0, ...r.filter(z => rival(z, { mk, b: p.b })).map(z => +z.normalizedPrice || 0));
+  return false; // 25.12: сигналів без запиту користувач не хоче — ордери лише по кнопці
   const s = best(p, B), st = C.st, fol = !!st.fol?.[k.replace(/-[bo]$/, '')]; if (!s || (st.o || []).some(o => nk(o.c) === nk(p.c) && nk(o.b) === nk(p.b) && !o.m)) return false;
   if (!fol && st.free >= 40 && s.p > st.free) return false;
   // не засмічуємо чат: про одне місце — раз на 8 годин (за чим стежиш — на 2), решти сигналів не більше 8 на добу
@@ -70,9 +70,4 @@ export async function mine(C, o, r, send, store, now = Date.now(), fill = findFi
   const L = await fill(o, (o.sn || now) - 18e4); if (!L) return; const st = C.st; let text = `Ордер <b>${esc(nameOf(o))}</b> за ${o.p} больше не стоит.\nЕсли он сработал, пришли ссылку на подарок.`, kb = null;
   if (L.length === 1 && !(st.g || []).some(g => nk(g.slug) === nk(L[0].slug))) { const t = await own(st, { k: 'buy', slug: L[0].slug, p: o.p, t: now }); if (!t) return; if (/^Записал/.test(t)) { const v = C.gs ? await dress(C.gs, st, L[0].slug, t) : t; text = `<b>Ордер сработал</b>\n\n${v.text || t}`; kb = [...(v.reply_markup?.inline_keyboard || []), [{ text: 'Это не мой', callback_data: 'd:' + L[0].slug }]]; } }
   st.o = st.o.filter(x => x !== o); await send({ text, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}) }); store(); console.log('мій ордер: зник');
-}
-// раз на день після 10:00 за Києвом — які ордери поставити
-async function daily(C, send, store) {
-  const k = o => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = k({}); if (!C.full || C.st.od === day || +k({ hour: '2-digit', hour12: false }) < 10) return;
-  C.st.od = day; const v = listMsg(C.P, C.B, C.st.free >= 40 ? C.st.free : 0); if (v.reply_markup) await send(v); store();
 }
