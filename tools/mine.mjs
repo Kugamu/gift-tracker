@@ -5,7 +5,7 @@ import { refAt } from './deals-ref.mjs';
 const DAY = 1440, FEE = .02, E = encodeURIComponent, med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), sg = v => (Math.round(v * 10) > 0 ? '+' : '') + f(v);
 const days = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'), MKN = { mrkt: 'MRKT', portals: 'Portals' };
-export const slugOf = g => { const m = String(g.n).match(/#\s*(\d+)/); return m ? g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + m[1] : ''; };
+export const slugOf = g => { if (g.slug) return g.slug; const m = String(g.n).match(/#\s*(\d+)/); return m ? g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + m[1] : ''; };
 // продажі такого самого: колекція + модель, на чорному — ще й фон. Звичайна ціна і скільки купують за добу
 export function usual(D, g) {
   const end = D.s.reduce((a, x) => Math.max(a, x[0]), 0), c = nk(g.c), m = nk(g.m || ''), blk = isBlack(g.bd || g.b || ''), b = nk(g.bd || g.b || ''); if (!m) return null;
@@ -26,7 +26,7 @@ const line = (g, a) => `<b>${esc(g.n)}</b>\n` + (a.k === 'none' ? 'Мало пр
   : `Пока подожди: сейчас за ${f(a.p)} выйдет ${sg(a.net)} TON`);
 const RANK = { order: 0, sell: 1, stuck: 2, wait: 3, none: 4 };
 // all — показати всі (команда «мои»); інакше лише ті, з якими треба щось зробити
-export function mineText(L, all) { const S = L.filter(x => all || RANK[x.a.k] < 3).sort((x, y) => RANK[x.a.k] - RANK[y.a.k] || y.a.net - x.a.net); return S.length ? '<b>Твои подарки</b>\n\n' + S.slice(0, 15).map(x => line(x.g, x.a)).join('\n\n') : all ? 'Не вижу твоих подарков. В приложении нажми «Скопировать для бота» и пришли сюда.' : null; }
+export function mineText(L, all) { const S = L.filter(x => all || RANK[x.a.k] < 3).sort((x, y) => RANK[x.a.k] - RANK[y.a.k] || y.a.net - x.a.net); return S.length ? '<b>Твои подарки</b>\n\n' + S.slice(0, 15).map(x => line(x.g, x.a)).join('\n\n') : all ? 'Не вижу твоих подарков. Пришли «купил» и ссылку на подарок.' : null; }
 const near = (mk, r) => (Array.isArray(r) ? r : []).map(x => ({ ...x, market: x.market || mk, p: +x.normalizedPrice })).filter(x => x.p > 0);
 export async function checkMine(gs, D, G, api, now = Date.now(), late = () => false) {
   const L = [], memo = {}; for (const g of G) {
