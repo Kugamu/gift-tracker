@@ -44,15 +44,17 @@ const nameOf = g => g.c + ' #' + g.no, same = (g, slug) => (g.slug ? keyOf(g.slu
 const HELP = 'Не вижу подарка. Напиши так:\nкупил https://t.me/nft/DeskCalendar-11';
 function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
   return `Продано: <b>${esc(g.n)}</b>, ${f(s.p)} TON, <b>${sg(r.net - r.buy)}</b>${us(usd(r))}`; }
+// наскільки ціна поста відрізняється від моєї; MRKT інколи показує її разом із 2% покупця
+const off = (x, buy) => Math.min(Math.abs(x.p / buy - 1), x.mk === 'mrkt' ? Math.abs(x.p / 1.02 / buy - 1) : 1);
 // відповідь на одну команду; undefined — канали не відповіли, спробуємо наступного разу
 export async function doOwn(st, a, now = Date.now(), page = getPage) {
   st.g ||= []; if (!a.slug) return HELP; const have = st.g.find(g => same(g, a.slug));
   if (a.k === 'del') { if (!have) return 'Такого подарка в списке нет.'; st.g = st.g.filter(g => g !== have); if (have.id) st.del = [...(st.del || []), have.id].slice(-50); return `Убрал: <b>${esc(have.n)}</b>`; }
   if (a.k === 'sell') { if (!have) return 'Такого подарка в списке нет. Сначала добавь его: «купил» и ссылка.'; if (a.p) return close(st, have, { p: a.p, t: now, own: true }, now); const s = await sales(have.c, (have.slug || have.n).match(/(\d+)$/)[1], page); if (!s) return undefined; const z = have.bt && s.filter(x => x.t > have.bt).at(-1); return z ? close(st, have, z, now) : 'Продажу в каналах не нашёл. Напиши с ценой, которую получил:\nпродал ' + `https://t.me/nft/${esc(a.slug)} 60`; }
   const G = await gift(a.slug, page); if (G === undefined) return undefined; if (!G) return HELP; const L = await sales(G.c, G.no, page); if (!L) return undefined; const z = L[0], mt = a.t || now;
-  const near = a.p && L.find(x => Math.abs(x.p / a.p - 1) < .03 && Math.abs(x.t - mt) < 3 * DAY), s = near || (a.p ? null : z);
+  const near = a.p && L.filter(x => off(x, a.p) < .03 && Math.abs(x.t - mt) < 3 * DAY).sort((x, y) => off(x, a.p) - off(y, a.p))[0], s = near || (a.p ? null : z);
   if (!s && !a.p) return `Не нашёл покупку <b>${esc(nameOf(G))}</b>. Пришли с ценой:\nкупил https://t.me/nft/${esc(a.slug)} 52`;
-  const g = { id: have?.id || newId(), n: nameOf(G), c: G.c, slug: a.slug, m: G.m, bd: G.bd, b: /^(onyx )?black$/i.test(G.bd) ? G.bd : '', buy: a.p || s.p, t: 0, bt: s ? s.t : mt, d: s ? s.t : mt, at: mt, mt, src: 1, ask: a.p ? 1 : 0 };
+  const g = { id: have?.id || newId(), n: nameOf(G), c: G.c, slug: a.slug, m: G.m, bd: G.bd, b: /^(onyx )?black$/i.test(G.bd) ? G.bd : '', buy: a.p || s.p, t: 0, bt: s ? s.t : mt, d: s ? s.t : mt, at: mt, mt, src: 1, ask: a.p ? 1 : 0, ...(near ? { pd: off(near, a.p) } : {}) };
   st.g = [...st.g.filter(x => x !== have), g].slice(-40); const old = s && mt - s.t > DAY;
   return `Записал: <b>${esc(g.n)}</b>, ${f(g.buy)} TON${old ? ', куплен ' + span(mt - s.t) + ' назад' : ''}`; // давню покупку позначаємо: ціна могла бути ще попереднього власника
 }
@@ -63,8 +65,10 @@ export async function watch(st, now = Date.now(), page = getPage, late = () => f
     if (late()) break; const s = await sales(g.c, (g.slug || g.n).match(/(\d+)\s*$/)[1], page); if (!s) continue;
     // подарунок зі списку застосунку: своєї покупки ще не знаємо — шукаємо за ціною, інакше рахуємо від кінця наступного дня
     if (!g.bt) { const b = s.find(x => Math.abs(x.p / g.buy - 1) < .03 && (!g.d || Math.abs(x.t - g.d) < 2.5 * DAY)); g.bt = b ? b.t : g.d ? g.d + 1.5 * DAY : now; }
+    // до 25.12 продаж майже за ціну покупки міг зійти за запізнілий пост про саму покупку — повертаємо справжню дату покупки
+    if (g.fix && g.ask && g.pd === undefined) { const c = s.find(x => x.t === g.bt), b = s.filter(x => x.t < g.bt && x.t <= g.mt + SOON && g.mt - x.t < 3 * DAY && off(x, g.buy) < .03).sort((x, y) => off(x, g.buy) - off(y, g.buy))[0]; if (c && b && off(b, g.buy) <= off(c, g.buy)) { g.bt = g.d = b.t; g.pd = off(b, g.buy); } }
     const z = s.filter(x => x.t > g.bt).at(-1); if (!z) continue;
-    if (g.src && !g.fix && g.mt - g.bt > SOON && Math.abs(z.t - g.mt) < SOON || g.ask && !g.fix && Math.abs(z.p / g.buy - 1) < .03 && z.t - g.mt < SOON) { const was = g.buy; g.fix = 1; g.bt = g.d = z.t; if (!g.ask) { g.buy = z.p; out.push(`Исправил: <b>${esc(g.n)}</b>, ${f(z.p)} TON вместо ${f(was)}`); } continue; } // пост про мою ж покупку вийшов пізніше за повідомлення
+    if (g.src && !g.fix && g.mt - g.bt > SOON && z.t - g.mt < SOON / 3 || g.ask && !g.fix && off(z, g.buy) < .03 && off(z, g.buy) + .002 < (g.pd ?? 1) && z.t - g.mt < SOON) { const was = g.buy; g.fix = 1; g.bt = g.d = z.t; if (!g.ask) { g.buy = z.p; out.push(`Исправил: <b>${esc(g.n)}</b>, ${f(z.p)} TON вместо ${f(was)}`); } continue; } // пост про мою ж покупку вийшов пізніше за повідомлення
     out.push(close(st, g, z, now));
   } return out;
 }

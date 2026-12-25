@@ -45,7 +45,7 @@ const send = async v => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { cha
 const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {}); if (wh.ok && wh.json.result?.url) { console.log('у бота є вебхук — не читаю'); process.exit(0); }
 for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
 console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, send, store, on: () => alive, busy: () => busy > 0 });
-let fresh = null, tick = 0, full = 0, retry = Date.now(), n = 0;
+let fresh = null, tick = 0, full = 0, retry = Date.now(), sold = Date.now(), n = 0;
 const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query'] });
 while (Date.now() - T0 < RUN) {
   // раз на 5 хвилин: свіжі ціни, ордери, продажі; раз на 15 — флори й поради. Чат слухаємо й тоді: нове повідомлення перериває перевірку
@@ -53,6 +53,7 @@ while (Date.now() - T0 < RUN) {
   if (due && tick) { if (await outdated()) { console.log('є нова версія — передаю зміну'); break; } fresh = market(); }
   C.hurry = false; const wait = poll().then(u => { if (u.json?.result?.length) C.hurry = true; return u; });
   if (due) { await fresh; C.st.msgs = await tidy(BOT_TOKEN, CHAT_ID, C.st.msgs); const f = Date.now() - full > 9e5; await go([], { tick: true, full: f }); const again = C.hurry ? 24e4 : 0; tick = Date.now() - again; if (f) full = C.hurry ? 0 : Date.now(); retry = Date.now(); }
+  else if (C.st.g?.length && Date.now() - sold > 9e4) { sold = Date.now(); await go([], { quick: true }); } // чи не продалося щось моє
   else if (C.st.todo?.length && Date.now() - retry > 6e4) { retry = Date.now(); await go([]); } // канал не відповів — пробуємо ще
   const u = await wait;
   if (!u.ok) { console.log('getUpdates', u.status); if (u.status === 401) process.exit(1); await sleep(5000); continue; }
