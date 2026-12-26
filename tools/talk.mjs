@@ -11,6 +11,7 @@ import { warm } from './entry.mjs';
 import { plans } from './orders.mjs';
 import { satellite } from './sat.mjs';
 import { launch, apply } from './launch.mjs';
+import { upgrades } from './upg.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
@@ -51,6 +52,8 @@ console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, s
 // новинка: перший день торгів, раз на хвилину (launch.mjs)
 const edit = async (id, v) => { const r = await tgSend(BOT_TOKEN, 'editMessageText', { chat_id: CHAT_ID, message_id: id, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v }); return r.ok || r.status === 400; }, del = id => tgSend(BOT_TOKEN, 'deleteMessage', { chat_id: CHAT_ID, message_id: id }); // 400 — повідомлення вже видалили або воно таке саме
 if (GS_KEY) launch(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('новинка: зупинилась', e.message));
+// щойно покращені на чорному: кому написати й скільки запропонувати (upg.mjs)
+if (GS_KEY) upgrades(C, { gs: C.gs, send, del, store, on: () => alive }).catch(e => console.log('улучшення: зупинилось', e.message));
 let fresh = null, tick = 0, full = 0, retry = Date.now(), n = 0;
 const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query'] });
 while (Date.now() - T0 < RUN) {

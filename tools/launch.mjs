@@ -30,7 +30,7 @@ export function hot(w, b, now) {
 // дорогі моделі: на звичайному фоні за 6 годин продали від 4 разів і хоча б на 30% дорожче за найдешевші.
 // На старті масок ордери саме на такі моделі були надто ризиковані (від −45%), а от чорні з такою моделлю йшли по 160–1000 замість звичайних 140: у 14 випадках із 18 хоча б удвічі дорожче
 export function models(w, now) { const reg = w.s?.filter(x => !x[3]).map(x => x[2]) || [], fl = reg.length >= 5 ? q(reg, .1) : 0; if (!fl) return []; return Object.entries(w.m || {}).map(([m, L]) => { const a = L.filter(x => x[0] * 6e4 > Math.max(now - 6 * H, NEW.min)).map(x => x[1]); return { m, n: a.length, y: a.length >= 4 ? q(a, .25) : 0 }; }).filter(x => x.y >= fl * 1.3).sort((a, b) => b.y - a.y); }
-const rare = (w, m, now) => { const x = models(w, now).find(z => nk(z.m) === nk(m)); return x || (NEW.top.some(z => nk(z) === nk(m)) ? { m, top: true } : null); };
+export const rare = (w, m, now) => { const x = models(w, now).find(z => nk(z.m) === nk(m)); return x || (NEW.top.some(z => nk(z) === nk(m)) ? { m, top: true } : null); };
 // рядок до картки покупки: модель дорога, тож ціна «як у всіх» для неї замала
 export function hint(st, g, now = Date.now()) { const w = st.nw; if (!w?.t0 || nk(w.c) !== nk(g.c) || !g.m || over(now)) return ''; const x = rare(w, g.m, now), blk = Object.values(BD).some(z => nk(z) === nk(g.bd || g.b)); return x ? `\n\n<b>Модель ${esc(g.m)} дорогая</b>${x.top ? ', легендарная из крафта' : blk ? '' : `: такие продают от ${f(x.y)}`}\n` + (blk ? 'На чёрном такие у масок стоили обычно вдвое дороже и больше. По общей цене не отдавай' : 'По общему флору не отдавай') : ''; }
 export const over = now => now > NEW.till;
