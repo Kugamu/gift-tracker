@@ -13,7 +13,7 @@ export { rival };
 import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile, weekText } from './own.mjs';
 import { parseCols, find, listView, cardView, cardTops, mineView, follow } from './cols.mjs';
 import { parseCrypto, cryptoView } from './crypto.mjs';
-import { parseUp, listUp, another, toggle } from './upg.mjs';
+import { parseUp, listUp, another, toggle, setUp } from './upg.mjs';
 import { parseMine, parseBal, checkMine, mineText, sure } from './mine.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
@@ -53,7 +53,7 @@ export function giftMsg(g, p, now) {
 }
 
 const HINT = 'Не понял. Нажми кнопку внизу, напиши название коллекции или пришли ссылку на подарок.';
-const HELLO = '<b>Что умею</b>\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: твои ордера, напишу, если перебьют или сработает\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: кому написать, если улучшили на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
+const HELLO = '<b>Что умею</b>\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: твои ордера, напишу, если перебьют или сработает\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: выбери коллекции, напишу, когда там улучшат на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
 // «подобрать ордер», «ордера 150», «бюджет 150»: 0 — спитати бюджет, null — не наша команда
 export function parseBudget(t) { const m = /^\/?(?:подобрать(?:\s+ордера?)?|підібрати(?:\s+ордер)?|бюджет|pick)(?:\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(t) || /^\/?(?:ордера|ордери|вход|вхід)\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?)(?:\s*(?:ton|тон))?$/i.exec(t); return m ? parseFloat((m[1] || '0').replace(',', '.')) : /^\/?(?:вход|вхід|vhod|entry)$/i.test(t) ? 0 : null; }
 // один прохід. C = { DIR, token, chat, GS_KEY, st, dirty }; msgs — нові повідомлення; tick — чергова перевірка ордерів і продажів, full — ще й флорів та денних порад
@@ -92,7 +92,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   if (msgs.length) {
     let got = null, set = null, cap = null; const asks = [], views = [];
     for (const x of msgs) {
-      st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
+      st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const wa = x.message?.web_app_data?.data; if (wa && String(x.message.chat?.id) === String(chat)) { const v = setUp(st, wa); if (v) { save(); views.push(v); } continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
       const up = parseUp(t); if (up) { if (up !== 'l') { toggle(st, up === 'on'); save(); } views.push(await listUp(C, z => C.gs(z))); continue; }
       const cr = parseCrypto(t); if (cr) { views.push(await cryptoView(cr, DIR)); continue; }
       const bare = /^\d{1,5}(?:[.,]\d+)?(?:\s*(?:ton|тон))?$/i.test(t.trim()), g = bare && Date.now() - (st.bud || 0) < 6e5 ? parseFloat(t.replace(',', '.')) : parseBudget(t.trim()); if (g != null) { cap = g; st.bud = g > 0 ? 0 : Date.now(); continue; } // число після «какой бюджет» — це бюджет, а не баланс
@@ -123,7 +123,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (st.askGoal) { st.out.push(goalText(st, sure(M))); st.askGoal = 0; }
     if (tick || had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await (typeof st.out[0] === 'string' ? say(st.out[0]) : show(st.out[0]))) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(token, 'sendMessage', { chat_id: chat, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
-    if (st.kb !== 7 && await say('<b>Новое: улучшения на чёрном</b>\nКогда кто-то улучшит подарок на чёрный фон, пришлю цену и готовый текст для владельца. Creamy Bowl начну 27.12 после 12:28, когда станет видна цена.\n\nНезнакомым не плати вперёд. Список и выключатель под кнопкой «Улучшения».', true)) { st.kb = 7; save(); } }
+    if (st.kb !== 8 && await say('<b>Алерты об улучшениях стали короче</b>\nПрибыль от 5 TON. Коллекции выбирай кнопкой «Улучшения», сейчас слежу за всеми.\n\nКак купить: скопируй сообщение, открой подарок, нажми на владельца. Вперёд незнакомым не плати.', true)) { st.kb = 8; save(); } }
   if (tick) try { const n = settle(st, market()); if (n) console.log('поради: перевірено', n); if (Date.now() - (st.rq || 0) > 6 * 36e5) { const L = quiet(P, B); if (L.length) { record(st, L); st.rq = Date.now(); } } } catch (e) { console.log('поради: помилка'); }
   // підсумок тижня: у неділю з 20:00 за Києвом, один раз
   if (tick) { const K = o => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = K({}); if (K({ weekday: 'short' }) === 'Sun' && +K({ hour: '2-digit', hour12: false }) >= 20 && st.wk !== day) { let M = null; try { M = market(); } catch (e) {} const t = weekText(st, sure(M)); if (!t || await say(t)) { st.wk = day; save(); if (t) console.log('підсумок тижня: надіслано'); } } }
