@@ -1,6 +1,7 @@
 // Картка після покупки: наскільки вона вдала, флори обох маркетів і ціна під флор, яку можна скопіювати дотиком.
 // На MRKT 2% зверху платить покупець: флор 196 він бачить уже з комісією, тож вписувати треба 196/1,02. На Portals 2% знімають із продавця.
 import { nk, isBlack } from './black.mjs';
+import { hint } from './launch.mjs';
 import { net, span, rate } from './own.mjs';
 const E = encodeURIComponent, MKN = { mrkt: 'MRKT', portals: 'Portals' }, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const f = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU').replace('-', '−'), f1 = v => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), down = v => Math.floor(v * 100 + 1e-6) / 100;
@@ -32,4 +33,4 @@ export async function buyCard(gs, g, name = g.c, P = null) {
     reply_markup: { inline_keyboard: [L.map(x => ({ text: `${MKN[x.mk]} ${x.ask.toFixed(2)}`, copy_text: { text: x.ask.toFixed(2) } })), ...(w ? [[{ text: `Подождать: ${w.ask.toFixed(2)}`, copy_text: { text: w.ask.toFixed(2) } }]] : [])] } };
 }
 // відповідь бота на «купил»: картка, а якщо маркети мовчать — звичайний рядок
-export async function dress(gs, st, slug, text, P) { if (!/^(Записал|Исправил)/.test(text)) return text; const g = (st.g || []).find(x => nk(x.slug) === nk(slug)); return g && await buyCard(gs, g, g.c, P).catch(() => null) || text; }
+export async function dress(gs, st, slug, text, P) { if (!/^(Записал|Исправил)/.test(text)) return text; const g = (st.g || []).find(x => nk(x.slug) === nk(slug)); const v = g && await buyCard(gs, g, g.c, P).catch(() => null) || text, h = g ? hint(st, g) : ''; return !h ? v : v.text ? { ...v, text: v.text + h } : v + h; }

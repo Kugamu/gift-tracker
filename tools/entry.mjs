@@ -12,6 +12,10 @@ const js = u => fetch(u, { signal: AbortSignal.timeout(20000) }).then(r => r.ok 
 
 // ---- історія ----
 export function loadHist(DIR) { try { const h = JSON.parse(fs.readFileSync(DIR + '/hist.json', 'utf8')); if (h?.d) return h; } catch (e) {} return JSON.parse(fs.readFileSync(new URL('../hist-seed.json', import.meta.url), 'utf8')); }
+// з 23.12.2026 історія рахується з продажів від 20 TON, а не з флорів: у дешевших колекцій ціна тоді «підстрибнула» у 1,3–2,7 раза, у дорожчих збіглась (±1%).
+// Тож порівнювати дні по різні боки від цієї дати можна лише для тих, хто вже коштував від 20 TON
+const SW = Date.UTC(2026, 11, 22) / 864e5;
+export const steady = (h, from) => from > SW || (h?.[SW] ?? h?.[SW - 1] ?? 0) >= 20;
 export const byCol = D => { const o = {}; for (const x of D.s) if (!isBlack(D.bds[x[5]])) (o[D.cols[x[2]]] ||= []).push([x[0], x[4]]); for (const a of Object.values(o)) a.sort((x, y) => x[0] - y[0]); return o; };
 // дописуємо закінчені дні, яких ще немає; дешевші за 21 TON пропускаємо: у даних є лише продажі від 20 TON
 export function addDays(H, G, end) { const today = Math.floor(end / DAY); let n = 0; for (const [c, a] of Object.entries(G)) for (let d = today - 6; d < today; d++) { if (H.d[c]?.[d]) continue; const w = W(a, d * DAY - 1, (d + 1) * DAY - 1); if (w.length < 8) continue; const p = q(w, .2); if (p < 21) continue; (H.d[c] ||= {})[d] = +p.toFixed(2); n++; } return n; }
@@ -21,7 +25,7 @@ const at = (h, d) => { for (const k of [0, -1, 1, -2, 2]) if (h?.[d + k]) return
 // як відпрацював би ордер на 3% нижче дешевого краю за останній тиждень: купівля за добу, продаж за дві доби за нижньою чвертю цін
 export function tryOut(a, end, beg) { const r = { n: 0, fill: 0, plus: 0, g: [] }; for (let t = beg + DAY; t <= end - 3 * DAY; t += 180) { const b = W(a, t - DAY, t); if (b.length < 10) continue; r.n++; const X = q(b, .15) * (1 - HIGH), hit = a.find(z => z[0] > t && z[0] <= t + DAY && z[1] <= X); if (!hit) continue; const s = W(a, hit[0] + 30, hit[0] + 2 * DAY); if (s.length < 5) { r.n--; continue; } r.fill++; const g = (q(s, .25) * (1 - FEE) / X - 1) * 100; r.g.push(g); if (g > 0) r.plus++; } r.med = r.g.length ? q(r.g, .5) : null; return r; }
 export function analyse(c, a, H, end, beg, P, T) {
-  const d1 = W(a, end - DAY, end); if (d1.length < 10) return null; const now = q(d1, .15), day = Math.floor(end / DAY), h = H.d[c] || {}, old = at(h, day - 50), wk = q(W(a, beg, beg + DAY), .15), all = Object.entries(h).map(([d, p]) => [+d, p]);
+  const d1 = W(a, end - DAY, end); if (d1.length < 10) return null; const now = q(d1, .15), day = Math.floor(end / DAY), h = H.d[c] || {}, old = steady(h, day - 50) ? at(h, day - 50) : null, wk = q(W(a, beg, beg + DAY), .15), all = Object.entries(h).map(([d, p]) => [+d, p]);
   const lo = now * (1 - LOW), hi = now * (1 - HIGH), t = T && T[day - 50] && T.now ? T.now / T[day - 50] : null, mx = all.length ? Math.max(now, ...all.map(x => x[1])) : null, mn = all.length ? Math.min(now, ...all.map(x => x[1])) : null;
   return { c, now, n: d1.length, lo, hi, wk: wk ? (now / wk - 1) * 100 : null, d50: old ? (now / old - 1) * 100 : null, u50: old && t ? (now / old * t - 1) * 100 : null, mn, mx, days: all.length ? day - Math.min(...all.map(x => x[0])) : 0, sup: P?.sup, list: P?.list, cap: P?.sup && T?.now ? now * P.sup * T.now : null, r: tryOut(a, end, beg) };
 }
