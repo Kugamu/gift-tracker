@@ -5,7 +5,6 @@
 // просадка 39% проти 68% і 32% проти 56%. Але у плюс саме правило вийшло лише у 6 і 4 монет: це захист від падіння, а не спосіб заробити. Те саме дали середні за 20 і 100 днів.
 // «Брати найсильніші монети» не працює: топ-3 за тиждень чи місяць був не кращий за всі разом. Показуємо стан правила, а не пораду купувати.
 import { loadHist, steady } from './entry.mjs';
-import { span } from './own.mjs';
 export const COINS = [['TON', 'TONUSD', /^(?:ton|тон|toncoin|тонкоин)$/i], ['BTC', 'XBTUSD', /^(?:btc|биткоин|біткоїн|биток|биткоїн|bitcoin)$/i], ['ETH', 'ETHUSD', /^(?:eth|эфир|ефір|ethereum)$/i], ['SOL', 'SOLUSD', /^(?:sol|солана|solana)$/i], ['BNB', 'BNBUSD', /^(?:bnb|бнб)$/i], ['XRP', 'XRPUSD', /^(?:xrp|рипл|ріпл)$/i],
   ['DOGE', 'DOGEUSD', /^(?:doge|доги|доге)$/i], ['ADA', 'ADAUSD', /^(?:ada|кардано)$/i], ['TRX', 'TRXUSD', /^(?:trx|трон|tron)$/i], ['LINK', 'LINKUSD', /^chainlink$/i], ['AVAX', 'AVAXUSD', /^avax$/i], ['LTC', 'LTCUSD', /^(?:ltc|лайткоин|лайткоїн)$/i], ['SUI', 'SUIUSD', /^sui$/i], ['DOT', 'DOTUSD', /^dot$/i], ['XLM', 'XLMUSD', /^xlm$/i]];
 const DAY = 864e5, MAIN = 4, TOP = 6, MA = 50, av = a => a.reduce((x, y) => x + y, 0) / a.length, q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; };
@@ -28,7 +27,13 @@ export function look(name, raw) {
   return { name, now, d1: back(1), d7: back(7), d30: back(30), day: f(1), week: f(7), ma: (now / ma - 1) * 100, tr: trend(a) };
 }
 // ціни подарунків від 20 TON за місяць у TON і в доларах: середина по колекціях, де історія цін порівнянна (steady)
-export function gifts(DIR, ton) { try { const H = Object.values(loadHist(DIR).d), days = [...new Set(H.flatMap(h => Object.keys(h).map(Number)))].sort((x, y) => x - y), e = days.at(-1), b = days.filter(d => d <= e - 30).at(-1); if (!b || e - b > 40) return null; const R = H.filter(h => steady(h, b)).map(h => (h[e] ?? h[e - 1]) / h[b]).filter(x => x > 0 && x < 5), T = new Map(ton.map(x => [Math.floor(x[0] / 86400), +x[4]])), t = T.get(e) / T.get(b); return R.length >= 20 && t > 0 ? { ton: (q(R, .5) - 1) * 100, usd: (q(R, .5) * t - 1) * 100, rate: (t - 1) * 100 } : null; } catch (e) { return null; } }
+// обидва кінці місяця беремо серединою за 5 днів: за один день число стрибало на 5–6%
+export function gifts(DIR, ton) {
+  try {
+    const H = Object.values(loadHist(DIR).d), T = Object.fromEntries(ton.map(x => [Math.floor(x[0] / 86400), +x[4]])), e = Math.max(...H.flatMap(h => Object.keys(h).map(Number))), b = e - 30, mid = (h, d) => { const z = [-2, -1, 0, 1, 2].map(k => h[d + k]).filter(v => v > 0); return z.length ? z.length > 1 ? q(z, .5) : z[0] : 0; }, avg = d => { const z = [-2, -1, 0, 1, 2].map(k => T[d + k]).filter(v => v > 0); return z.length ? av(z) : 0; };
+    const R = H.filter(h => steady(h, b)).map(h => mid(h, e) / (mid(h, b) || NaN)).filter(x => x > 0 && x < 5), t = avg(e) / avg(b); return R.length >= 15 && t > 0 && t < 99 ? { ton: (q(R, .5) - 1) * 100, usd: (q(R, .5) * t - 1) * 100, rate: (t - 1) * 100 } : null;
+  } catch (e) { return null; }
+}
 
 const js = u => fetch(u, { signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null), mem = {};
 export async function load(now = Date.now()) {
@@ -37,18 +42,23 @@ export async function load(now = Date.now()) {
   const X = {}; for (const [n] of COINS) if (mem[n] && now - mem[n].t < 72e5) { const m = mem[n]; if (m.of !== m.a) { m.x = look(n, m.a); m.of = m.a; } if (m.x) X[n] = m.x; } return { X, ton: mem.TON?.a };
 }
 const btn = (n, cur) => ({ text: (n === cur ? '• ' : '') + n, callback_data: 'c:' + n });
-const kb = (cur, up = []) => { const L = [...COINS.slice(0, TOP).map(c => c[0]), ...up.filter(n => !COINS.slice(0, TOP).some(c => c[0] === n)).slice(0, 3)]; if (cur && !L.includes(cur)) L.push(cur); const R = []; for (let i = 0; i < L.length; i += 3) R.push(L.slice(i, i + 3).map(n => btn(n, cur))); return { inline_keyboard: [...R, [{ text: 'Ордер на подарок', callback_data: 'q:0' }, { text: cur ? 'Весь рынок' : 'Обновить', callback_data: 'c:main' }]] }; };
-const word = x => x.tr.up ? 'вверх' : 'вниз', turn = x => x.tr.up ? `Станет «вниз», если день закроется ниже ${usd(x.tr.lvl)}` : `Станет «вверх», если день закроется выше ${usd(x.tr.lvl)}`;
-const NONE = { text: 'Биржа сейчас не отвечает, нажми ещё раз через минуту.', reply_markup: { inline_keyboard: [[{ text: 'Обновить', callback_data: 'c:main' }]] } };
-export function mainView({ X }) {
-  const A = Object.values(X).filter(Boolean), L = COINS.slice(0, MAIN).map(c => X[c[0]]).filter(Boolean), b = X.BTC; if (!L.length) return NONE; const up = A.filter(x => x.tr.up).sort((x, y) => y.ma - x.ma), n = up.length, share = n / A.length;
-  const head = share >= .6 ? 'рынок растёт' : share <= .4 && !b?.tr.up ? 'рынок падает' : 'рынок без направления';
-  const sum = !n ? `Ни одна из ${A.length} монет не растёт, по правилу сейчас брать нечего.` : `По правилу сейчас в рынке ${n} из ${A.length}: ${up.slice(0, 6).map(x => x.name).join(', ')}${n > 6 ? ' и другие' : ''}. ${n < A.length ? 'Остальные падают.' : ''}`;
-  return { text: `<b>Крипта: ${head}</b>\n${sum}\n\n` + L.map(x => `<b>${x.name} ${usd(x.now)} $, ${word(x)}</b>\n${turn(x)}`).join('\n\n') + '\n\n<i>Правило: монету держат, только пока она выше своей средней за 50 дней. За 2 года это почти всегда было лучше, чем просто держать, но в плюс вышла каждая третья монета.</i>', reply_markup: kb('', up.map(x => x.name)) };
+const kb = (cur, up = []) => { const L = [...COINS.slice(0, TOP).map(c => c[0]), ...up.filter(n => !COINS.slice(0, TOP).some(c => c[0] === n)).slice(0, 3)]; if (cur && !L.includes(cur)) L.push(cur); const R = []; for (let i = 0; i < L.length; i += 3) R.push(L.slice(i, i + 3).map(n => btn(n, cur))); return { inline_keyboard: [...R, [{ text: 'Ордер на подарок', callback_data: 'q:0' }, { text: cur ? 'Вся крипта' : 'Обновить', callback_data: 'c:main' }]] }; };
+// округлені ціни для читання: 0,74; 60; 1 577; 49 400
+const nice = v => v >= 1e4 ? num(Math.round(v / 100) * 100, 0) : num(v, v >= 10 ? 0 : v >= .5 ? 2 : 3), pc0 = v => { const r = Math.round(v); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + '%'; }, days = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней');
+const NONE = { text: 'Цены сейчас не пришли, нажми «Обновить» через минуту.', reply_markup: { inline_keyboard: [[{ text: 'Обновить', callback_data: 'c:main' }]] } };
+// Текст: спершу висновок, далі ціни й «Что делать» (вибір користувача 26.12.2026). По крипті — що каже правило тренду, без особистих порад; по подарунках — ордери
+export function mainView({ X }, g = null) {
+  const A = Object.values(X).filter(Boolean), L = COINS.slice(0, MAIN).map(c => X[c[0]]).filter(Boolean), T = X.TON, B = X.BTC; if (!L.length) return NONE;
+  const up = A.filter(x => x.tr.up).sort((x, y) => y.ma - x.ma), n = up.length, share = n / A.length, names = up.slice(0, 5).map(x => x.name).join(', ') + (n > 5 ? ' и другие' : '');
+  const wait = [T, B].filter(x => x && !x.tr.up).map(x => `${x.name} выше <b>${nice(x.tr.lvl)} $</b>`).join(' или '), crypto = n ? `по тренду сейчас держат ${names}${n < A.length ? ', с остальными ждут' : ''}.` : `по тренду сейчас ждут${wait ? `, а покупают, когда ${wait}` : ''}.`;
+  const gift = !g ? 'ставь ордера кнопкой ниже.' : g.usd > -7 ? `ставь ордера кнопкой ниже. За месяц в долларах они ${g.usd > 7 ? `подорожали на ${Math.round(g.usd)}%` : 'удержали цену'}${T && T.d30 < -5 ? `, а TON упал на ${Math.round(-T.d30)}%` : ''}.` : `с ордерами осторожнее, за месяц в долларах они подешевели на ${Math.round(-g.usd)}%.`;
+  return { text: `<b>Крипта ${share >= .6 ? 'растёт' : share <= .4 && !B?.tr.up ? 'падает' : 'топчется на месте'}</b>\n${n ? `Из ${A.length} монет ${n % 10 === 1 && n % 100 !== 11 ? 'растёт' : 'растут'} ${n}: ${names}.` : `Из ${A.length} монет сейчас не растёт ни одна.`}\n\n`
+    + L.map(x => `<b>${x.name}</b> ${nice(x.now)} $, за месяц ${pc0(x.d30)}`).join('\n') + `\n\n<b>Что делать</b>\n<b>Крипта:</b> ${crypto}\n<b>Подарки:</b> ${gift}\n\n<i>По крипте это правило тренда, а не личный совет. Бережёт от падений, но прибыль не обещает.</i>`, reply_markup: kb('', up.map(x => x.name)) };
 }
-export function coinView({ X, ton }, n, DIR) {
-  const x = X[n]; if (!x) return NONE; const g = n === 'TON' && ton && DIR ? gifts(DIR, ton) : null, t = x.tr, up = Object.values(X).filter(z => z?.tr.up).map(z => z.name);
-  return { text: `<b>${n} ${usd(x.now)} $, ${word(x)}</b>\n${t.up ? 'По правилу сейчас в рынке' : 'По правилу сейчас вне рынка'}, уже ${span(t.since * DAY)}\n${turn(x)}\n\n<b>Как работало правило</b>\nЗа ${num(t.years, 1)} года: по правилу ${pc(t.rule)}, просто держать ${pc(t.hold)}\n\n<b>Цена</b>\nСегодня ${pc(x.d1)}, неделя ${pc(x.d7)}, месяц ${pc(x.d30)}\n` + [x.day && `До завтра обычно ${range(x.day.lo, x.day.hi)}`, x.week && `за неделю ${range(x.week.lo, x.week.hi)}`].filter(Boolean).join(', ')
-    + (g ? `\n\n<b>TON и подарки</b>\nПодарки от 20 TON за месяц: в TON ${pc(g.ton)}, в долларах ${pc(g.usd)}` : '') + '\n\n<i>Это статистика, а не совет покупать или продавать.</i>', reply_markup: kb(n, up) };
+export function coinView({ X }, n, g = null) {
+  const x = X[n]; if (!x) return NONE; const t = x.tr, up = Object.values(X).filter(z => z?.tr.up).map(z => z.name), [lo, hi] = x.day ? range(x.day.lo, x.day.hi).split('–') : [];
+  return { text: `<b>${n} ${t.up ? 'растёт' : 'падает'} уже ${days(t.since)}</b>\nСейчас <b>${nice(x.now)} $</b>, за месяц ${pc0(x.d30)}` + (lo ? `\nЗавтра, скорее всего, от <b>${lo}</b> до <b>${hi} $</b>` : '')
+    + `\n\n<b>Что делать</b>\n${t.up ? `По тренду сейчас держат, а продают, когда цена ниже <b>${nice(t.lvl)} $</b>.` : `По тренду сейчас ждут, а покупают, когда цена выше <b>${nice(t.lvl)} $</b>.`}\nЗа 2 года так вышло ${pc0(t.rule)}, а просто держать ${pc0(t.hold)}.`
+    + (g && n === 'TON' ? `\n\nПодарки за месяц в долларах ${Math.abs(g.usd) <= 7 ? 'почти не изменились' : g.usd > 0 ? `подорожали на ${Math.round(g.usd)}%` : `подешевели на ${Math.round(-g.usd)}%`}.` : '') + '\n\n<i>Это правило тренда, а не личный совет.</i>', reply_markup: kb(n, up) };
 }
-export const cryptoView = async (n, DIR) => { const D = await load(); return n === 'main' || !COINS.some(c => c[0] === n) ? mainView(D) : coinView(D, n, DIR); };
+export const cryptoView = async (n, DIR) => { const D = await load(), g = D.ton && DIR ? gifts(DIR, D.ton) : null; return n === 'main' || !COINS.some(c => c[0] === n) ? mainView(D, g) : coinView(D, n, g); };
