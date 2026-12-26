@@ -18,10 +18,12 @@ const who = o => /[^\p{C}\p{Z}\p{M}\u115F\u1160\u2800\u3164\uFFA0]/u.test(o.name
 const getPage = u => fetch(u, { signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.text() : '');
 export const ago = ms => { const m = Math.max(0, Math.round(ms / MIN)); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.floor(m / 60) + ' ч назад'; };
 
+// gift/list приймає один запит на секунду: коли сторінка й наступна йшли через 0,55 с, друга діставала відмову (27.12: 55 збоїв за 24 хв). Тому пауза після кожної відповіді й одна повторна спроба
+export const paced = (ask, sleep = ms => new Promise(r => setTimeout(r, ms)), gap = 1200) => { let last = 0; return async p => { for (let i = 0; ; i++) { if (last) await sleep(gap * (i + 1)); const r = await ask(p); last = 1; if (Array.isArray(r?.content) || i) return r; } }; };
 // нові подарунки одного фону: від останньої сторінки назад, доки не дійдемо до вже баченого часу
 export async function fresh(F, b, ask, now = Date.now()) {
   const S = F[b] ||= { n: 0, at: now - 30 * MIN }, get = p => ask(`gift/list/all-collections?backdrops=${E(b)}&pageSize=${SIZE}&page=${p}`), last = n => Math.max(0, Math.floor((n - 1) / SIZE)), tot = r => +r?.page?.totalElements || 0;
-  let p = last(S.n), r = await get(p); if (!Array.isArray(r?.content) || !tot(r)) return null;
+  let p = last(S.n), r = await get(p); if (!Array.isArray(r?.content) || !tot(r)) return null; S.n = tot(r); // памʼятаємо одразу, щоб після збою не починати з першої сторінки
   for (let i = 0; i < 2 && last(tot(r)) !== p; i++) { p = last(tot(r)); r = await get(p); if (!Array.isArray(r?.content)) return null; }
   S.n = tot(r); const out = [...r.content]; for (let i = 0; i < 4 && p > 0 && r.content.length && born(r.content[0]) > S.at; i++) { r = await get(--p); if (!Array.isArray(r?.content)) break; out.unshift(...r.content); }
   const L = out.map(x => ({ slug: x.slug, c: x.collectionName, no: x.number, m: x.modelName, b: x.backdropName, t: born(x) })).filter(x => x.slug && x.t > S.at - 2 * MIN); if (L.length) S.at = Math.max(S.at, ...L.map(x => x.t)); return L;
@@ -71,10 +73,10 @@ const note = (u, z, now) => { u.s = [...(u.s || []), [z.x.slug, idOf(z.o), now]]
 // «Профиль скрыт, дай другой»: те саме повідомлення показує наступний подарунок
 export async function another(C, ask, now = Date.now(), page = getPage) { const z = await choose(C, ask, now, page, true); if (!z) return { text: '<b>Улучшения на чёрном</b>\nДругих выгодных за последний час нет. Появится, напишу сам.', reply_markup: { inline_keyboard: [[{ text: 'Обновить', callback_data: 'n:x' }, { text: 'Выключить', callback_data: 'n:off' }]] } }; note(C.st.up, z, now); return card(z.x, z.a, z.o, now); }
 export async function upgrades(C, { gs, send, del = async () => {}, store, on = () => true, page = getPage, pause = +(process.env.UPGAP || 10) * 1000, clock = Date.now }) {
-  const sleep = ms => new Promise(r => setTimeout(r, ms)), F = {}; C.U ||= {}; let i = 0, bad = 0;
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), F = {}, list = paced(gs, sleep); C.U ||= {}; let i = 0, bad = 0;
   while (on()) {
     try {
-      const b = BD[i++ % 2], L = await fresh(F, b, gs, clock()), now = clock(), u = C.st.up ||= {}; if (!L) { if (++bad % 30 === 1) console.log('улучшення: список не прийшов'); } else { bad = 0; for (const x of L) C.U[x.slug] ||= x; }
+      const b = BD[i++ % 2], L = await fresh(F, b, list, clock()), now = clock(), u = C.st.up ||= {}; if (!L) { if (++bad % 30 === 1) console.log('улучшення: список не прийшов'); } else { bad = 0; for (const x of L) C.U[x.slug] ||= x; }
       for (const k in C.U) if (now - C.U[k].t > H) delete C.U[k]; let ch = false;
       const old = (u.m || []).filter(z => now - z[1] > KEEP); for (const z of old) await del(z[0]); if (old.length) { u.m = u.m.filter(z => now - z[1] <= KEEP); ch = true; } // давні алерти прибираємо самі: подарунок уже або куплений, або виставлений
       if (!u.off) { const z = await choose(C, gs, now, page); if (z) { const id = await send(card(z.x, z.a, z.o, clock())); if (id) { u.at = now; note(u, z, now); u.m = [...(u.m || []), [id, now]]; ch = true; console.log('улучшення: алерт'); } else z.x.no1 = 1; } }
