@@ -7,6 +7,8 @@
 <title>Улучшения на чёрном</title>
 <!-- Вибір колекцій для алертів про улучшення. Відкривається кнопкою «Улучшения» в боті; вибір іде боту через sendData, на сайт нічого не надсилається -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://nft.fragment.com">
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500&family=Golos+Text:wght@400;500&display=swap" rel="stylesheet">
@@ -67,9 +69,9 @@ const sel=new Set((S.c||[]).map(nk)),name={};
 const col=n=>n+' '+(n%10===1&&n%100!==11?'коллекцией':'коллекциями');
 function bar(){const n=sel.size;$('go').textContent=n?'Следить за '+col(n):'Следить за всеми';$('clr').style.visibility=n?'':'hidden';$('off').hidden=!!S.off;$('grid').classList.toggle('some',n>0)}
 function send(off){const c=[...sel].map(k=>name[k]||k);try{localStorage.setItem(K,JSON.stringify({c,off:off?1:0}))}catch(e){}tg.sendData(JSON.stringify({u:1,c,off:off?1:0}))}
-function pic(sn){const i=new Image();let n=1;i.alt='';i.loading='lazy';i.decoding='async';i.onerror=()=>{if(n<5)i.src=src(++n);else i.remove()};const src=n=>'https://nft.fragment.com/gift/'+sn+'-'+n+'.medium.jpg';i.src=src(1);return i}
-function draw(L){const g=$('grid');g.textContent='';for(const[c,b,o,nw]of L){const k=nk(c);name[k]=c;const t=document.createElement('button'),p=document.createElement('span'),h=document.createElement('b'),s=document.createElement('small');
-  t.className='it';t.type='button';t.dataset.k=k;t.setAttribute('aria-pressed',sel.has(k));p.className='pic';p.append(pic(k));p.insertAdjacentHTML('beforeend','<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3.4 3.4L12 3.6"/></svg>');h.textContent=c;s.textContent=nw&&!b&&!o?'новинка':'от '+(b||o)+' TON';t.append(p,h,s);g.append(t)}
+function pic(sn,j){const i=new Image();let n=1;i.alt='';if(j>11)i.loading='lazy';else i.fetchPriority='high';i.decoding='async';i.onerror=()=>{if(n<5)i.src=src(++n);else i.remove()};const src=n=>'https://nft.fragment.com/gift/'+sn+'-'+n+'.medium.jpg';i.src=src(1);return i}
+function draw(L){const g=$('grid');g.textContent='';L.forEach(([c,b,o,nw],j)=>{const k=nk(c);name[k]=c;const t=document.createElement('button'),p=document.createElement('span'),h=document.createElement('b'),s=document.createElement('small');
+  t.className='it';t.type='button';t.dataset.k=k;t.setAttribute('aria-pressed',sel.has(k));p.className='pic';p.append(pic(k,j));p.insertAdjacentHTML('beforeend','<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3.4 3.4L12 3.6"/></svg>');h.textContent=c;s.textContent=nw&&!b&&!o?'новинка':'от '+(b||o)+' TON';t.append(p,h,s);g.append(t)});
   for(const k of[...sel])if(!name[k])name[k]=(S.c||[]).find(z=>nk(z)===k)||k;bar();find()}
 function find(){const q=nk($('q').value),raw=$('q').value.trim();let n=0;for(const t of $('grid').children){t.hidden=!!raw&&!(q&&t.dataset.k.includes(q));n+=!t.hidden}$('none').hidden=!$('grid').children.length||n>0;$('none').textContent='Такой здесь нет: на чёрном она пока не даёт 5 TON прибыли.'}
 $('grid').onclick=e=>{const t=e.target.closest('.it');if(!t)return;const k=t.dataset.k,on=!sel.has(k);on?sel.add(k):sel.delete(k);t.setAttribute('aria-pressed',on);try{tg.HapticFeedback.selectionChanged()}catch(e){}bar()};
