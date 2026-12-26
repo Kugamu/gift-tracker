@@ -13,7 +13,7 @@ export { rival };
 import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile, weekText } from './own.mjs';
 import { parseCols, find, listView, cardView, cardTops, mineView, follow } from './cols.mjs';
 import { parseCrypto, cryptoView } from './crypto.mjs';
-import { parseUp, listUp, toggle } from './upg.mjs';
+import { parseUp, listUp, another, toggle } from './upg.mjs';
 import { parseMine, parseBal, checkMine, mineText, sure } from './mine.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
@@ -75,6 +75,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (a === 'l') { done(); const v = listView(T, st, k, +b || 0); return p === 'n' ? show(v) : edit(v); }
     if (a === 'k') { done(); return edit(await card(k, b, +p || 0)); }
     if (a === 'c') { done(); return edit(await cryptoView(k, DIR)); }
+    if (a === 'n' && k === 'x') { done('Ищу другой'); const v = await another(C, z => C.gs(z)); save(); return edit(v); }
     if (a === 'n') { if (k !== 'l') { toggle(st, k === 'on'); save(); done(k === 'on' ? 'Включил' : 'Выключил'); if (k === 'off' && !/^Свежие|^Улучшения/.test(c.message.text || '')) return say('Алерты об улучшениях выключил. Включить можно кнопкой «Улучшения».'); } else done(); const v = await listUp(C, z => C.gs(z)); return b === 'n' ? show(v) : edit(v); }
     if (a === 'w') { done(); return edit(mineView(T, st)); }
     if (a === 'q') { done(); if (!(+k > 0)) { st.bud = Date.now(); save(); return edit(budgetMsg(st.free)); } st.bud = 0; await edit({ text: `Смотрю ордера до ${f2(+k)} TON…` }); return edit(await offers(+k)); }
