@@ -5,6 +5,8 @@
 // Власника видно лише за іменем: t.me/nft посилання на людину не дає, getUniqueGift у Bot API власника не повертає, а payments.getUniqueStarGift доступний тільки акаунтам людей (перевірка 27.12).
 // ownerType «hidden» у Satellite — це «відоме лише імʼя», а не «профіль сховано»: чи можна натиснути на власника, видно тільки в картці. Тому є кнопка «Другой подарок».
 // Колекції користувач обирає на сторінці upg.html (кнопка «Улучшения»): u.c — ключі вибраних, порожньо — усі.
+// Нік власника дає офіційний публічний API see.tg (kartoshka.free, ключ SEE_KEY; tools/see.mjs): тоді кнопка веде одразу в чат, а подарунки з прихованим власником пропускаємо.
+// Без ключа кнопка «Найти владельца» відкриває бота see.tg з готовим посиланням: досить надіслати, і він покаже власника.
 // Якщо в імені є @нік і сторінка ніка має те саме імʼя — даємо кнопку одразу в чат.
 import { nk } from './black.mjs';
 import { NEW, rare } from './launch.mjs';
@@ -37,22 +39,24 @@ export function offer(C, x, now = Date.now()) {
   return start > max || top5 < p.y * LOW ? null : { start, max, y: p.y, net, dear: !!d }; // де 5 TON прибутку вимагають знижки понад 15%, власник не віддасть: такі (дешевші за ~47 TON) не шлемо
 }
 // відповідь памʼятаємо 5 хвилин у самому записі
-export const ownerOf = async (x, ask, page) => { if (!x.ow || Date.now() - x.ow.t > 5 * MIN) x.ow = { t: Date.now(), o: await owner(x, ask, page) }; return x.ow.o; };
+export const ownerOf = async (x, ask, page, see) => { if (!x.ow || Date.now() - x.ow.t > (x.ow.o?.u ? H : 5 * MIN)) x.ow = { t: Date.now(), o: await owner(x, ask, page, see) }; return x.ow.o; };
 // власник: null — писати нікому (маркет, блокчейн, подарунок уже спалили або він зі скрафту: такий власник ціну знає)
-export async function owner(x, ask, page = getPage) {
+export async function owner(x, ask, page = getPage, see = null) {
   const g = await ask('gift/by-slug/' + E(x.slug)); if (!g || g.burned || g.crafted) return null; let name = String(g.ownerName || '').trim(); const id = !!g.ownerId;
   if (!name) { const c = (await page(link(x.slug)).catch(() => '')).match(/<th>Owner<\/th><td>([\s\S]*?)<\/td>/)?.[1] || ''; if (/tgme_gift_owner_address/.test(c) || !c && !id) return null; name = text(c); }
   if (BANK.test(name)) return null; const o = { name, ...(id ? { id } : {}) }, u = name.match(/@([A-Za-z]\w{4,31})\b/)?.[1];
   if (u) { const h = await page('https://t.me/' + u).catch(() => ''), t = text(h.match(/tgme_page_title[^>]*>([\s\S]*?)<\/div>/)?.[1] || ''); if (t && t === text(name) && /Send Message/.test(h)) o.u = u; }
+  if (!o.u && see) { const w = await see(x.slug); if (w?.no || BANK.test(w?.u || '')) return null; if (w?.u) o.u = w.u; } // no — власник прихований, написати йому не можна
   return o;
 }
 // готовий текст: кириличне імʼя — російською, інакше англійською
 export const hello = (x, a, o) => /[а-яёіїєґ]/i.test(o?.name || '') ? `Привет! Увидел твой ${x.c} #${x.no} на чёрном фоне. Продашь за ${a.start} TON?` : `Hi! I saw your ${x.c} #${x.no} on ${x.b}. Would you sell it for ${a.start} TON?`;
+const finder = x => `https://t.me/seetgbot?text=${E(link(x.slug))}`;
 // алерт: картка подарунка згори, далі лише те, що треба для рішення. Вода прибрана на прохання 27.12
 export const card = (x, a, o, test = false) => ({
   text: `<b>${esc(x.c)} #${x.no}</b>, ${x.b}\nМодель: ${esc(x.m)}\nВладелец: ${who(o)}\n<blockquote>Предложи <b>${f(a.start)}</b>, не дороже <b>${f(a.max)}</b>\nПродают от <b>${f(a.y)}</b>\nПрибыль от <b>${f(a.net)} TON</b></blockquote>` + (a.dear ? '\nМодель дорогая, продавай выше' : '') + (test ? '\n<i>Это тестовый алерт</i>' : ''),
   link_preview_options: { url: link(x.slug), prefer_large_media: true, show_above_text: true },
-  reply_markup: { inline_keyboard: [[o.u ? { text: 'Написать владельцу', url: `https://t.me/${o.u}?text=${E(hello(x, a, o))}`, style: 'primary' } : { text: 'Скопировать сообщение', copy_text: { text: hello(x, a, o).slice(0, 256) }, style: 'primary' }], [{ text: 'Открыть подарок', url: link(x.slug) }], [{ text: 'Другой подарок', callback_data: 'n:x' }]] },
+  reply_markup: { inline_keyboard: [...(o.u ? [[{ text: 'Написать владельцу', url: `https://t.me/${o.u}?text=${E(hello(x, a, o))}`, style: 'primary' }]] : [[{ text: 'Найти владельца', url: finder(x), style: 'primary' }], [{ text: 'Скопировать сообщение', copy_text: { text: hello(x, a, o).slice(0, 256) } }]]), [{ text: 'Открыть подарок', url: link(x.slug) }, { text: 'Другой подарок', callback_data: 'n:x' }]] },
 });
 // вибрані колекції; порожньо — усі
 const mine = C => { const c = C.st.up?.c; return c?.length ? x => c.includes(nk(x.c)) : () => true; };
@@ -63,9 +67,9 @@ export const saved = st => { const u = st.up || {}, n = u.c?.length || 0; return
 // список на запит: до 5 найсвіжіших, де є кому писати
 export async function listUp(C, ask, now = Date.now(), page = getPage) {
   const sw = [{ text: 'Обновить', callback_data: 'n:l' }], off = C.st.up?.off, ok = mine(C), U = Object.values(C.U || {}).filter(x => now - x.t < H && ok(x)), A = U.map(x => ({ x, a: offer(C, x, now) })).filter(z => z.a).sort((p, q) => q.a.dear - p.a.dear || q.x.t - p.x.t).slice(0, 7);
-  const R = (await Promise.all(A.map(async z => ({ ...z, o: await ownerOf(z.x, ask, page) })))).filter(z => z.o).sort((p, q) => !!q.o.u - !!p.o.u || !!q.o.id - !!p.o.id).slice(0, 5), wait = now < NEW.min && U.some(z => isNew(z.c));
+  const R = (await Promise.all(A.map(async z => ({ ...z, o: await ownerOf(z.x, ask, page, C.see) })))).filter(z => z.o).sort((p, q) => !!q.o.u - !!p.o.u || !!q.o.id - !!p.o.id).slice(0, 5), wait = now < NEW.min && U.some(z => isNew(z.c));
   if (!R.length) return { text: `<b>Свежие на чёрном</b>\nЗа последний час выгодных нет.${wait ? ` По ${NEW.c} цену покажу после 12:28.` : ''}\n${off ? 'Алерты выключены, включить можно кнопкой «Улучшения».' : 'Появится, напишу сам.'}`, reply_markup: { inline_keyboard: [sw] } };
-  const K = R.map((z, i) => z.o.u ? { text: `Написать ${i + 1}`, url: `https://t.me/${z.o.u}?text=${E(hello(z.x, z.a, z.o))}` } : { text: `Текст ${i + 1}`, copy_text: { text: hello(z.x, z.a, z.o).slice(0, 256) } });
+  const K = R.map((z, i) => z.o.u ? { text: `Написать ${i + 1}`, url: `https://t.me/${z.o.u}?text=${E(hello(z.x, z.a, z.o))}` } : { text: `Найти ${i + 1}`, url: finder(z.x) });
   return { text: '<b>Свежие на чёрном</b>\n\n' + R.map((z, i) => `${i + 1}. <a href="${link(z.x.slug)}">${esc(z.x.c)} #${z.x.no}</a>, ${z.x.b}\nВладелец: ${who(z.o)}, ${ago(now - z.x.t)}\nПредложи <b>${f(z.a.start)}</b>, прибыль от <b>${f(z.a.net)}</b>`).join('\n\n'), reply_markup: { inline_keyboard: [K.slice(0, 3), K.slice(3), sw].filter(r => r.length) } };
 }
 export const parseUp = t => { const m = /^\/?(?:улучшения|улучшение|улучшили|покращення|свежие|свіжі)(?:\s+(вкл|выкл|викл|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
@@ -75,7 +79,7 @@ export const toggle = (st, on) => { (st.up ||= {}).off = on ? 0 : 1; };
 export async function choose(C, ask, now, page, next = false) {
   const u = C.st.up ||= {}, sent = new Set((u.s || []).map(z => z[0])), had = new Set((u.s || []).filter(z => now - z[2] < 24 * H && z[1]).map(z => z[1])), wait = next ? 1e15 : now - (u.at || 0), ok = [], ok1 = mine(C);
   const Q = Object.values(C.U || {}).filter(x => !x.no1 && ok1(x) && !sent.has(x.slug) && now - x.t < (next ? H : FRESH)).map(x => ({ x, a: offer(C, x, now) })).filter(z => z.a && wait >= (z.a.dear ? HOTGAP : GAP)).sort((p, q) => q.a.dear - p.a.dear || q.x.t - p.x.t);
-  for (const z of Q.slice(0, 5)) { const o = await ownerOf(z.x, ask, page); if (!o || had.has(idOf(o))) { z.x.no1 = 1; continue; } if (o.u) return { ...z, o }; ok.push({ ...z, o }); if (ok.length > 2) break; }
+  for (const z of Q.slice(0, 5)) { const o = await ownerOf(z.x, ask, page, C.see); if (!o || had.has(idOf(o))) { z.x.no1 = 1; continue; } if (o.u) return { ...z, o }; ok.push({ ...z, o }); if (ok.length > 2) break; }
   return ok.find(z => z.a.dear) || ok.find(z => z.o.id) || ok[0] || null;
 }
 const note = (u, z, now) => { u.s = [...(u.s || []), [z.x.slug, idOf(z.o), now]].slice(-150); };
@@ -85,7 +89,7 @@ export async function another(C, ask, now = Date.now(), page = getPage) { const 
 export async function sample(C, ask, gs, now, page) {
   const get = p => ask(`gift/list/all-collections?backdrops=Black&pageSize=${SIZE}&page=${p}`), a = await get(0), n = +a?.page?.totalElements || 0; if (!n) return null; const P = Math.floor((n - 1) / SIZE), r = P ? await get(P) : a, q = P && r?.content?.length < 50 ? await get(P - 1) : null;
   const L = [...(q?.content || []), ...(r?.content || [])].reverse().map(x => ({ slug: x.slug, c: x.collectionName, no: x.number, m: x.modelName, b: x.backdropName, t: born(x) })); let k = 0;
-  for (const x of L) { const a = offer(C, x, now); if (!a || k++ > 6) continue; const o = await ownerOf(x, gs, page); if (o) return card(x, a, o, true); } return null;
+  for (const x of L) { const a = offer(C, x, now); if (!a || k++ > 6) continue; const o = await ownerOf(x, gs, page, C.see); if (o) return card(x, a, o, true); } return null;
 }
 export async function upgrades(C, { gs, send, del = async () => {}, store, on = () => true, page = getPage, pause = +(process.env.UPGAP || 10) * 1000, clock = Date.now }) {
   const sleep = ms => new Promise(r => setTimeout(r, ms)), F = {}, list = paced(gs, sleep); C.U ||= {}; let i = 0, bad = 0, tries = 0;
@@ -95,7 +99,7 @@ export async function upgrades(C, { gs, send, del = async () => {}, store, on = 
       for (const k in C.U) if (now - C.U[k].t > H) delete C.U[k]; let ch = false;
       const old = (u.m || []).filter(z => now - z[1] > KEEP); for (const z of old) await del(z[0]); if (old.length) { u.m = u.m.filter(z => now - z[1] <= KEEP); ch = true; } // давні алерти прибираємо самі: подарунок уже або куплений, або виставлений
       if (!u.off) { const z = await choose(C, gs, now, page); if (z && !u.off && mine(C)(z.x)) { const id = await send(card(z.x, z.a, z.o)); if (id) { u.at = now; note(u, z, now); u.m = [...(u.m || []), [id, now]]; ch = true; console.log('улучшення: алерт'); } else z.x.no1 = 1; } }
-      if (!u.t && C.st.kb >= 8 && Object.keys(C.P || {}).length && tries++ < 3) { const v = await sample(C, list, gs, now, page), id = v && await send(v); if (id) { u.t = 1; u.m = [...(u.m || []), [id, now]]; ch = true; } console.log('улучшення: тестовий алерт', id ? 'надіслано' : 'не вийшов'); }
+      if (u.t !== 2 && C.st.kb >= 8 && Object.keys(C.P || {}).length && tries++ < 3) { const v = await sample(C, list, gs, now, page), id = v && await send(v); if (id) { u.t = 2; u.m = [...(u.m || []), [id, now]]; ch = true; } console.log('улучшення: тестовий алерт', id ? 'надіслано' : 'не вийшов'); }
       if (ch) store();
     } catch (e) { console.log('улучшення: помилка', e.message); }
     await sleep(pause);
