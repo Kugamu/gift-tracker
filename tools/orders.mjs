@@ -27,9 +27,12 @@ export function plans(D) {
 export const liquid = p => p.n >= (p.b ? 8 : 40), slow = p => !!p.b && p.n < 20;
 const SPEED = [[12, .8], [6, .6], [2, .4]]; // продажів не дорожче за ордер за 2 доби → частка спійманих за добу
 // у даних лише продажі від 20 TON: якщо перші ордери далеко під «ціною продажу», то вона завищена, бо дешевих продажів ми не бачимо
-export const honest = (p, top) => !!top && p.low >= 21.5 && Math.max(top.mrkt || 0, top.portals || 0) >= p.y * .8;
+export const honest = (p, top) => !!top && (!!p.hot || p.low >= 21.5 && Math.max(top.mrkt || 0, top.portals || 0) >= p.y * .8);
+// новинка (launch.mjs): стати першим, але на 8–12% нижче дешевих продажів останніх 3 годин. Чужих ордерів не видно (blind) — на 8%: так ловиться частіше
+const hotPick = (p, top, cap) => MK.filter(mk => p.mk[mk].length).map(mk => { const t = top[mk] || 0, x = t ? up(Math.max(t + .01, p.y * .88)) : p.max, net = p.y * (1 - FEE) - x; return { mk, p: x, net, n: p.mk[mk].filter(v => v <= x + 1e-6).length, s: Math.sqrt(Math.max(0, net)) * .5, slow: false, blind: !t }; }).filter(s => s.p <= p.max && s.p <= cap).sort((a, b) => a.blind - b.blind || p.mk[b.mk].length - p.mk[a.mk].length)[0] || null;
 // куди стати: першим і там, де за 2 доби так дешево продали хоча б двічі. top — перші чужі ордери; cap — бюджет. null — місця немає
 export function pick(p, top, cap = 1e9) {
+  if (p?.hot) return top ? hotPick(p, top, cap) : null;
   if (!p || !p.calm || !liquid(p) || p.low < 21.5 || !top) return null; let r = null;
   for (const mk of MK) { const t = top[mk]; if (!(t >= 0)) continue; const lo = up(t + .01);
     for (const x of new Set([lo, ...p.mk[mk].filter(v => v > lo).map(up)])) { if (x > p.max || x > cap) continue; const n = p.mk[mk].filter(v => v <= x + 1e-6).length, w = SPEED.find(z => n >= z[0]); if (!w) continue; const net = p.y * (1 - FEE) - x, s = Math.sqrt(net) * w[1]; if (!r || s > r.s) r = { mk, p: x, net, n, s, slow: slow(p) }; } }
@@ -54,7 +57,7 @@ export async function choose(P, B, cap, ask, own = [], skip = new Set(), now = D
 // ---- тексти ----
 const times = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'раз' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'раза' : 'раз'}`;
 const put = (k, s) => ({ text: `Я поставил ${f2(s.p)}`, callback_data: `o:${k}:${s.mk === 'mrkt' ? 'm' : 'p'}:${s.p}` });
-const body = (p, s) => `${MKN[s.mk]}: ставь <code>${s.p.toFixed(2)}</code>, продай за <b>${f(p.y)}</b>\n<b>+${f(s.net)} TON</b>, за 2 дня так дёшево продали ${times(s.n)}`;
+export const body = (p, s) => p.hot ? `${MKN[s.mk]}: ставь <code>${s.p.toFixed(2)}</code>, сейчас продают от <b>${f(p.y)}</b>\n<b>+${f(s.net)} TON</b>, если продать сегодня${s.blind ? '\nЧужих ордеров не вижу, проверь, что твой первый' : ''}` : `${MKN[s.mk]}: ставь <code>${s.p.toFixed(2)}</code>, продай за <b>${f(p.y)}</b>\n<b>+${f(s.net)} TON</b>, за 2 дня так дёшево продали ${times(s.n)}`;
 const SLOW = '<i>Эти ловятся медленнее, могут висеть несколько дней:</i>';
 export function budgetMsg(free = 0) { const b = v => ({ text: String(v), callback_data: 'q:' + v }); return { text: '<b>Какой бюджет на один ордер?</b>\nВыбери или напиши число.', reply_markup: { inline_keyboard: [[50, 100, 150].map(b), [200, 300, 500].map(b), ...(free >= 25 ? [[{ text: `Весь баланс: ${f(free)}`, callback_data: 'q:' + Math.floor(free * 100) / 100 }]] : [])] } }; }
 export function listMsg(L, cap, foot = '') {
