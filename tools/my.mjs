@@ -93,7 +93,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     let got = null, set = null, cap = null; const asks = [], views = [];
     for (const x of msgs) {
       st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const wa = x.message?.web_app_data?.data; if (wa && String(x.message.chat?.id) === String(chat)) { const v = setUp(st, wa); if (v) { save(); views.push(v); } continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
-      const up = parseUp(t); if (up) { if (up !== 'l') { toggle(st, up === 'on'); save(); } views.push(await listUp(C, z => C.gs(z))); continue; }
+      const up = parseUp(t); if (up === 't') { C.again = 1; views.push({ text: 'Сейчас пришлю тестовый алерт.' }); continue; } if (up) { if (up !== 'l') { toggle(st, up === 'on'); save(); } views.push(await listUp(C, z => C.gs(z))); continue; }
       const cr = parseCrypto(t); if (cr) { views.push(await cryptoView(cr, DIR)); continue; }
       const bare = /^\d{1,5}(?:[.,]\d+)?(?:\s*(?:ton|тон))?$/i.test(t.trim()), g = bare && Date.now() - (st.bud || 0) < 6e5 ? parseFloat(t.replace(',', '.')) : parseBudget(t.trim()); if (g != null) { cap = g; st.bud = g > 0 ? 0 : Date.now(); continue; } // число після «какой бюджет» — це бюджет, а не баланс
       if (parseStats(t)) { let D = null; try { D = market(); settle(st, D); } catch (e) {} views.push({ text: statsText(st, D) }); continue; }

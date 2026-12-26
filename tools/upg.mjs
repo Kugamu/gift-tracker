@@ -71,7 +71,7 @@ export async function listUp(C, ask, now = Date.now(), page = getPage) {
   const K = R.map((z, i) => z.o.u ? { text: `Написать ${i + 1}`, url: `https://t.me/${z.o.u}?text=${E(hello(z.x, z.a, z.o))}` } : { text: `Текст ${i + 1}`, copy_text: { text: hello(z.x, z.a, z.o).slice(0, 256) } });
   return { text: '<b>Свежие на чёрном</b>\n\n' + R.map((z, i) => `${i + 1}. <a href="${link(z.x.slug)}">${esc(z.x.c)} #${z.x.no}</a>, ${z.x.b}\nВладелец: ${who(z.o)}, ${ago(now - z.x.t)}\nПредложи <b>${f(z.a.start)}</b>, прибыль от <b>${f(z.a.net)}</b>`).join('\n\n'), reply_markup: { inline_keyboard: [K.slice(0, 3), K.slice(3), sw].filter(r => r.length) } };
 }
-export const parseUp = t => { const m = /^\/?(?:улучшения|улучшение|улучшили|покращення|свежие|свіжі)(?:\s+(вкл|выкл|викл|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
+export const parseUp = t => { if (/^\/?(?:тест|test)$/i.test(String(t || '').trim())) return 't'; const m = /^\/?(?:улучшения|улучшение|улучшили|покращення|свежие|свіжі)(?:\s+(вкл|выкл|викл|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
 export const toggle = (st, on) => { (st.up ||= {}).off = on ? 0 : 1; };
 
 // найкращий із черги: спершу дорогі моделі, далі найсвіжіші; одному власнику — раз на добу. Серед перших кількох беремо того, до кого точно можна дістатись. next — користувач просить іншого просто зараз
@@ -91,14 +91,15 @@ export async function sample(C, ask, gs, now, page) {
   for (const x of L) { const a = offer(C, x, now); if (!a || k++ > 6) continue; const o = await ownerOf(x, gs, page); if (o) return card(x, a, o, true); } return null;
 }
 export async function upgrades(C, { gs, send, del = async () => {}, store, on = () => true, page = getPage, pause = +(process.env.UPGAP || 10) * 1000, clock = Date.now }) {
-  const sleep = ms => new Promise(r => setTimeout(r, ms)), F = {}, list = paced(gs, sleep); C.U ||= {}; let i = 0, bad = 0, tries = 0;
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), F = {}, list = paced(gs, sleep); C.U ||= {}; let i = 0, bad = 0, tries = 0, asked = false;
   while (on()) {
     try {
       const b = BD[i++ % 2], L = await fresh(F, b, list, clock()), now = clock(), u = C.st.up ||= {}; if (!L) { if (++bad % 30 === 1) console.log('улучшення: список не прийшов'); } else { bad = 0; for (const x of L) C.U[x.slug] ||= x; }
       for (const k in C.U) if (now - C.U[k].t > H) delete C.U[k]; let ch = false;
       const old = (u.m || []).filter(z => now - z[1] > KEEP); for (const z of old) await del(z[0]); if (old.length) { u.m = u.m.filter(z => now - z[1] <= KEEP); ch = true; } // давні алерти прибираємо самі: подарунок уже або куплений, або виставлений
       if (!u.off) { const z = await choose(C, gs, now, page); if (z && !u.off && mine(C)(z.x)) { const id = await send(card(z.x, z.a, z.o)); if (id) { u.at = now; note(u, z, now); u.m = [...(u.m || []), [id, now]]; ch = true; console.log('улучшення: алерт'); } else z.x.no1 = 1; } }
-      if (u.t !== 2 && C.st.kb >= 8 && Object.keys(C.P || {}).length && tries++ < 3) { const v = await sample(C, list, gs, now, page), id = v && await send(v); if (id) { u.t = 2; u.m = [...(u.m || []), [id, now]]; ch = true; } console.log('улучшення: тестовий алерт', id ? 'надіслано' : 'не вийшов'); }
+      if (C.again) { C.again = 0; tries = 0; u.t = 0; asked = true; } // слово «Тест» у чаті
+      if (u.t !== 3 && C.st.kb >= 8 && Object.keys(C.P || {}).length && tries++ < 3) { const v = await sample(C, list, gs, now, page), id = v && await send(v); if (id) { u.t = 3; asked = false; u.m = [...(u.m || []), [id, now]]; ch = true; } else if (tries >= 3 && asked) { asked = false; await send({ text: 'Тест не получился, попробуй через пару минут.' }); } console.log('улучшення: тестовий алерт', id ? 'надіслано' : 'не вийшов'); }
       if (ch) store();
     } catch (e) { console.log('улучшення: помилка', e.message); }
     await sleep(pause);
