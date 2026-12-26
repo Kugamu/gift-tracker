@@ -6,25 +6,40 @@ const DAY = 1440, FEE = .02, E = encodeURIComponent, med = a => { const s = [...
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), sg = v => (Math.round(v * 10) > 0 ? '+' : '') + f(v);
 const days = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'), MKN = { mrkt: 'MRKT', portals: 'Portals' };
 export const slugOf = g => { if (g.slug) return g.slug; const m = String(g.n).match(/#\s*(\d+)/); return m ? g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + m[1] : ''; };
+// Чорний фон: рівень цього фону в колекції зараз × надбавка моделі за 7 днів (що менше продажів моделі, то ближче до рівня).
+// Перевірка 25.12 на 5 тижнях і 36 фонах: до 10% від справжнього продажу 75–83% замість 66–75%, і вже не занижує на 4–5%. Історія довша за 7 днів точності не додає. На звичайних фонах така формула не краща.
+// n — скільки таких самих продали за тиждень; менше трьох — ціна приблизна (rough): близько 6 з 10 у межах 10%.
+// Моделі не продавали на чорному, а на звичайних фонах вона дорожча на 15%+ — тут рівень фону промахується у 7–9 випадках з 10, тож ціни не даємо
+const DEAR = 1.15;
+export function blackPrice(D, g, end) {
+  const c = nk(g.c), m = nk(g.m || ''), b = nk(g.bd || g.b || ''), W = D.s.filter(x => x[0] > end - 7 * DAY && nk(D.cols[x[2]]) === c), a = W.filter(x => nk(D.bds[x[5]]) === b).sort((x, y) => x[0] - y[0]), own = a.filter(x => nk(D.mods[x[3]]) === m), n = own.length; if (a.length < 5) return null;
+  const level = (t, back, fwd) => { let z = []; for (const w of [1, 2, 4, 7]) { z = a.filter(x => x[0] >= t - back * w && x[0] <= t + fwd * w); if (z.length >= 8) break; } return med(z.map(x => x[4])); }, now = level(end, DAY, 0);
+  if (!n) { const r = W.filter(x => !isBlack(D.bds[x[5]])), k = r.filter(x => nk(D.mods[x[3]]) === m); if (r.length >= 20 && k.length >= 2 && med(k.map(x => x[4])) > med(r.map(x => x[4])) * DEAR) return null; }
+  const v = own.slice(-15).map(x => Math.log(x[4] / level(x[0], DAY / 2, DAY / 2))), p = n ? now * Math.exp(med(v) * v.length / (v.length + 1)) : now; return { p: Math.round(p * 100) / 100, day: n / 7, n, rough: n < 3 };
+}
 // продажі такого самого: колекція + модель, на чорному — ще й фон. Звичайна ціна і скільки купують за добу
 export function usual(D, g) {
-  const end = D.s.reduce((a, x) => Math.max(a, x[0]), 0), c = nk(g.c), m = nk(g.m || ''), blk = isBlack(g.bd || g.b || ''), b = nk(g.bd || g.b || ''); if (!m) return null;
-  const a = D.s.filter(x => nk(D.cols[x[2]]) === c && nk(D.mods[x[3]]) === m && (blk ? nk(D.bds[x[5]]) === b : !isBlack(D.bds[x[5]]))).map(x => [x[0], x[4]]).sort((x, y) => x[0] - y[0]);
+  const end = D.s.reduce((a, x) => Math.max(a, x[0]), 0), c = nk(g.c), m = nk(g.m || ''), blk = isBlack(g.bd || g.b || ''); if (!m) return null; if (blk) return blackPrice(D, g, end);
+  const a = D.s.filter(x => nk(D.cols[x[2]]) === c && nk(D.mods[x[3]]) === m && !isBlack(D.bds[x[5]])).map(x => [x[0], x[4]]).sort((x, y) => x[0] - y[0]);
   const r = refAt(a, end + 1, { days: 7, minN: 3 }); return r && { p: r.p, day: a.filter(x => x[0] > end - 7 * DAY).length / 7 };
 }
+// для «Цель» і підсумку тижня: приблизну ціну не беремо, тоді рахуємо за ціною покупки
+export const sure = D => g => { const r = D && usual(D, g); return r && !r.rough ? r.p : 0; };
 // порада: r — звичайна ціна, next — найдешевший такий самий лот, order — найкращий ордер, held — скільки днів тримає (null — невідомо)
 export function advice(g, r, next, order, held) {
   if (!r) return { k: 'none' }; const net = p => p * (1 - FEE) - g.buy, ask = Math.max(r.p * .93, Math.min(r.p, next > 0 ? next * .995 : Infinity)), per = Math.max(1, Math.round(1 / r.day)), min = Math.max(1, g.buy * .03);
+  if (r.rough) return { k: 'rough', p: ask, net: net(ask), n: r.n, ...(next > ask * DEAR ? { lot: next } : {}) }; // за приблизною ціною нічого не радимо, лише показуємо
   if (order > 0 && net(order) >= min && order >= ask * .97) return { k: 'order', p: order, net: net(order) };
   const stuck = held != null && held >= Math.max(3, per * 3); if (stuck) { const p = ask * .97; return { k: 'stuck', p, net: net(p), held, per, ...(order > 0 ? { o: order, on: net(order) } : {}) }; }
   return net(ask) >= min ? { k: 'sell', p: ask, net: net(ask) } : { k: 'wait', p: ask, net: net(ask) };
 }
 const line = (g, a) => `<b>${esc(g.n)}</b>\n` + (a.k === 'none' ? 'Мало продаж, цену не посчитать'
+  : a.k === 'rough' ? `Примерно <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>\n<i>${a.n ? `Неточно: за неделю таких продали всего ${a.n}` : 'Неточно: таких за неделю не продавали, считал по этому фону'}</i>${a.lot ? `\nСамый дешёвый такой же сейчас ${f(a.lot)}` : ''}`
   : a.k === 'order' ? `Продай сразу в ордер за <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>`
   : a.k === 'sell' ? `Продавай за <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>`
   : a.k === 'stuck' ? `Завис: у тебя ${days(a.held)}, а такие покупают ${a.per > 1 ? 'раз в ' + days(a.per) : 'каждый день'}\n${a.o >= a.p * .97 ? '' : `Снизь до <b>${f(a.p)}</b>: <b>${sg(a.net)} TON</b>${a.o ? '\n' : ''}`}${a.o ? `${a.o >= a.p * .97 ? 'Лучше сразу отдай' : 'Или сразу отдай'} в ордер за <b>${f(a.o)}</b>: <b>${sg(a.on)} TON</b>` : ''}`
   : `Пока подожди: сейчас за ${f(a.p)} выйдет ${sg(a.net)} TON`);
-const RANK = { order: 0, sell: 1, stuck: 2, wait: 3, none: 4 };
+const RANK = { order: 0, sell: 1, stuck: 2, wait: 3, rough: 4, none: 5 };
 // all — показати всі (команда «мои»); інакше лише ті, з якими треба щось зробити
 export function mineText(L, all) { const S = L.filter(x => all || RANK[x.a.k] < 3).sort((x, y) => RANK[x.a.k] - RANK[y.a.k] || y.a.net - x.a.net); return S.length ? '<b>Твои подарки</b>\n\n' + S.slice(0, 15).map(x => line(x.g, x.a) + (x.mv ? '\n' + x.mv : '')).join('\n\n') : all ? 'Не вижу твоих подарков. Пришли «купил» и ссылку на подарок.' : null; }
 const near = (mk, r) => (Array.isArray(r) ? r : []).map(x => ({ ...x, market: x.market || mk, p: +x.normalizedPrice })).filter(x => x.p > 0);
