@@ -32,7 +32,6 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           GS_KEY: ${{ secrets.GS_KEY }}
-          SEE_KEY: ${{ secrets.SEE_KEY }}
           PUSH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
         run: node tools/talk.mjs b d
       - name: Передати зміну
