@@ -15,6 +15,7 @@ import { upgrades } from './upg.mjs';
 import { markets } from './mkt.mjs';
 import { pumps } from './pump.mjs';
 import { room } from './room.mjs';
+import { arb } from './arb.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
@@ -64,6 +65,8 @@ if (GS_KEY) markets(C, { gs: C.gs, send, edit, del, store, on: () => alive }).ca
 if (GS_KEY) pumps(C, { gs: C.gs, send, store, on: () => alive }).catch(e => console.log('памп: зупинився', e.message));
 // нове морозиво на Black: стрічка в групі або каналі, куди користувач додав бота (room.mjs)
 if (GS_KEY) room(C, { gs: C.gs, tg: (m, b) => tgSend(BOT_TOKEN, m, b), send, store, on: () => alive }).catch(e => console.log('стрічка групи: зупинилась', e.message));
+// лот на одному маркеті дешевший за ордер на іншому (arb.mjs); свої дві черги запитів, щоб не гальмувати чат
+if (GS_KEY) { const g = +(process.env.ARBGAP || 1) ; arb(C, { floors: satellite(GS_KEY, 1150 * g), orders: satellite(GS_KEY, 1500 * g), gs: C.gs, send, store, on: () => alive }).catch(e => console.log('перенос: зупинився', e.message)); }
 let fresh = null, tick = 0, full = 0, retry = Date.now(), n = 0;
 const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
 while (Date.now() - T0 < RUN) {
