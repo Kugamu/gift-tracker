@@ -14,6 +14,7 @@ import { launch, apply } from './launch.mjs';
 import { upgrades } from './upg.mjs';
 import { markets } from './mkt.mjs';
 import { pumps } from './pump.mjs';
+import { room } from './room.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
@@ -61,8 +62,10 @@ if (GS_KEY) upgrades(C, { gs: C.gs, send, del, store, on: () => alive }).catch(e
 if (GS_KEY) markets(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('ринок: зупинився', e.message));
 // пампи по всіх колекціях від 20 TON (pump.mjs)
 if (GS_KEY) pumps(C, { gs: C.gs, send, store, on: () => alive }).catch(e => console.log('памп: зупинився', e.message));
+// нове морозиво на Black: стрічка в групі або каналі, куди користувач додав бота (room.mjs)
+if (GS_KEY) room(C, { gs: C.gs, tg: (m, b) => tgSend(BOT_TOKEN, m, b), send, store, on: () => alive }).catch(e => console.log('стрічка групи: зупинилась', e.message));
 let fresh = null, tick = 0, full = 0, retry = Date.now(), n = 0;
-const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query'] });
+const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
 while (Date.now() - T0 < RUN) {
   // раз на 5 хвилин: свіжі ціни, ордери, продажі; раз на 15 — флори й поради. Чат слухаємо й тоді: нове повідомлення перериває перевірку
   const due = Date.now() - tick > 3e5;
