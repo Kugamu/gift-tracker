@@ -16,6 +16,7 @@ import { parseCrypto, cryptoView } from './crypto.mjs';
 import { parseUp, listUp, another, toggle, setUp } from './upg.mjs';
 import { parseMkt, findCol, setMkt, start, stop, gone, full as full5 } from './mkt.mjs';
 import { parsePump, pumpView, setPump } from './pump.mjs';
+import { load, listView as lotsView, lotView, lotsMsg, lotOf, parseLots, keyOf as lotKey, quiet as quietLots } from './lots.mjs';
 import { parseMine, parseBal, checkMine, mineText, sure } from './mine.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
@@ -55,7 +56,7 @@ export function giftMsg(g, p, now) {
 }
 
 const HINT = 'Не понял. Нажми кнопку внизу, напиши название коллекции или пришли ссылку на подарок.';
-const HELLO = '<b>Что умею</b>\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: твои ордера, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: выбери коллекции, напишу, когда там улучшат на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
+const HELLO = '<b>Что умею</b>\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: твои ордера, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Лоты»: новые лоты с моделью и фоном, нажми на лот и увидишь оценку\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: выбери коллекции, напишу, когда там улучшат на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
 // «подобрать ордер», «ордера 150», «бюджет 150»: 0 — спитати бюджет, null — не наша команда
 export function parseBudget(t) { const m = /^\/?(?:подобрать(?:\s+ордера?)?|підібрати(?:\s+ордер)?|бюджет|pick)(?:\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(t) || /^\/?(?:ордера|ордери|вход|вхід)\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?)(?:\s*(?:ton|тон))?$/i.exec(t); return m ? parseFloat((m[1] || '0').replace(',', '.')) : /^\/?(?:вход|вхід|vhod|entry)$/i.test(t) ? 0 : null; }
 // один прохід. C = { DIR, token, chat, GS_KEY, st, dirty }; msgs — нові повідомлення; tick — чергова перевірка ордерів і продажів, full — ще й флорів та денних порад
@@ -81,8 +82,13 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (a === 'n') { if (k !== 'l') { toggle(st, k === 'on'); save(); done(k === 'on' ? 'Включил' : 'Выключил'); if (k === 'off' && !/^Свежие|^Улучшения/.test(c.message.text || '')) return say('Алерты об улучшениях выключил. Включить можно кнопкой «Улучшения».'); } else done(); const v = await listUp(C, z => C.gs(z)); return b === 'n' ? show(v) : edit(v); }
     if (a === 'y') { // ринок колекції: y:ключ — стежити й показати внизу, :r — оновити, :o — ордер, :x — не стежити
       if (k === '_') { setPump(st, b === '1'); save(); done(b === '1' ? 'Включил' : 'Выключил'); return /^Памп/.test(c.message.text || '') ? edit(pumpView(st)) : show(pumpView(st)); }
-      const w = st.mk?.[k]; if (b === 'o') { done(); return show(await card(k)); } if (b === 'x') { const z = stop(C, k); save(); done('Больше не слежу'); return edit(gone(z?.c || findCol(C, k) || k)); }
+      const w = st.mk?.[k]; if (b === 'b') { done(); const m = C.ml?.[k]; if (m) m.scr = 0; if (!w) return edit(gone(findCol(C, k) || k)); if (m?.last) return edit(m.last); if (m) m.now = 1; C.wake = 1; return; } if (b === 'o') { done(); return show(await card(k)); } if (b === 'x') { const z = stop(C, k); save(); done('Больше не слежу'); return edit(gone(z?.c || findCol(C, k) || k)); }
       if (b === 'r' && w) { const m = C.ml?.[k]; if (m && Date.now() - m.at < 15e3) return done('Уже свежее'); if (m) m.now = 1; C.wake = 1; return done('Обновляю'); } const n = w?.c || findCol(C, k); if (!n) return done('Не нашёл коллекцию'); if (!start(C, n)) { done(); return show(full5); } if (/Больше не слежу/.test(c.message.text || '')) st.mk[k].id = c.message.message_id; save(); return done('Слежу за рынком');
+    }
+    if (a === 'j' || a === 'e') { // нові лоти: j:ключ:сторінка:лише з плюсом:оновити, j:ключ:n — новим повідомленням, j:ключ:x — закрити; e:подарунок:сторінка:лише з плюсом — картка лота
+      const key = a === 'e' ? lotKey(k) : k, w = st.mk?.[key], home = w?.id === c.message.message_id, only = p === '1', name = w?.c || findCol(C, key); if (b === 'x') { done(); return tgSend(token, 'deleteMessage', { chat_id: chat, message_id: c.message.message_id }); }
+      if (!name) return done('Не нашёл коллекцию'); done(a === 'e' ? 'Считаю оценку' : 'Собираю лоты'); if (home) ((C.ml ||= {})[key] ||= {}).scr = Date.now(); const put = b === 'n' ? show : edit, x = await load(C, name, C.gs, Date.now(), fresh === '1'); if (!x) return put(quietLots(name));
+      if (a === 'j') return put(lotsView(x, +b || 0, only, home)); const L = lotOf(x, k); return edit(L ? await lotView(C, x, L, { gs: C.gs, at: +b || 0, only }) : lotsView(x, 0, only, home)); // лота вже немає в списку — показуємо свіжий список
     }
     if (a === 'w') { done(); return edit(mineView(T, st)); }
     if (a === 'q') { done(); if (!(+k > 0)) { st.bud = Date.now(); save(); return edit(budgetMsg(st.free)); } st.bud = 0; await edit({ text: `Смотрю ордера до ${f2(+k)} TON…` }); return edit(await offers(+k)); }
@@ -103,6 +109,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
       const up = parseUp(t); if (up === 't') { C.again = 1; views.push({ text: 'Сейчас пришлю тестовый алерт.' }); continue; } if (up) { if (up !== 'l') { toggle(st, up === 'on'); save(); } views.push(await listUp(C, z => C.gs(z))); continue; }
       const cr = parseCrypto(t); if (cr) { views.push(await cryptoView(cr, DIR)); continue; }
       const pm = parsePump(t); if (pm) { if (pm !== 'l') setPump(st, pm === 'on'); save(); views.push(pumpView(st)); continue; }
+      const lt = parseLots(t); if (lt) { views.push(await lotsMsg(C, lt.q, C.gs)); continue; }
       const mk = parseMkt(t); if (mk) { const c = mk.q && findCol(C, mk.q), all = Object.values(st.mk || {}); if (c) { if (!start(C, c)) views.push(full5); } else if (mk.q || !all.length) views.push({ text: mk.q ? 'Не нашёл такую коллекцию. Выбери её кнопкой «Рынок».' : 'Выбери коллекции кнопкой «Рынок» внизу, буду за ними следить.', reply_markup: KEYS }); else for (const w of all) start(C, w.c); save(); continue; }
       const bare = /^\d{1,5}(?:[.,]\d+)?(?:\s*(?:ton|тон))?$/i.test(t.trim()), g = bare && Date.now() - (st.bud || 0) < 6e5 ? parseFloat(t.replace(',', '.')) : parseBudget(t.trim()); if (g != null) { cap = g; st.bud = g > 0 ? 0 : Date.now(); continue; } // число після «какой бюджет» — це бюджет, а не баланс
       if (parseStats(t)) { let D = null; try { D = market(); settle(st, D); } catch (e) {} views.push({ text: statsText(st, D) }); continue; }
@@ -132,7 +139,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (st.askGoal) { st.out.push(goalText(st, sure(M))); st.askGoal = 0; }
     if (tick || had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await (typeof st.out[0] === 'string' ? say(st.out[0]) : show(st.out[0]))) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(token, 'sendMessage', { chat_id: chat, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
-    if (st.kb !== 10 && await say('<b>Слежу за рынком и пампами</b>\n«Рынок»: выбери до 5 коллекций. Пришлю цены, чужие ордера, новые лоты, продажи и крафты и буду обновлять.\n\nО пампах напишу сам по всем коллекциям от 20 TON. Выключить: «пампы выкл».', true)) { st.kb = 10; save(); } }
+    if (st.kb !== 11 && await say('<b>Новые лоты с оценкой</b>\nПод сообщением «Рынок» есть кнопка «Новые лоты с оценкой». Там модель, фон и цена каждого лота, а если нажать на номер, увидишь цену модели, заработок и вердикт.\n\nПо любой коллекции: «лоты Voodoo Doll». О пампах теперь пишу со звуком и ночью.', true)) { st.kb = 11; save(); } }
   if (tick) try { const n = settle(st, market()); if (n) console.log('поради: перевірено', n); if (Date.now() - (st.rq || 0) > 6 * 36e5) { const L = quiet(P, B); if (L.length) { record(st, L); st.rq = Date.now(); } } } catch (e) { console.log('поради: помилка'); }
   // підсумок тижня: у неділю з 20:00 за Києвом, один раз
   if (tick) { const K = o => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = K({}); if (K({ weekday: 'short' }) === 'Sun' && +K({ hour: '2-digit', hour12: false }) >= 20 && st.wk !== day) { let M = null; try { M = market(); } catch (e) {} const t = weekText(st, sure(M)); if (!t || await say(t)) { st.wk = day; save(); if (t) console.log('підсумок тижня: надіслано'); } } }

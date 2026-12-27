@@ -35,7 +35,7 @@ export function find(F, D, now) {
 export function card(x, fl, tops) {
   const t = Math.max(tops?.mrkt || 0, tops?.portals || 0), ol = topLine(tops);
   return { text: `<b>${esc(x.c)}: памп</b>\n<blockquote>Купили <b>${x.n}</b> за ${x.w} мин, обычно ${x.use < 1 ? 'меньше 1' : f(x.use)}\nЦена <b>${f(x.p)}</b>, была ${f(x.was)}${fl ? `\nЛоты от <b>${f(fl)}</b>` : ''}${ol ? '\n' + ol : ''}</blockquote>\n${t ? `Ордер поймает, только если он выше чужих: от <code>${((Math.floor(t * 100 + 1e-6) + 1) / 100).toFixed(2)}</code>\n` : ''}Гарантии нет: часть таких скачков откатывается за пару часов`,
-    reply_markup: { inline_keyboard: [[{ text: 'Следить за рынком', callback_data: 'y:' + x.k }, { text: 'Открыть на MRKT', url: mrkt(x.c) }], [{ text: 'Не присылать пампы', callback_data: 'y:_:0' }]] } };
+    reply_markup: { inline_keyboard: [[{ text: 'Следить за рынком', callback_data: 'y:' + x.k }, { text: 'Открыть на MRKT', url: mrkt(x.c) }], [{ text: 'Новые лоты с оценкой', callback_data: `j:${x.k}:n` }], [{ text: 'Не присылать пампы', callback_data: 'y:_:0' }]] } };
 }
 export const parsePump = t => { const m = /^\/?(?:памп|пампы|пампи|pump|pumps)(?:\s+(вкл|выкл|викл|увімк|вимк|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|увімк|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
 export const setPump = (st, on) => { (st.pm ||= {}).off = on ? 0 : 1; };
@@ -50,7 +50,7 @@ export async function pumps(C, { gs, send, store, on = () => true, clock = Date.
         if (!await pull(F, gs.post, now)) { if (++bad % 30 === 1) console.log('памп: продажі не прийшли'); } else { bad = 0; if (!said) { said = 1; console.log('памп: дивлюсь, продажів', F.s.size); } }
         for (const x of find(F, C.M, now)) {
           const a = u.a ||= {}; if (now - (a[x.k] || 0) < QUIET || now - (C.st.mk?.[x.k]?.a?.s || 0) < QUIET) continue; const m = {}; await lots(m, x.c, gs, now, sleep); const O = await orders(C, x.k, x.c, gs, now); if (u.off || !on()) break;
-          if (await send(card(x, level(m), O['']))) { a[x.k] = now; for (const k in a) if (now - a[k] > QUIET) delete a[k]; u.l = [...(u.l || []), [now, x.c, x.p]].slice(-10); store(); console.log('памп: алерт'); }
+          if (await send(card(x, level(m), O['']), true)) { a[x.k] = now; for (const k in a) if (now - a[k] > QUIET) delete a[k]; u.l = [...(u.l || []), [now, x.c, x.p]].slice(-10); store(); console.log('памп: алерт'); }
         }
       } else { F.from = 0; F.s?.clear(); }
     } catch (e) { console.log('памп: помилка', e.message); }

@@ -44,7 +44,8 @@ async function push() {
 const store = () => job ||= push().catch(() => console.log('стан не зберігся')).finally(() => { job = null; });
 const flush = async () => { while (job) await job; await store(); };
 let busy = 0; const go = async (m, o) => { busy++; try { await pass(C, m, o); } catch (e) { console.log('помилка проходу:', e.message); } busy--; store(); };
-const send = async v => { const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v, ...hush() }); return r.ok ? r.json.result.message_id : 0; };
+const send = async (v, loud) => { // loud — зі звуком і вночі: про пампи так просив користувач 27.12
+  const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v, ...(loud ? {} : hush()) }); return r.ok ? r.json.result.message_id : 0; };
 
 const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {}); if (wh.ok && wh.json.result?.url) { console.log('у бота є вебхук — не читаю'); process.exit(0); }
 for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
