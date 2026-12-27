@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Улучшения на чёрном</title>
-<!-- Вибір колекцій для алертів про улучшення. Відкривається кнопкою «Улучшения» в боті; вибір іде боту через sendData, на сайт нічого не надсилається -->
+<!-- Вибір колекцій: для алертів про улучшення (кнопка «Улучшения» в боті) і для стеження за ринком (кнопка «Рынок», ?m=1). Вибір іде боту через sendData, на сайт нічого не надсилається -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://nft.fragment.com">
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
@@ -45,6 +45,7 @@ footer{position:fixed;left:0;right:0;bottom:0;padding:12px var(--g) calc(10px + 
 footer>div{max-width:568px;margin:0 auto}
 .go{display:block;width:100%;height:54px;border-radius:15px;background:var(--ink);color:var(--bg);font-weight:500;font-size:16.5px}
 .go:active{opacity:.75}
+.go:disabled{background:var(--card);color:var(--mut);cursor:default}
 .two{display:flex;justify-content:space-between;gap:12px}
 .two button{min-height:44px;color:var(--mut);font-size:15px}
 .out{margin:0;padding:12px 0;text-align:center;color:var(--mut)}
@@ -53,7 +54,7 @@ footer>div{max-width:568px;margin:0 auto}
 </head>
 <body>
 <main>
-<header><h1>Улучшения на чёрном</h1><p id="sub">Отметь, за чем следить. Цены на чёрном фоне, прибыль от 5&nbsp;TON.</p></header>
+<header><h1 id="h">Улучшения на чёрном</h1><p id="sub">Отметь, за чем следить. Цены на чёрном фоне, прибыль от 5&nbsp;TON.</p></header>
 <div class="find"><input id="q" type="search" placeholder="Найти коллекцию" aria-label="Найти коллекцию" autocomplete="off" enterkeyhint="done"></div>
 <div class="grid" id="grid"></div>
 <p class="none" id="none" hidden></p>
@@ -61,26 +62,27 @@ footer>div{max-width:568px;margin:0 auto}
 <footer><div id="bar"><button class="go" id="go" type="button"></button><div class="two"><button id="clr" type="button">Сбросить выбор</button><button id="off" type="button">Выключить алерты</button></div></div><p class="out" id="out" hidden>Открой эту страницу кнопкой «Улучшения» в боте.</p></footer>
 <script>
 (()=>{
-const $=i=>document.getElementById(i),tg=window.Telegram&&Telegram.WebApp,inTg=!!tg&&tg.platform!=='unknown',K='gifts.up',nk=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const $=i=>document.getElementById(i),tg=window.Telegram&&Telegram.WebApp,inTg=!!tg&&tg.platform!=='unknown',M=new URLSearchParams(location.search).get('m')==='1',MAX=5,K=M?'gifts.mk':'gifts.up',nk=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+if(M){document.title='Рынок коллекций';$('h').textContent='Рынок коллекций';$('sub').textContent='Выбери до 5. Пришлю цены, новые лоты, продажи и крафты, дальше обновляю сам.';$('out').textContent='Открой эту страницу кнопкой «Рынок» в боте.'}
 const paint=()=>document.documentElement.classList.toggle('light',inTg?tg.colorScheme==='light':matchMedia('(prefers-color-scheme: light)').matches);
 paint();if(inTg){tg.ready();tg.expand();tg.onEvent('themeChanged',paint);try{tg.setHeaderColor(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())}catch(e){}}
 let S={c:[],off:0};try{S=Object.assign(S,JSON.parse(localStorage.getItem(K)))}catch(e){}
-const sel=new Set((S.c||[]).map(nk)),name={};
+const sel=new Set((S.c||[]).map(nk)),name={},had=sel.size;
 const col=n=>n+' '+(n%10===1&&n%100!==11?'коллекцией':'коллекциями');
-function bar(){const n=sel.size;$('go').textContent=n?'Следить за '+col(n):'Следить за всеми';$('clr').style.visibility=n?'':'hidden';$('off').hidden=!!S.off;$('grid').classList.toggle('some',n>0)}
-function send(off){const c=[...sel].map(k=>name[k]||k);try{localStorage.setItem(K,JSON.stringify({c,off:off?1:0}))}catch(e){}tg.sendData(JSON.stringify({u:1,c,off:off?1:0}))}
+function bar(){const n=sel.size;if(M){$('go').textContent=n?'Следить за '+col(n):had?'Ни за чем не следить':'Выбери коллекцию';$('go').disabled=!n&&!had;$('clr').style.visibility=n?'':'hidden';$('off').hidden=true;$('grid').classList.toggle('some',n>0);return}$('go').textContent=n?'Следить за '+col(n):'Следить за всеми';$('clr').style.visibility=n?'':'hidden';$('off').hidden=!!S.off;$('grid').classList.toggle('some',n>0)}
+function send(off){const c=[...sel].map(k=>name[k]||k);try{localStorage.setItem(K,JSON.stringify({c,off:off?1:0}))}catch(e){}tg.sendData(JSON.stringify(M?{m:1,c}:{u:1,c,off:off?1:0}))}
 function pic(sn,j){const i=new Image();let n=1;i.alt='';if(j>11)i.loading='lazy';else i.fetchPriority='high';i.decoding='async';i.onerror=()=>{if(n<5)i.src=src(++n);else i.remove()};const src=n=>'https://nft.fragment.com/gift/'+sn+'-'+n+'.medium.jpg';i.src=src(1);return i}
-function draw(L){const g=$('grid');g.textContent='';L.forEach(([c,b,o,nw],j)=>{const k=nk(c);name[k]=c;const t=document.createElement('button'),p=document.createElement('span'),h=document.createElement('b'),s=document.createElement('small');
-  t.className='it';t.type='button';t.dataset.k=k;t.setAttribute('aria-pressed',sel.has(k));p.className='pic';p.append(pic(k,j));p.insertAdjacentHTML('beforeend','<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3.4 3.4L12 3.6"/></svg>');h.textContent=c;s.textContent=nw&&!b&&!o?'новинка':'от '+(b||o)+' TON';t.append(p,h,s);g.append(t)});
+function draw(L){const g=$('grid');g.textContent='';L.forEach((r,j)=>{const[c,b,o,nw]=M?[r[0],r[1],0,r[2]]:r;const k=nk(c);name[k]=c;const t=document.createElement('button'),p=document.createElement('span'),h=document.createElement('b'),s=document.createElement('small');
+  t.className='it';t.type='button';t.dataset.k=k;t.setAttribute('aria-pressed',sel.has(k));p.className='pic';p.append(pic(k,j));p.insertAdjacentHTML('beforeend','<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3.4 3.4L12 3.6"/></svg>');h.textContent=c;s.textContent=nw&&!b&&!o?'новинка':'от '+(b||o).toLocaleString('ru-RU')+' TON';t.append(p,h,s);g.append(t)});
   for(const k of[...sel])if(!name[k])name[k]=(S.c||[]).find(z=>nk(z)===k)||k;bar();find()}
-function find(){const q=nk($('q').value),raw=$('q').value.trim();let n=0;for(const t of $('grid').children){t.hidden=!!raw&&!(q&&t.dataset.k.includes(q));n+=!t.hidden}$('none').hidden=!$('grid').children.length||n>0;$('none').textContent='Такой здесь нет: на чёрном она пока не даёт 5 TON прибыли.'}
-$('grid').onclick=e=>{const t=e.target.closest('.it');if(!t)return;const k=t.dataset.k,on=!sel.has(k);on?sel.add(k):sel.delete(k);t.setAttribute('aria-pressed',on);try{tg.HapticFeedback.selectionChanged()}catch(e){}bar()};
+function find(){const q=nk($('q').value),raw=$('q').value.trim();let n=0;for(const t of $('grid').children){t.hidden=!!raw&&!(q&&t.dataset.k.includes(q));n+=!t.hidden}$('none').hidden=!$('grid').children.length||n>0;$('none').textContent=M?'Такой коллекции не нашёл.':'Такой здесь нет: на чёрном она пока не даёт 5 TON прибыли.'}
+$('grid').onclick=e=>{const t=e.target.closest('.it');if(!t)return;const k=t.dataset.k,on=!sel.has(k);if(M&&on&&sel.size>=MAX){$('go').textContent='Можно выбрать только 5';try{tg.HapticFeedback.notificationOccurred('warning')}catch(e){}setTimeout(bar,1600);return}on?sel.add(k):sel.delete(k);t.setAttribute('aria-pressed',on);try{tg.HapticFeedback.selectionChanged()}catch(e){}bar()};
 $('q').oninput=find;$('q').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 $('clr').onclick=()=>{sel.clear();for(const t of $('grid').children)t.setAttribute('aria-pressed',false);bar()};
 $('go').onclick=()=>send(false);$('off').onclick=()=>send(true);
-if(S.off)$('sub').textContent='Сейчас алерты выключены. Выбери коллекции, и включу снова.';
+if(S.off&&!M)$('sub').textContent='Сейчас алерты выключены. Выбери коллекции, и включу снова.';
 if(!inTg){$('bar').hidden=true;$('out').hidden=false}
-const get=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>Array.isArray(j.r)&&j.r.length?j.r:Promise.reject());
+const get=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{const a=j[M?'m':'r'];return Array.isArray(a)&&a.length?a:Promise.reject()});
 get('https://raw.githubusercontent.com/Kugamu/gift-tracker/data/upg.json').catch(()=>get('upg-seed.json')).then(draw).catch(()=>{$('none').hidden=false;$('none').textContent='Список не загрузился. Закрой страницу и открой ещё раз.';bar()});
 bar();
 })();
