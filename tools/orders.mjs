@@ -6,10 +6,13 @@
 import { nk, isBlack } from './black.mjs';
 const DAY = 1440, FEE = .02, E = encodeURIComponent, MKN = { mrkt: 'MRKT', portals: 'Portals' }, MK = ['mrkt', 'portals'], URL = { mrkt: 'https://t.me/mrkt/app', portals: 'https://t.me/portals/market' };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU'), q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; }, up = v => Math.ceil(v * 100 - 1e-6) / 100;
-export const nameOf = x => x.c + (x.b ? ', фон ' + x.b : ''), pathOf = x => 'history/orders?collection=' + E(x.c) + (x.m ? '&model=' + E(x.m) : '') + (x.b ? '&backdrop=' + E(x.b) : '');
+export const nameOf = x => x.c + (x.m ? ', ' + x.m : '') + (x.b ? ', фон ' + x.b : '');
+export const pathOf = x => 'history/orders?collection=' + E(x.c) + (x.m ? '&model=' + E(x.m) : '') + (x.b ? '&backdrop=' + E(x.b) : '');
 const has = (l, v) => (l || []).some(x => nk(x?.name ?? x) === nk(v));
 // чужий ордер конкурує з моїм, якщо закриває всі подарунки, які закриває мій
 export const rival = (z, o) => z.market === o.mk && !(z.symbols || []).length && (!(z.models || []).length || o.m && has(z.models, o.m)) && (!(z.backdrops || []).length || o.b && has(z.backdrops, o.b));
+// Чий це ордер. Перебивають і на 0,001, і на 1 нано (проба 27.12: 150.001, 23.3601, 12.950000001), тож мій — лише рівно за моєю ціною; трохи нижче (24.999999999) — це округлення маркету
+export const isMine = (p, o) => p > o.p - 1e-6 && p < o.p + 5e-10;
 export const topOf = (R, o) => R.filter(z => rival(z, o)).reduce((a, z) => Math.max(a, +z.normalizedPrice || 0), 0);
 
 // план: y — за скільки реально продати, max — дорожче ордер не ставити, n — продажів за добу, mk — ціни продажів за 2 доби на кожному маркеті
@@ -72,34 +75,39 @@ export function stateLine(p, top) {
 }
 
 // ---- мої ордери ----
-// прапорці стеження, які скидаємо разом із ціною: s — перебили, v — бачили його, w/wd — невигідний з якого часу і чи казали, ch/cd — можна дешевше
-export const fresh = () => ({ s: 0, v: 0, miss: 0, w: 0, wd: 0, ch: 0, cd: 0 });
+// прапорці стеження, які скидаємо разом із ціною: s — перебили (1) або вищий був від початку (2), hd — про це людина вже знає, v — бачили його, g/ga — не видно з якого часу і чи знає про це людина, gt — відколи шукаємо покупку,
+// lq — залишок на MRKT, який точно мій, w/wd — невигідний з якого часу і чи казали, ch/cd — можна дешевше
+export const fresh = () => ({ s: 0, hd: 0, v: 0, miss: 0, g: 0, ga: 0, gt: 0, lq: 0, pm: 0, w: 0, wd: 0, ch: 0, cd: 0 });
 // найнижча ціна, за якої так дешево продають не рідше, ніж треба для тієї самої швидкості
 const same = (p, mk, x) => { const n = SPEED.find(z => p.mk[mk].filter(v => v <= x + 1e-6).length >= z[0])?.[0]; return n ? up(p.mk[mk][n - 1]) : 1e9; };
 export const oid = () => Math.random().toString(36).slice(2, 7);
-export function addOrder(st, o, now = Date.now()) { st.o ||= []; const same = st.o.find(x => nk(x.c) === nk(o.c) && nk(x.b) === nk(o.b) && !x.m && x.mk === o.mk); if (same) { Object.assign(same, { p: o.p, ...fresh(), at: now }); return same; } const x = { id: oid(), c: o.c, mk: o.mk, p: o.p, b: o.b || '', m: '', at: now }; st.o = [...st.o, x].slice(-20); return x; }
-export function parseOrder(t) { const m = /^\/?(?:ордер|order)\s+(.+?)\s+(\d{1,5}(?:[.,]\d{1,2})?)(?:\s*(?:ton|тон))?(?:\s+(?:на\s+)?(mrkt|мркт|portals|порталс?))?$/i.exec(String(t || '').trim()); if (!m) return null; const b = /[\s,]+(?:фон\s+)?(onyx black|onyx|black|чёрный|черный|оникс)$/i.exec(m[1]); return { q: b ? m[1].slice(0, b.index) : m[1], b: b ? (/^on|оник/i.test(b[1]) ? 'Onyx Black' : 'Black') : '', p: parseFloat(m[2].replace(',', '.')), mk: /^[pп]/i.test(m[3] || '') ? 'portals' : 'mrkt' }; }
-export function ordersMsg(st) { const L = st.o || []; if (!L.length) return { text: 'Твоих ордеров не вижу. Нажми «Поставил» под подбором или напиши:\nордер Loot Bag 181,5' }; return { text: '<b>Твои ордера</b>\n\n' + L.map(o => `<b>${esc(nameOf(o))}</b>${o.m ? ', ' + esc(o.m) : ''}\n${f2(o.p)} на ${MKN[o.mk]}${o.s ? `, <b>перебили: ${f2(o.top)}</b>` : o.v ? ', первый' : ''}`).join('\n\n'), reply_markup: { inline_keyboard: L.filter(o => o.id).map(o => [{ text: `Снял: ${nameOf(o)}, ${f2(o.p)}`, callback_data: 'x:' + o.id }]) } }; }
-// R — свіжий список ордерів. Повертає {out} — перебили, {gone} — ордер зник (спрацював або знятий)
+// один ордер на місце: колекція + модель + фон + маркет. Повторний запис міняє ціну й кількість; na — не писати, коли перебили; null — список повний
+export const MAXO = 100, keyOf = o => [o.c, o.m, o.b].map(nk).join('|') + '|' + o.mk;
+export function addOrder(st, o, now = Date.now()) { st.o ||= []; const q = o.q || 1, same = st.o.find(x => keyOf(x) === keyOf(o)); if (same) { if (same.p !== o.p || same.g) Object.assign(same, { ...fresh(), at: now }); Object.assign(same, { p: o.p, q, lq: 0 }); if (o.na !== undefined) same.na = o.na ? 1 : 0; return same; } if (st.o.length >= MAXO) return null; const x = { id: oid(), c: o.c, mk: o.mk, p: o.p, b: o.b || '', m: o.m || '', q, na: o.na ? 1 : 0, at: now }; st.o = [...st.o, x]; return x; }
+export function parseOrder(t) { const m = /^\/?(?:ордер|order)\s+(.+?)\s+(\d{1,5}(?:[.,]\d{1,9})?)(?:\s*(?:ton|тон))?(?:\s+(?:на\s+)?(mrkt|мркт|portals|порталс?))?$/i.exec(String(t || '').trim()); if (!m) return null; const b = /[\s,]+(?:фон\s+)?(onyx black|onyx|black|чёрный|черный|оникс)$/i.exec(m[1]); return { q: b ? m[1].slice(0, b.index) : m[1], b: b ? (/^on|оник/i.test(b[1]) ? 'Onyx Black' : 'Black') : '', p: parseFloat(m[2].replace(',', '.')), mk: /^[pп]/i.test(m[3] || '') ? 'portals' : 'mrkt' }; }
+// R — свіжий список ордерів. Повертає {over} — перебили (пише book.mjs), {out} — порада, {gone} — ордер зник (спрацював або знятий), {part} — скількох із замовлених уже немає
 export function checkOrder(o, R, p, now = Date.now()) {
-  o.id ||= oid(); const L = R.filter(z => rival(z, o)).map(z => +z.normalizedPrice || 0).filter(x => x > 0), top = Math.max(0, ...L), here = L.some(x => Math.abs(x - o.p) < .006), deep = L.some(x => x < o.p - .006); if (!top) return null; o.top = top;
-  if (here) { o.v = 1; o.miss = 0; } else if (o.v && deep && ++o.miss >= 2) return { gone: true }; // список ордерів буває обрізаний: зник — лише коли видно й дешевші
+  o.id ||= oid(); const Z = R.filter(z => rival(z, o)), L = Z.map(z => +z.normalizedPrice || 0).filter(x => x > 0), top = Math.max(0, ...L), at = Z.filter(z => isMine(+z.normalizedPrice, o)), here = at.length > 0, deep = L.some(x => x < o.p - 1e-6); if (!top) return null; o.top = top;
+  if (here) { o.v = 1; o.miss = o.g = o.ga = o.gt = 0; const q = o.q || 1, n = at.length === 1 && o.mk === 'mrkt' ? at[0].quantity || 0 : 0; if (n === q) { o.lq = n; o.pm = 0; } else if (q > 1 && o.lq === q && n > 0 && n < q) return { part: q - n }; }
+  else if (o.g) return null; else if (deep) { o.miss = (o.miss || 0) + 1; if (o.v && o.miss >= 2) return { gone: true }; if (!o.v && o.miss >= 3 && now - (o.at || 0) > 6e5) { o.g = now; return null; } } // список ордерів буває обрізаний: зник — лише коли видно й дешевші
   // «сними»: ордер уже не дає заробітку за цінами останньої доби, і так щонайменше годину. Перевірка на тижні: з таких, що потім спрацювали, у мінус пішла половина проти 12% зазвичай.
   // Поріг за «ціною продажу» (найнижчою з трьох) не годиться: після нього у плюс виходили 82%
-  const get = p?.day > 0 && !o.m ? p.day * (1 - FEE) - o.p : 1; if (get >= (o.wd ? o.p * .01 : 0)) o.w = o.wd = 0; else { o.w ||= now; if (o.wd) return null; if (now - o.w >= 36e5) { o.wd = 1;
+  // Для моделі продажів менше, тож чекаємо на явний мінус — від 3%
+  const get = p?.day > 0 ? p.day * (1 - FEE) - o.p : 1; if (get >= (o.wd ? o.p * .01 : o.m ? -o.p * .03 : 0)) o.w = o.wd = 0; else { o.w ||= now; if (o.wd) return null; if (now - o.w >= 36e5) { o.wd = 1;
     return { undo: () => { o.wd = 0; }, out: { text: `<b>Лучше сними ордер: ${esc(nameOf(o))}</b>\nСейчас обычно продают за <b>${f(p.day)}</b>, а твой ордер ${f2(o.p)}. Если сработает, ${get > -.05 ? 'заработка не будет' : `выйдет <b>${f(get)} TON</b>`}.` + (p.max > 0 ? `\nС заработком можно ставить не выше <b>${f2(Math.floor(p.max * 100) / 100)}</b>` : ''), reply_markup: { inline_keyboard: [[{ text: 'Снял', callback_data: 'x:' + o.id }]] } } }; } }
-  if (top <= o.p + .001) { o.s = 0; if (!p?.mk || o.m || !here) return null;
+  if (top < o.p + 5e-10) { o.s = o.hd = 0; if (!p?.mk || o.m || !here) return null;
     // «можно дешевле»: другий ордер далеко, а за нижчою ціною продають так само часто. Чекаємо 10 хвилин, бо ордери часто переставляють
-    const rest = [...L]; rest.splice(rest.findIndex(x => Math.abs(x - o.p) < .006), 1); const next = Math.max(0, ...rest), x = Math.max(up(next + .01), same(p, o.mk, o.p)), many = R.some(z => rival(z, o) && Math.abs(+z.normalizedPrice - o.p) < .006 && z.quantity > 1);
+    const rest = [...L]; rest.splice(rest.findIndex(x => isMine(x, o)), 1); const next = Math.max(0, ...rest), x = Math.max(up(next + .01), same(p, o.mk, o.p)), many = R.some(z => rival(z, o) && isMine(+z.normalizedPrice, o) && z.quantity > (o.q || 1));
     if (!next || many || o.p - x < Math.max(1, o.p * .015)) { o.ch = 0; return null; } o.ch ||= now; if (now - o.ch < 6e5 || now - (o.cd || 0) < 432e5) return null; o.cd = now;
     return { undo: () => { o.cd = 0; }, out: { text: `<b>Можно дешевле: ${esc(nameOf(o))}</b>\nТы первый за ${f2(o.p)}, следующий ордер всего ${f2(next)}.\nОпусти до <code>${x.toFixed(2)}</code>: останешься первым и сэкономишь <b>${f(o.p - x)} TON</b>`, reply_markup: { inline_keyboard: [[{ text: `Опустил до ${f2(x)}`, callback_data: `u:${o.id}:${x}`, style: 'success' }]] } } }; }
-  o.ch = 0; if (o.s) return null; o.s = 1;
-  const x = up(top + .01), ok = p && !o.m && x <= p.max;
-  return { out: { text: `<b>Твой ордер перебили: ${esc(nameOf(o))}</b>${o.m ? '\n' + esc(o.m) : ''}\n` + (ok ? `Подними до <b>${f2(x)}</b>, продашь за <b>${f(p.y)}</b>: <b>+${f(p.y * (1 - FEE) - x)} TON</b>` : `Первый теперь <b>${f2(top)}</b>, у тебя ${f2(o.p)}` + (p && !o.m ? `\nВыше <b>${f2(p.max)}</b> не поднимай: заработка не будет` : '')), reply_markup: { inline_keyboard: [[...(ok ? [{ text: `Поднял до ${f2(x)}`, callback_data: `u:${o.id}:${x}`, style: 'success' }] : []), { text: 'Снял', callback_data: 'x:' + o.id }]] } } };
+  // записаний на сторінці (pg) і жодного разу не був першим — отже, його так і поставили, це не «перебили»
+  o.ch = 0; if (o.s) return null; if (o.pg && !o.v) { o.s = 2; return null; } o.s = 1; return { over: true };
 }
 // яка покупка закрила мій ордер: продаж тієї самої колекції за моєю ціною після since. MRKT інколи показує ціну разом із 2% покупця
 export function parseSales(h) { return [...String(h).matchAll(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>[\s\S]*?datetime="([^"]+)"/g)].map(x => { const s = x[1].replace(/<br\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&'), n = s.match(/Gift Sold\s*([^\n#]+?)\s*#(\d+)/), p = s.match(/Price:\s*([\d.,]+)/), b = s.match(/Backdrop:\s*([^(\n]+?)\s*\(/), m = s.match(/Model:\s*([^(\n]+?)\s*\(/); return n && p ? { c: n[1], slug: n[1].replace(/[^A-Za-z0-9]/g, '') + '-' + n[2], n: `${n[1]} #${n[2]}`, p: +p[1].replace(/,/g, ''), b: b?.[1] || '', m: m?.[1] || '', t: Date.parse(x[2]) } : null; }).filter(Boolean); }
-export async function findFill(o, since, page = u => fetch(u, { signal: AbortSignal.timeout(10000) }).then(r => r.ok ? r.text() : '').catch(() => '')) {
-  const h = await page('https://t.me/s/' + (o.mk === 'mrkt' ? 'mrktnotification' : 'portals_notifications') + '?q=' + E(o.c.replace(/[’']s\b/g, ''))); if (!h) return null;
-  const L = parseSales(h).filter(x => nk(x.c) === nk(o.c) && x.t > since && (!o.b || nk(x.b) === nk(o.b)) && (Math.abs(x.p - o.p) < .011 || o.mk === 'mrkt' && Math.abs(x.p - o.p * 1.02) < .02)); return [...new Map(L.map(x => [x.slug, x])).values()];
+// Канал показує лише останні пости колекції, тож спершу питаємо Satellite саме про цю модель і фон
+export async function findFill(o, since, page = u => fetch(u, { signal: AbortSignal.timeout(10000) }).then(r => r.ok ? r.text() : '').catch(() => ''), gs = null) {
+  const near = p => Math.abs(p - o.p) < .011 || o.mk === 'mrkt' && Math.abs(p - o.p * 1.02) < .02, one = L => [...new Map(L.map(x => [nk(x.slug), x])).values()], r = gs?.post && await gs.post('history/' + E(o.c), { ...(o.m ? { models: [o.m] } : {}), ...(o.b ? { backdrops: [o.b] } : {}), sortBy: 'date', pageSize: 20 }), S = Array.isArray(r?.content) ? r.content.filter(x => x.slug && x.market === o.mk && x.kind !== 'lucky_buy' && x.gamble !== true && Date.parse(x.soldAt) > since && near(+x.normalizedPrice)).map(x => ({ c: o.c, slug: x.slug, n: `${o.c} #${x.number || String(x.slug).split('-').pop()}`, p: +x.normalizedPrice, b: x.backdropName || '', m: x.modelName || '', t: Date.parse(x.soldAt) })) : null; if (S?.length) return one(S);
+  const h = await page('https://t.me/s/' + (o.mk === 'mrkt' ? 'mrktnotification' : 'portals_notifications') + '?q=' + E(o.c.replace(/[’']s\b/g, ''))); if (!h) return S;
+  return one(parseSales(h).filter(x => nk(x.c) === nk(o.c) && x.t > since && (!o.b || nk(x.b) === nk(o.b)) && (!o.m || nk(x.m) === nk(o.m)) && near(x.p)));
 }

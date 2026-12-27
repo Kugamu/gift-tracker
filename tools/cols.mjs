@@ -6,6 +6,8 @@ import { doOwn } from './own.mjs';
 import { dress } from './bought.mjs';
 import { undercut } from './undercut.mjs';
 import { oid, best, maybe, mineOf, stateLine, topsOf, nameOf, pathOf, checkOrder, findFill } from './orders.mjs';
+import { news, planOf, code } from './book.mjs';
+import { see, around, stale, mineToo } from './near.mjs';
 const DAY = 1440, PAGE = 14;
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; };
 
@@ -44,26 +46,43 @@ export function mineView(T, st) {
 export function follow(T, st, k, on) { st.fol ||= {}; if (on) st.fol[k] = T[k]?.c || k; else delete st.fol[k]; }
 
 // ---- живе стеження ----
-const GAP = +(process.env.GAP || 300) * 1000; // як часто дивимось на кожен свій подарунок
-// крок на 5 секунд: свої ордери — раз на хвилину, свої подарунки (чи не підрізали) — раз на 5 хвилин, решта часу — перші ордери там, де місце можливе, щоб підбір відповідав одразу. Сам бот про них не пише
-export async function live(C, { gs, send, store, on = () => true, step = 5000, busy = () => false }) {
-  const sleep = ms => new Promise(r => setTimeout(r, ms)); let i = 0;
+// стан зберігаємо не після кожної дрібниці: зміна статусу — за 20 секунд, чужі ордери поруч — за 2 хвилини
+const later = (C, now, ms) => { C.sv = Math.min(C.sv || Infinity, now + ms); };
+const OGAP = +(process.env.OGAP || 60) * 1000, GAP = +(process.env.GAP || 300) * 1000; // як часто дивимось на кожен свій подарунок
+// крок на 5 секунд: свої ордери — раз на хвилину (коли їх понад 24, то рідше: по 2,5 секунди на кожен), раз на 15 хвилин — сусідні ордери (near.mjs), свої подарунки (чи не підрізали) — раз на 5 хвилин, решта часу — перші ордери там, де місце можливе, щоб підбір відповідав одразу. Сам бот про них не пише
+export async function live(C, { gs, send, edit = async () => {}, del = async () => {}, store, on = () => true, step = 5000, busy = () => false }) {
+  const sleep = ms => new Promise(r => setTimeout(r, ms)); let i = 0, n = 0;
   while (on()) {
     try {
       if (busy() || !C.P) { await sleep(400); continue; }
-      const now = Date.now(), o = (C.st.o || []).find(x => now - (C.seen[x.id] || 0) > 6e4), gift = (C.st.g || []).find(x => now - (C.seen['g:' + x.n] || 0) > GAP);
-      if (o) { o.id ||= oid(); const r = await gs(pathOf(o)); if (Array.isArray(r)) await mine(C, o, r, send, store); C.seen[o.id] = now; }
-      else if (gift) { const k = 'g:' + gift.n; C.seen[k] = now; const c = C.M?.cols?.find(x => nk(x) === nk(gift.c)) || gift.c, v = await undercut(gs, gift, c); if (v) { if (!await send(v)) { gift.l.first = 1; delete gift.l.t; } console.log('підрізали: повідомив'); store(); } else if (gift.l?.w && now - gift.l.w < 6e4) C.seen[k] = now - GAP + Math.min(6e4, GAP); }
+      const now = Date.now(), O = C.st.o || [], age = x => now - (C.seen[x.id ||= oid()] || 0), gap = Math.max(OGAP, O.length * 2500), due = O.filter(x => age(x) > gap).sort((a, b) => age(b) - age(a)).slice(0, O.length > 12 ? 3 : 1);
+      for (const o of due) {
+        const r = await gs(pathOf(o)); C.seen[o.id] = Array.isArray(r) ? now : now - gap + 15e3; if (!Array.isArray(r) || !C.st.o.includes(o)) continue; // відмовили — питаємо ще раз за 15 секунд
+        const s0 = o.s; if (see(o, r, now)) later(C, now, 12e4); await mine(C, o, r, send, store); C.st.ot = now - now % 6e4;
+        if (C.st.o.includes(o) && (stale(o, now) || o.s === 1 && s0 !== 1 && stale(o, now, 12e4)) && await around(o, gs, now)) later(C, now, 12e4);
+      }
+      if (O.length) await news(C, { send, edit, del, store });
+      if (C.sv && now >= C.sv) { C.sv = 0; store(); }
+      if (due.length && n++ % 2 === 0) { await sleep(step); continue; } // ордерів багато — через раз лишаємо місце іншому
+      const gift = (C.st.g || []).find(x => now - (C.seen['g:' + x.n] || 0) > GAP);
+      if (gift) { const k = 'g:' + gift.n; C.seen[k] = now; const c = C.M?.cols?.find(x => nk(x) === nk(gift.c)) || gift.c, v = await undercut(gs, gift, c); if (v) { if (!await send(v)) { gift.l.first = 1; delete gift.l.t; } console.log('підрізали: повідомив'); store(); } else if (gift.l?.w && now - gift.l.w < 6e4) C.seen[k] = now - GAP + Math.min(6e4, GAP); }
       else { const Q = Object.keys(C.P).filter(k => maybe(C.P[k])), k = Q[i++ % Q.length], t = k && await topsOf(C.P[k], gs); if (t) C.B[k] = { ...t, t: Date.now() }; }
     } catch (e) { console.log('стеження: помилка', e.message); }
     await sleep(step);
   }
 }
-// мій ордер: перебили — кажемо, до якої ціни піднімати; зник і в каналі є така сама покупка — записуємо подарунок
+// мій ордер. Перебили — збираємо в одне повідомлення (book.mjs). Зник або залишилось менше — шукаємо покупку за моєю ціною: одна — записуємо подарунок, кілька — питаємо, котрий мій.
+// Не знайшли — 10 хвилин перевіряємо ще, бо канал відстає, а тоді кажемо, що ордера не видно. Зі списку сам не зникає: людина могла поповнити баланс, і він повернеться
 export async function mine(C, o, r, send, store, now = Date.now(), fill = findFill, own = doOwn) {
-  const p = o.m ? null : Object.values(C.P).find(x => nk(x.c) === nk(o.c) && nk(x.b) === nk(o.b)), e = checkOrder(o, r, p, now); if (o.v && !o.miss) o.sn = now; if (!e) return;
-  if (e.out) { if (!await send(e.out)) e.undo ? e.undo() : o.s = 0; store(); return; }
-  const L = await fill(o, (o.sn || now) - 18e4); if (!L) return; const st = C.st; let text = `Ордер <b>${esc(nameOf(o))}</b> за ${o.p} больше не стоит.\nЕсли он сработал, пришли ссылку на подарок.`, kb = null;
-  if (L.length === 1 && !(st.g || []).some(g => nk(g.slug) === nk(L[0].slug))) { const t = await own(st, { k: 'buy', slug: L[0].slug, p: o.p, t: now }); if (!t) return; if (/^Записал/.test(t)) { const z = st.g?.find(g => nk(g.slug) === nk(L[0].slug)); if (z) z.bm = o.mk; const v = C.gs ? await dress(C.gs, st, L[0].slug, t, C.P) : t; text = `<b>Ордер сработал</b>\n\n${v.text || t}`; kb = [...(v.reply_markup?.inline_keyboard || []), [{ text: 'Это не мой', callback_data: 'd:' + L[0].slug }]]; } }
-  st.o = st.o.filter(x => x !== o); await send({ text, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}) }); store(); console.log('мій ордер: зник');
+  let st = C.st; const was = code(o), e = checkOrder(o, r, planOf(C, o), now); if (o.v && !o.miss && !o.g) o.sn = now - now % 6e4; if (!e) { if (code(o) !== was) later(C, now, 2e4); return; }
+  if (e.out) { if (!await send(e.out)) e.undo?.(); return store(); } if (e.over) { if (mineToo(st, o)) o.s = 2; return later(C, now, 2e4); }
+  const all = e.part || o.q || 1, L = await fill(o, (o.sn || now) - 18e4, undefined, C.gs); if (!L) return; st = C.st; // поки питали, список могли змінити
+  // купівлю міг уже записати інший прохід (профіль, посилання від людини) — тоді ордер теж сповнений; fs — покупки, які цьому ордеру вже зараховано
+  const has = x => [...(st.g || []), ...(st.done || []).map(d => ({ slug: d.s }))].some(g => nk(g.slug) === nk(x.slug)), A = L.filter(x => !o.fs?.includes(nk(x.slug))), K = A.filter(has).slice(0, all), need = all - K.length, N = need ? A.filter(x => !has(x)) : [], title = `<b>${esc(nameOf(o))}</b> за ${o.p.toLocaleString('ru-RU')}`; let got = K.length; const mark = x => { o.fs = [...(o.fs || []), nk(x.slug)].slice(-20); }; K.forEach(mark);
+  if (N.length > need) { await send({ text: `Ордер ${title} сработал, но за эту цену купили сразу несколько. Какой твой?`, reply_markup: { inline_keyboard: N.slice(0, 5).map(x => [{ text: x.n || x.slug, callback_data: `b:${x.slug}:${o.p}` }]) } }); got = all; }
+  else for (const x of N) { const t = await own(st, { k: 'buy', slug: x.slug, p: o.p, t: now }); if (!t) break; if (!/^Записал/.test(t)) continue; const z = st.g?.find(g => nk(g.slug) === nk(x.slug)); if (z) z.bm = o.mk; const v = C.gs ? await dress(C.gs, st, x.slug, t, C.P) : t; got++; mark(x);
+    const left = (o.q || 1) - got; await send({ text: `<b>Ордер сработал</b>${left > 0 ? `, осталось купить ${left}` : ''}\n\n${v.text || t}`, reply_markup: { inline_keyboard: [...(v.reply_markup?.inline_keyboard || []), [{ text: 'Это не мой', callback_data: 'd:' + x.slug }]] } }); }
+  if (got) { console.log('мій ордер: спрацював'); o.q = (o.q || 1) - got; o.lq = o.pm = o.gt = 0; if (o.q < 1) C.st.o = C.st.o.filter(x => x !== o); else if (e.gone) { o.g = now; o.ga = 1; } return store(); }
+  if (e.part) { if ((o.pm = (o.pm || 0) + 1) > 4) o.lq = 0; return; } // продажу так і не побачили: можливо, людина сама зменшила кількість
+  o.gt ||= now; if (now - o.gt >= 6e5) { o.g = now; o.gt = 0; store(); console.log('мій ордер: не видно'); }
 }

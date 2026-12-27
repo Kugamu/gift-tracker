@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pass, seal, unseal } from './my.mjs';
+import { bookData } from './book.mjs';
 import { sealApp, appData, feed, watch, free } from './own.mjs';
 import { tgSend, tidy, hush } from './tg.mjs';
 import { table, live } from './cols.mjs';
@@ -31,17 +32,19 @@ if (read(OUT + '/cfg.json')) fs.copyFileSync(OUT + '/cfg.json', DIR + '/cfg.json
 async function market() { try { await git(['fetch', '-q', '--depth=1', 'origin', 'data']); for (const f of ['market.json', 'hist.json']) { const b = await git(['show', 'FETCH_HEAD:' + f]); const j = JSON.parse(b); fs.writeFileSync(DIR + '/' + f, b); if (f === 'market.json') C.M = j; } C.T = table(DIR, C.M); C.P = plans(C.M); apply(C); warm(); return true; } catch (e) { console.log('дані ринку не оновились'); return false; } }
 const outdated = async () => { try { const h = String(await git(['ls-remote', 'origin', 'refs/heads/main'])).slice(0, 40); return !!GITHUB_SHA && h.length === 40 && h !== GITHUB_SHA; } catch (e) { return false; } };
 // зберігаємо у фоні, по одному разу; номер останнього повідомлення не рахуємо за зміну — його памʼятає й сам Telegram
-const snap = () => [JSON.stringify({ ...C.st, off: 0 }), C.st.ak ? JSON.stringify(appData(C.st)) : '', read(DIR + '/cfg.json', '')]; let was = '', job = null;
+const snap = () => [JSON.stringify({ ...C.st, off: 0 }), C.st.ak ? JSON.stringify({ ...appData(C.st), ...bookData(C.st) }) : '', read(DIR + '/cfg.json', '')]; let was = '', kept = '', job = null, bad = false;
+// ордери перевіряємо весь час, і службові поля (коли бачили, хто поруч) міняються щохвилини: разом зі станом зберігаємо, але заради них самих ще раз поспіль не записуємо
+const core = () => JSON.stringify({ ...C.st, off: 0, ot: 0, o: (C.st.o || []).map(({ sn, nt, l, n, lt, top, miss, gt, pm, lq, w, ch, ...x }) => x) }) + read(DIR + '/cfg.json', '');
 async function push() {
   for (let i = 0; i < 4; i++) {
-    const S = snap(), now = S.join('\n'), [, app, cfg] = S; if (now === was) return; if (i) await sleep(i * 1000);
+    const S = snap(), now = S.join('\n'), [, app, cfg] = S, main = core(); if (now === was || i && !bad && main === kept) return; if (i) await sleep(i * 1000);
     fs.writeFileSync(OUT + '/my.enc', seal(C.st, BOT_TOKEN)); if (app) fs.writeFileSync(OUT + '/app.enc', sealApp(JSON.parse(app), C.st.ak)); if (cfg) fs.writeFileSync(OUT + '/cfg.json', cfg);
     try {
       fs.rmSync(OUT + '/.git', { recursive: true, force: true }); await git(['init', '-q'], OUT); await git(['checkout', '-q', '-b', 'bot'], OUT); await git(['add', ...['my.enc', 'app.enc', 'cfg.json'].filter(f => fs.existsSync(OUT + '/' + f))], OUT);
-      await git(['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-qm', 'Стан бота'], OUT); await git(['push', '-qf', PUSH_URL, 'bot'], OUT); was = now;
-    } catch (e) {} // адреса містить токен, тож помилку не друкуємо
+      await git(['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-qm', 'Стан бота'], OUT); await git(['push', '-qf', PUSH_URL, 'bot'], OUT); was = now; kept = main; bad = false;
+    } catch (e) { bad = true; } // адреса містить токен, тож помилку не друкуємо
   }
-  if (snap().join('\n') !== was) console.log('стан не зберігся, спробую ще');
+  if (bad) console.log('стан не зберігся, спробую ще');
 }
 const store = () => job ||= push().catch(() => console.log('стан не зберігся')).finally(() => { job = null; });
 const flush = async () => { while (job) await job; await store(); };
@@ -49,13 +52,14 @@ let busy = 0; const go = async (m, o) => { busy++; try { await pass(C, m, o); } 
 const send = async (v, loud) => { // loud — зі звуком і вночі: про пампи так просив користувач 27.12
   const r = await tgSend(BOT_TOKEN, 'sendMessage', { chat_id: CHAT_ID, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v, ...(loud ? {} : hush()) }); return r.ok ? r.json.result.message_id : 0; };
 
+const edit = async (id, v) => { const r = await tgSend(BOT_TOKEN, 'editMessageText', { chat_id: CHAT_ID, message_id: id, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v }); return r.ok || r.status === 400; }, del = id => tgSend(BOT_TOKEN, 'deleteMessage', { chat_id: CHAT_ID, message_id: id }); // 400 — повідомлення вже видалили або воно таке саме
+
 const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {}); if (wh.ok && wh.json.result?.url) { console.log('у бота є вебхук — не читаю'); process.exit(0); }
 for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
-console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, send, store, on: () => alive, busy: () => busy > 0 });
+console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, send, edit, del, store, on: () => alive, busy: () => busy > 0 });
 // мої продажі — щохвилини зі стрічки каналів, незалежно від розмови
 (async () => { const seen = {}; while (alive) { try { const k = await feed(C.st, seen); if (k.size) { const L = await watch(C.st, Date.now(), undefined, undefined, k); for (const t of L) if (!await send({ text: t })) (C.st.out ||= []).push(t); if (L.length) { free(C.st); console.log('продаж зі стрічки:', L.length); store(); } } } catch (e) { console.log('стрічка: помилка', e.message); } await sleep(FEED); } })();
 // новинка: перший день торгів, раз на хвилину (launch.mjs)
-const edit = async (id, v) => { const r = await tgSend(BOT_TOKEN, 'editMessageText', { chat_id: CHAT_ID, message_id: id, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v }); return r.ok || r.status === 400; }, del = id => tgSend(BOT_TOKEN, 'deleteMessage', { chat_id: CHAT_ID, message_id: id }); // 400 — повідомлення вже видалили або воно таке саме
 if (GS_KEY) launch(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('новинка: зупинилась', e.message));
 // щойно покращені на чорному: кому написати й скільки запропонувати (upg.mjs)
 if (GS_KEY) upgrades(C, { gs: C.gs, send, del, store, on: () => alive }).catch(e => console.log('улучшення: зупинилось', e.message));

@@ -62,9 +62,12 @@ jobs:
           git show FETCH_HEAD:cfg.json > d/cfg.json 2>/dev/null || rm -f d/cfg.json
           git show FETCH_HEAD:hist.json > d/hist.json 2>/dev/null || rm -f d/hist.json
           git show FETCH_HEAD:my.enc > d/my.enc 2>/dev/null || rm -f d/my.enc
+          git show FETCH_HEAD:mods.json > d/mods.json 2>/dev/null || rm -f d/mods.json
       - run: node tools/market.mjs d/market.json
       # колекції й ціни на чорному для сторінки вибору (upg.html)
       - run: node tools/upg-list.mjs d || true
+      # моделі, фони й звичайні ціни для сторінки «Ордера» (orders.html); назви — раз на добу
+      - run: timeout 120 node tools/mods-list.mjs d || true
       - name: Сповіщення в Telegram
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
