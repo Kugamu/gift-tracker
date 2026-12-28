@@ -25,7 +25,7 @@ const plain = P => P.s.filter(x => !isBlack(P.bds[x[5]]));
 // на скільки модель дорожча за звичайну ціну колекції, без чорних фонів. null — замало продажів
 export function prem(P, m) { if (!P || cheap(P)) return null; const a = plain(P), b = a.filter(x => nk(P.mods[x[3]]) === nk(m)); return a.length >= 20 && b.length >= 2 ? med(b.map(x => x[4])) / med(a.map(x => x[4])) - 1 : null; }
 export function dear(P) { if (!P) return []; const g = {}; for (const x of plain(P)) (g[P.mods[x[3]]] ||= []).push(x[4]); const all = Object.values(g).flat(); if (!all.length) return []; const l = cheap(P) ? 0 : med(all) * 1.08; return Object.entries(g).filter(([m, a]) => m && !m.includes(',') && med(a) >= l).sort((a, b) => b[1].length - a[1].length).slice(0, 40).map(x => x[0]); }
-const same = (a, b) => nk(a.m) === nk(b.m) && (isBlack(a.b) || isBlack(b.b) ? nk(a.b) === nk(b.b) : true);
+export const same = (a, b) => nk(a.m) === nk(b.m) && (isBlack(a.b) || isBlack(b.b) ? nk(a.b) === nk(b.b) : true);
 // чорний фон: не дорожче за середину трьох останніх продажів такого самого. Перевірка на 1642 продажах: серед лотів «чисто від 2 TON» з плюсом закінчились 84% замість 80%, а зайвих плюсів на чверть менше
 const careful = (p, last) => last.length >= 3 ? Math.min(p, med(last.slice(-3))) : p;
 function fair(P, c, x) { const r = usual(P, { c, m: x.m, bd: x.b }), blk = isBlack(x.b); if (!r || r.rough || cheap(P) && !(blk && r.p >= 40)) return 0; return blk ? careful(r.p, P.s.filter(z => nk(P.bds[z[5]]) === nk(x.b) && nk(P.mods[z[3]]) === nk(x.m)).sort((a, b) => a[0] - b[0]).map(z => z[4])) : r.p; }
@@ -34,7 +34,7 @@ export function guess(P, c, x, pool, memo = {}) { const k = x.m + '|' + (isBlack
 
 // ---- список ----
 const toLot = (x, mk) => ({ s: x.slug, p: +x.normalizedPrice, m: x.modelName || '', b: x.backdropName || '', mk: MKN[x.market] ? x.market : mk, t: Date.parse(x.createdAt) || 0, id: x.giftId, link: x.link });
-const real = x => x?.slug && +x.normalizedPrice > 0 && x.kind !== 'lucky_buy' && x.gamble !== true, toSale = x => ({ t: Date.parse(x.soldAt), p: +x.normalizedPrice, m: x.modelName || '', b: x.backdropName || '', mk: x.market });
+export const real = x => x?.slug && +x.normalizedPrice > 0 && x.kind !== 'lucky_buy' && x.gamble !== true, toSale = x => ({ t: Date.parse(x.soldAt), p: +x.normalizedPrice, m: x.modelName || '', b: x.backdropName || '', mk: x.market });
 export async function load(C, c, gs, now = Date.now(), force = false) {
   const k = nk(c), A = C.nl ||= {}, old = A[k]; if (old && now - old.t < (force ? 15e3 : TTL)) return old;
   const P = part(C.M, c), dm = dear(P), Q = ['', ...(dm.length ? ['?models=' + E(dm.join(','))] : []), '?backdrops=' + E(BL.join(','))], pool = new Map(), fl = {}; let any = false;

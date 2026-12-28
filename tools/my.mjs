@@ -11,7 +11,7 @@ import { record, settle, proofLine, losers, parseStats, statsText } from './proo
 import { fresh as clean, quiet, rival, parseOrder, addOrder, listMsg, budgetMsg, choose, nameOf } from './orders.mjs';
 export { rival };
 import { readBook, saved as booked, listBook, hide, rest } from './book.mjs';
-import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile, weekText } from './own.mjs';
+import { parseOwn, doOwn, enqueue, SLOW, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile, weekText } from './own.mjs';
 import { parseCols, find, listView, cardView, cardTops, mineView, follow } from './cols.mjs';
 import { parseCrypto, cryptoView } from './crypto.mjs';
 import { parseUp, setUp, status, isPick, KB } from './upg.mjs';
@@ -67,7 +67,7 @@ export function parseBudget(t) { const m = /^\/?(?:подобрать(?:\s+ор�
 export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   const { tgSend, hush, keysFor } = await import('./tg.mjs'), { DIR, token, chat, GS_KEY } = C, KEYS = keysFor(C.st.ak ||= newKey());
   const sleep = ms => new Promise(r => setTimeout(r, ms)), T0 = Date.now(), late = () => Date.now() - T0 > 100e3 || tick && C.hurry; // hurry: під час планової перевірки прийшло повідомлення — спершу відповідаємо
-  const gs = p => C.gs(p, tick ? 0 : p.startsWith('history/orders') ? 3e5 : 3e4), market = () => C.M ||= JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); let said = 0;
+  const gs = Object.assign(p => C.gs(p, tick ? 0 : p.startsWith('history/orders') ? 3e5 : 3e4), { post: C.gs?.post }), market = () => C.M ||= JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); let said = 0;
   let st = C.st, bal = null; const save = () => { C.st = st; C.dirty = true; };
   const say = async (text, soft, more = {}) => { const w = said + 300 - Date.now(); if (w > 0) await sleep(w); const r = await tgSend(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: KEYS, ...(soft ? hush() : {}), ...more }); said = Date.now(); return r.ok; }, T = C.T || {}, P = C.P || {}, B = C.B || {}, show = v => say('', false, v);
   const card = async (k, b, p) => { await cardTops(P, B, k, z => C.gs(z, 6e4)); return cardView(T, P, B, st, k, b, p); }, offers = async cap => { const L = await choose(P, B, cap, z => C.gs(z, 3e4), st.o, losers(st)); record(st, L); save(); console.log('підбір: знайдено', L.length); return listMsg(L, cap, proofLine(st)); };
@@ -79,7 +79,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   // натиснута кнопка під повідомленням: змінюємо те саме повідомлення, щоб не засмічувати чат
   const press = async c => {
     const mine = String(c.message?.chat?.id) === String(chat) && String(c.from?.id) === String(chat), [a, k, b = 'a', p = '0', fresh] = String(c.data || '').split(':'), done = text => tgSend(token, 'answerCallbackQuery', { callback_query_id: c.id, ...(text ? { text } : {}) }); if (!mine) return done();
-    const edit = v => tgSend(token, 'editMessageText', { chat_id: chat, message_id: c.message.message_id, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v }), own = z => (st.todo ||= []).push({ ...z, t: Date.now() });
+    const edit = v => tgSend(token, 'editMessageText', { chat_id: chat, message_id: c.message.message_id, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...v }), own = z => enqueue(st, [{ ...z, t: Date.now() }]);
     if (a === 'l') { done(); const v = listView(T, st, k, +b || 0); return p === 'n' ? show(v) : edit(v); }
     if (a === 'k') { done(); return edit(await card(k, b, +p || 0)); }
     if (a === 'c') { done(); return edit(await cryptoView(k, DIR)); }
@@ -125,7 +125,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
       if (parseStats(t)) { let D = null; try { D = market(); settle(st, D); } catch (e) {} views.push({ text: statsText(st, D) }); continue; }
       const d = parseMy(t), c = parseCfg(t), e = parseEntry(t), w = parseOwn(t), b = parseBal(t) || (bare ? { b: parseFloat(t.replace(',', '.')) } : null), q = parseGoal(t), m = parseMine(t), l = parseLink(t), z = parseOrder(t);
       if (d) got = d; if (c) set = { ...set, ...c, bad: c.bad }; if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (m) st.ask = true; if (l) st.link = 0;
-      if (w) (st.todo ||= []).push(...w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b) bal = { ...b, t: x.message.date * 1000 }; if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
+      if (w) enqueue(st, w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b) bal = { ...b, t: x.message.date * 1000 }; if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
       if (d || c || e || w || b || q || m || l) continue;
       if (z || /^\/?(?:ордера|ордери|orders)$/i.test(t.trim())) { const c = z && find(T, z.q); if (z && !c) views.push({ text: 'Не нашёл такую коллекцию. Напиши, например: ордер Loot Bag 181,5' }); else views.push(!z ? { ...listBook(st), reply_markup: KEYS } : addOrder(st, { c: T[c].c, b: z.b, mk: z.mk, p: z.p }) ? { text: `Ордер записал: <b>${esc(nameOf({ c: T[c].c, b: z.b }))}</b>, ${f2(z.p)}. Напишу, если перебьют или сработает.`, reply_markup: KEYS } : { text: 'Список полный: 100 ордеров. Убери лишние кнопкой «Ордера».', reply_markup: KEYS }); continue; }
       const v = parseCols(t), nft = /(?:t|telegram)\.me\/nft\/([A-Za-z0-9]+-\d+)/i.exec(t), k = v?.q ? find(T, v.q) : !v && !nft && find(T, t);
@@ -142,9 +142,10 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (cap != null) await show(cap > 0 ? GS_KEY ? await offers(cap) : { text: 'Сейчас не могу проверить ордера.' } : budgetMsg(st.free));
   }
   // «купил»/«продал» і нові продажі. Що канал не показав — наступного разу, але не довше доби; відповіді чекають у st.out, доки не дійдуть
-  { const left = [], had = st.todo?.length; st.out ||= []; let M = null; try { M = market(); } catch (e) {} await loadTon(st, M?.ton); for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(a.k === 'buy' && GS_KEY ? await dress(gs, st, a.slug, t, P) : t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
+  { const left = [], had = st.todo?.length; st.out ||= []; let M = null; try { M = market(); } catch (e) {} await loadTon(st, M?.ton); for (const a of st.todo || []) { let t; if (!late()) try { t = await doOwn(st, a, undefined, undefined, GS_KEY ? gs : null); } catch (e) { console.log('мої угоди: помилка'); } if (t) st.out.push(a.k === 'buy' && GS_KEY ? await dress(gs, st, a.slug, t, P, M) : t); else if (Date.now() - a.t < 864e5) left.push(a); else st.out.push('Каналы продаж не ответили. Пришли «купил» и ссылку ещё раз.'); }
+    const slow = left.filter(a => !a.w); if (slow.length) { for (const a of slow) a.w = 1; st.out.push(SLOW); console.log('мої угоди: чекаю на Telegram'); } // мовчати не можна: людина думає, що бот зламався, і пише знову
     st.todo = left; if (tick && st.g?.length && !late()) try { st.out.push(...await watch(st, Date.now(), undefined, late)); } catch (e) { console.log('мої продажі: помилка'); }
-    if (tick && !late()) try { const N = await profile(); if (N) for (const t of await fromProfile(st, N, Date.now(), undefined, late)) { const g = st.g.find(z => t.includes(esc(z.n))); st.out.push(g && GS_KEY ? await dress(gs, st, g.slug, t, P) : t); } } catch (e) { console.log('профіль: помилка'); }
+    if (tick && !late()) try { const N = await profile(); if (N) for (const t of await fromProfile(st, N, Date.now(), undefined, late, GS_KEY ? gs : null)) { const g = st.g.find(z => t.includes(esc(z.n))); st.out.push(g && GS_KEY ? await dress(gs, st, g.slug, t, P, M) : t); } } catch (e) { console.log('профіль: помилка'); }
     free(st);
     if (st.askGoal) { st.out.push(goalText(st, sure(M))); st.askGoal = 0; }
     if (tick || had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await (typeof st.out[0] === 'string' ? say(st.out[0]) : show(st.out[0]))) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);

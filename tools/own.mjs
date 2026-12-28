@@ -17,8 +17,11 @@ export async function sales(name, no, page = getPage) {
     return [...h.matchAll(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>[\s\S]*?datetime="([^"]+)"/g)].map(m => { const s = strip(m[1]), n = s.match(/Gift Sold\s*([^\n#]+?)\s*#(\d+)/), p = s.match(/Price:\s*([\d.,]+)/); return n && p && n[2] === String(no) && nk(n[1]) === nk(name) && !/pinned «/.test(s) ? { p: +p[1].replace(/,/g, ''), mk, t: Date.parse(m[2]) } : null; }).filter(z => z && z.p > 0 && z.t); }));
   return R.includes(null) ? undefined : R.flat().sort((a, b) => b.t - a.t).filter((x, i, a) => !a.slice(i + 1).some(y => y.mk === x.mk && y.p === x.p && x.t - y.t < 12e4)); // один продаж канал інколи публікує двічі (до 4% постів)
 }
-export async function gift(slug, page = getPage) {
-  const h = await page('https://t.me/nft/' + E(slug)).catch(() => ''); if (!h) return undefined; const n = strip(h.match(/og:title" content="([^"]*)/)?.[1] || '').match(/^(.+?) #(\d+)$/); if (!n) return null;
+// Подарунок за посиланням. Спершу Satellite: знає кожну колекцію й відповідає одразу (28.12 перевірив усі 126). Сторінка t.me — запасна: після пʼяти за хвилину Telegram віддає серверу порожню,
+// без назви, і бот через це писав «Не вижу подарка». undefined — ніхто не відповів, спробуємо ще; null — такого подарунка немає
+export async function gift(slug, page = getPage, gs = null) {
+  const p = 'gift/by-slug/' + E(slug), j = gs && (await gs(p) || await gs(p)); if (j?.collectionName && j.number != null) return { c: j.collectionName, no: String(j.number), m: j.modelName || '', bd: j.backdropName || '' };
+  const h = await page('https://t.me/nft/' + E(slug)).catch(() => ''), name = h && h.match(/og:title" content="([^"]*)/)?.[1]; if (!name) return undefined; const n = strip(name).match(/^(.+?) #(\d+)$/); if (!n) return null;
   const t = strip(h.replace(/<\/t[dh]>/g, ' ')).replace(/\s+/g, ' '), g = (a, b) => t.match(new RegExp(` ${a} (.{1,60}?) [\\d.]+% ${b} `))?.[1] || ''; return { c: n[1], no: n[2], m: g('Model', 'Backdrop'), bd: g('Backdrop', 'Symbol') };
 }
 // «купил ссылка», «купил ссылка 52», «купил Desk Calendar #11 за 52», «продал ссылка 60», «удали ссылка»; кілька посилань — кілька рядків
@@ -29,6 +32,8 @@ export function parseOwn(text) {
     else { const m = l.match(/([A-Za-z][A-Za-z0-9’' .-]*?)\s*#\s*(\d+)(?:\s*(?:за|по|[-–—:])?\s*(\d+(?:[.,]\d+)?))?/i); if (m) o.push({ k, slug: m[1].replace(/[^A-Za-z0-9]/g, '') + '-' + m[2], p: num(m[3]) }); } }
   return o.length ? o.slice(0, 10) : [{ k, slug: '' }];
 }
+// нова команда в черзі. Ту саму ще раз, поки перша чекає, вдруге не записуємо: лишаємо останню, а ціну, якщо в ній її немає, беремо з попередньої
+export function enqueue(st, L) { for (const z of L) { const Q = st.todo ||= [], i = z.slug ? Q.findIndex(x => x.k === z.k && nk(x.slug) === nk(z.slug)) : -1; if (i >= 0) { const [o] = Q.splice(i, 1); if (!z.p) z.p = o.p; } Q.push(z); } }
 // курс TON у доларах: останні ~10 днів погодинно з market.json, старіше — денний курс Kraken, запамʼятований у st.td
 let HT = [], TD = {}; const dayK = t => Math.floor(t / DAY), hourly = t => { let r = 0; for (const [h, v] of HT) { if (h > t) break; r = v; } return r; };
 export const rate = () => HT.at(-1)?.[1] || 0; // курс зараз
@@ -42,17 +47,18 @@ export const usd = r => { const a = tonAt(r.bt), b = tonAt(r.t); return a && b ?
 const us = v => v == null ? '' : `, ${v < 0 ? '−' : '+'}$${f(Math.abs(v))}`;
 const newId = () => randomBytes(6).toString('hex');
 const nameOf = g => g.c + ' #' + g.no, same = (g, slug) => (g.slug ? keyOf(g.slug) : keyOf(g.n)) === keyOf(slug);
-const HELP = 'Не вижу подарка. Напиши так:\nкупил https://t.me/nft/DeskCalendar-11';
+const HELP = 'Не вижу подарка. Напиши так:\nкупил https://t.me/nft/DeskCalendar-11', NONE = s => `Не нашёл подарок <b>${esc(s)}</b>. Проверь ссылку и пришли ещё раз.`;
+export const SLOW = 'Telegram сейчас не отвечает. Запишу сам, как только ответит, писать ещё раз не нужно.';
 function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), ...(g.b ? { b: g.b } : {}), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
   return `Продано: <b>${esc(g.n)}</b>, ${f(s.p)} TON, <b>${sg(r.net - r.buy)}</b>${us(usd(r))}`; }
 // наскільки ціна поста відрізняється від моєї; MRKT інколи показує її разом із 2% покупця
 const off = (x, buy) => Math.min(Math.abs(x.p / buy - 1), x.mk === 'mrkt' ? Math.abs(x.p / 1.02 / buy - 1) : 1);
 // відповідь на одну команду; undefined — канали не відповіли, спробуємо наступного разу
-export async function doOwn(st, a, now = Date.now(), page = getPage) {
+export async function doOwn(st, a, now = Date.now(), page = getPage, gs = null) {
   st.g ||= []; if (!a.slug) return HELP; const have = st.g.find(g => same(g, a.slug));
   if (a.k === 'del') { if (!have) return 'Такого подарка в списке нет.'; st.g = st.g.filter(g => g !== have); if (have.id) st.del = [...(st.del || []), have.id].slice(-50); return `Убрал: <b>${esc(have.n)}</b>`; }
   if (a.k === 'sell') { if (!have) return 'Такого подарка в списке нет. Сначала добавь его: «купил» и ссылка.'; if (a.p) return close(st, have, { p: a.p, t: now, own: true }, now); const s = await sales(have.c, (have.slug || have.n).match(/(\d+)$/)[1], page); if (!s) return undefined; const z = have.bt && s.filter(x => x.t > have.bt).at(-1); return z ? close(st, have, z, now) : 'Продажу в каналах не нашёл. Напиши с ценой, которую получил:\nпродал ' + `https://t.me/nft/${esc(a.slug)} 60`; }
-  const G = await gift(a.slug, page); if (G === undefined) return undefined; if (!G) return HELP; const L = await sales(G.c, G.no, page); if (!L) return undefined; const z = L[0], mt = a.t || now;
+  const G = await gift(a.slug, page, gs); if (G === undefined) return undefined; if (!G) return NONE(a.slug); const L = await sales(G.c, G.no, page); if (!L) return undefined; const z = L[0], mt = a.t || now;
   const near = a.p && L.filter(x => off(x, a.p) < .03 && Math.abs(x.t - mt) < 3 * DAY).sort((x, y) => off(x, a.p) - off(y, a.p))[0], s = near || (a.p ? null : z);
   if (!s && !a.p) return `Не нашёл покупку <b>${esc(nameOf(G))}</b>. Пришли с ценой:\nкупил https://t.me/nft/${esc(a.slug)} 52`;
   const g = { id: have?.id || newId(), n: nameOf(G), c: G.c, slug: a.slug, m: G.m, bd: G.bd, b: /^(onyx )?black$/i.test(G.bd) ? G.bd : '', buy: a.p || s.p, t: 0, bt: s ? s.t : mt, d: s ? s.t : mt, at: mt, mt, src: 1, ask: a.p ? 1 : 0, ...(s ? { bm: s.mk } : {}), /* де куплений, там і лежить */ ...(near ? { pd: off(near, a.p) } : {}) };
@@ -123,12 +129,12 @@ export function free(st, now = Date.now()) {
 }
 // покупки без команди: новий подарунок у профілі користувача (getUserGifts) — записуємо, якщо його купили на маркеті за останні 3 дні.
 // names — усі унікальні подарунки профілю зараз; перший раз лише запамʼятовуємо. Подарунки, що лежать на маркеті, тут не видно
-export async function fromProfile(st, names, now = Date.now(), page = getPage, late = () => false) {
+export async function fromProfile(st, names, now = Date.now(), page = getPage, late = () => false, gs = null) {
   const out = [], cur = names.map(keyOf); if (!st.pr) { st.pr = cur; return out; }
   const known = new Set(st.pr), keep = new Set(cur.filter(k => known.has(k)));
   for (const s of names.filter(x => !known.has(keyOf(x)))) {
     const k = keyOf(s); if ((st.g || []).some(g => same(g, s))) { keep.add(k); continue; } if (late() || out.length >= 5) continue;
-    const was = st.g || [], t = await doOwn(st, { k: 'buy', slug: s, t: now }, now, page); if (t === undefined) continue; keep.add(k);
+    const was = st.g || [], t = await doOwn(st, { k: 'buy', slug: s, t: now }, now, page, gs); if (t === undefined) continue; keep.add(k);
     const g = st.g.find(x => same(x, s)); if (!g) continue; g.bm = 'tg'; // лежить у профілі
     if (now - g.bt > 3 * DAY || (st.done || []).some(d => keyOf(d.s) === k && d.t >= g.bt)) st.g = was; else out.push(t);
   }
