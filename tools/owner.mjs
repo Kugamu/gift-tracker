@@ -1,4 +1,4 @@
-// Кому написати й скільки запропонувати: спільне для алертів про улучшення (upg.mjs) і легендарні крафти (legend.mjs).
+// Кому написати й скільки запропонувати: для алертів про улучшення й легендарні крафти (upg.mjs).
 // Telegram віддає або акаунт власника, або саме лише імʼя (core.telegram.org/constructor/starGiftUnique, поле owner_name). У застосунку таке імʼя — простий текст, чат із нього не відкрити.
 // У Bot API власника немає зовсім. Кнопка tg://user?id= для людини, яка боту не писала, не працює: Telegram її не приймає. Тож шляхів три:
 // 1) акаунт у записі Satellite; 2) @нік прямо в імені; 3) рядок «кому подарували» внизу подарунка (given).
@@ -47,11 +47,11 @@ export async function cell(slug, page = getPage, again = 1) {
 }
 // те саме імʼя: порівнюємо лише літери й цифри
 export const same = (a, b) => { const n = s => flat(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); return n(a) === n(b); };
-// хто тримає: k — man (людина), market, chain (блокчейн), burned (спалили), none (не видно). crafted — подарунок зі скрафту. x.g — запис зі списку: у ньому про власника те саме, що й в окремому запиті.
+// хто тримає: k — man (людина), market, chain (блокчейн), burned (спалили), none (не видно). pg — сторінка подарунка відкрилась, тож власник свіжий. x.g — запис зі списку: у ньому про власника те саме, що й в окремому запиті.
 // Сторінка подарунка свіжіша за запис: якщо імʼя там інше, у записі лишився попередній власник, і його акаунт уже не підходить
 export async function holder(x, ask, page = getPage) {
-  const g = x.g?.ownerName || x.g?.ownerId ? x.g : await ask('gift/by-slug/' + E(x.slug)); if (!g) return null; if (g.burned) return { k: 'burned' }; const more = { ...(g.crafted ? { crafted: true } : {}) }, rec = flat(g.ownerName);
-  const c = await cell(x.slug, page); if (c?.chain) return { k: 'chain', ...more }; const name = c?.name || rec, id = !!g.ownerId && !(c && rec && !same(c.name, rec)); if (!name && !id) return { k: 'none', ...more };
+  const g = x.g?.ownerName || x.g?.ownerId ? x.g : await ask('gift/by-slug/' + E(x.slug)); if (!g) return null; if (g.burned) return { k: 'burned' }; const rec = flat(g.ownerName);
+  const c = await cell(x.slug, page), more = c ? { pg: 1 } : {}; if (c?.chain) return { k: 'chain', ...more }; const name = c?.name || rec, id = !!g.ownerId && !(c && rec && !same(c.name, rec)); if (!name && !id) return { k: 'none', ...more };
   if (BANK.test(name)) return { k: 'market', ...more }; const u = c?.u || await nick(name, page); return { k: 'man', name, ...(id ? { id, key: 'i' + g.ownerId } : {}), ...(c?.d ? { d: 1 } : {}), ...(u ? { u } : {}), ...more };
 }
 
@@ -64,4 +64,4 @@ export const reach = (x, a, o, more = []) => {
   const g = { text: 'Открыть подарок', url: link(x.slug) }; if (o?.u) return [[{ text: 'Написать владельцу', url: chat(x, a, o), style: 'primary' }], [g, ...more]];
   return o?.id || o?.d ? [[{ text: '1. Скопировать сообщение', copy_text: { text: hello(x, a, o).slice(0, 256) } }], [{ ...g, text: '2. Открыть подарок', style: 'primary' }], ...(more.length ? [more] : [])] : [[g, ...more]];
 };
-export const how = o => o.u ? '' : o.id ? '\nВ подарке нажми на имя владельца и вставь сообщение в чат' : o.d ? '\nВ самом низу подарка, где написано, кому его подарили, нажми на имя владельца и вставь сообщение в чат' : '\nВидно только имя. Если в подарке оно не нажимается, написать владельцу нельзя';
+export const how = o => o.u ? '' : o.id ? '\nВ подарке нажми на имя владельца и вставь сообщение в чат' : o.d ? '\nВ самом низу подарка, где написано, кому его подарили, нажми на имя владельца и вставь сообщение в чат' : '';

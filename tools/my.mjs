@@ -14,7 +14,7 @@ import { readBook, saved as booked, listBook, hide, rest } from './book.mjs';
 import { parseOwn, doOwn, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile, weekText } from './own.mjs';
 import { parseCols, find, listView, cardView, cardTops, mineView, follow } from './cols.mjs';
 import { parseCrypto, cryptoView } from './crypto.mjs';
-import { parseUp, listUp, another, one, people, toggle, setUp, saved, allCols } from './upg.mjs';
+import { parseUp, setUp, status, isPick, KB } from './upg.mjs';
 import { parseMkt, findCol, setMkt, start, stop, gone, full as full5 } from './mkt.mjs';
 import { parsePump, pumpView, setPump } from './pump.mjs';
 import { parseArb, arbView, setArb } from './arb.mjs';
@@ -60,7 +60,7 @@ export function giftMsg(g, p, now) {
 }
 
 const HINT = 'Не понял. Нажми кнопку внизу, напиши название коллекции или пришли ссылку на подарок.';
-const HELLO = '<b>Что умею</b>\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: запиши, что стоит на маркете: модель, фон и цену, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Лоты»: новые лоты с моделью и фоном, нажми на лот и увидишь оценку\n«Перенос»: лоты Creamy Bowl на Black, которые можно купить на одном маркете и слить в ордер дороже на другом, напишу сам\n«Лента»: лоты, покупки, ордера и объём по Creamy Bowl на Black в твоей группе или канале\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Владельцы»: кому можно написать и купить подарок на чёрном напрямую\n«Улучшения»: выбери, о каких улучшениях и крафтах писать\n\nКупил подарок? Просто пришли ссылку на него.';
+const HELLO = '<b>Что умею</b>\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: запиши, что стоит на маркете: модель, фон и цену, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Лоты»: новые лоты с моделью и фоном, нажми на лот и увидишь оценку\n«Перенос»: лоты Creamy Bowl на Black, которые можно купить на одном маркете и слить в ордер дороже на другом, напишу сам\n«Лента»: лоты, покупки, ордера и объём по Creamy Bowl на Black в твоей группе или канале\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: пришлю каждый новый легендарный крафт Creamy Bowl и топ-10 моделей на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
 // «подобрать ордер», «ордера 150», «бюджет 150»: 0 — спитати бюджет, null — не наша команда
 export function parseBudget(t) { const m = /^\/?(?:подобрать(?:\s+ордера?)?|підібрати(?:\s+ордер)?|бюджет|pick)(?:\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(t) || /^\/?(?:ордера|ордери|вход|вхід)\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?)(?:\s*(?:ton|тон))?$/i.exec(t); return m ? parseFloat((m[1] || '0').replace(',', '.')) : /^\/?(?:вход|вхід|vhod|entry)$/i.test(t) ? 0 : null; }
 // один прохід. C = { DIR, token, chat, GS_KEY, st, dirty }; msgs — нові повідомлення; tick — чергова перевірка ордерів і продажів, full — ще й флорів та денних порад
@@ -83,12 +83,8 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (a === 'l') { done(); const v = listView(T, st, k, +b || 0); return p === 'n' ? show(v) : edit(v); }
     if (a === 'k') { done(); return edit(await card(k, b, +p || 0)); }
     if (a === 'c') { done(); return edit(await cryptoView(k, DIR)); }
-    // «Владельцы»: x — інший подарунок, z — спочатку, c — картка зі списку, p, g і o — сторінка списку (чорні, легендарні, інші колекції); :n — новим повідомленням; all — алерти про всі колекції
-    if (a === 'n' && (k === 'x' || k === 'z')) { done('Ищу другого'); const v = await another(C, C.gs, undefined, undefined, k === 'z'); save(); return edit(v); }
-    if (a === 'n' && k === 'c') { done('Открываю'); const v = await one(C, b, `n:${/^[go]/.test(p) ? p[0] : 'p'}:${parseInt(p.slice(1)) || 0}`, C.gs); save(); return edit(v); }
-    if (a === 'n' && k === 'all') { const v = allCols(st); save(); done('Включил'); return show(v); }
-    if (a === 'n' && /^[pgol]$/.test(k)) { done(); const v = await listUp(C, C.gs, undefined, +b || 0, k === 'g' || k === 'o' && k); return b === 'n' || p === 'n' ? show(v) : edit(v); }
-    if (a === 'n') { toggle(st, k === 'on'); save(); done(k === 'on' ? 'Включил' : 'Выключил'); return k === 'off' ? say('Алерты об улучшениях и крафтах выключил. Включить можно кнопкой «Улучшения».') : show(saved(st)); }
+    // «Улучшения»: s — перемикач, on і off — усе разом. Решта — кнопки давнього списку «Владельцы», його більше немає: список стає цим екраном, а давній алерт не чіпаємо
+    if (a === 'n') { const set = k === 's' ? setUp(st, b) : /^o(n|ff)$/.test(k) && setUp(st, k); if (set) save(); done(set ? 'Готово' : k === 'l' ? '' : 'Списка больше нет, о каждом подарке пишу отдельно'); return set || /^[pgolc]$/.test(k) ? edit(status(C)) : undefined; }
     if (a === 'y') { // ринок колекції: y:ключ — стежити й показати внизу, :r — оновити, :o — ордер, :x — не стежити
       if (k === '_') { setPump(st, b === '1'); save(); done(b === '1' ? 'Включил' : 'Выключил'); return /^Памп/.test(c.message.text || '') ? edit(pumpView(st)) : show(pumpView(st)); }
       const w = st.mk?.[k]; if (b === 'b') { done(); const m = C.ml?.[k]; if (m) m.scr = 0; if (!w) return edit(gone(findCol(C, k) || k)); if (m?.last) return edit(m.last); if (m) m.now = 1; C.wake = 1; return; } if (b === 'o') { done(); return show(await card(k)); } if (b === 'x') { const z = stop(C, k); save(); done('Больше не слежу'); return edit(gone(z?.c || findCol(C, k) || k)); }
@@ -117,8 +113,8 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   if (msgs.length) {
     let got = null, set = null, cap = null; const asks = [], views = [];
     for (const x of msgs) {
-      st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const jo = x.my_chat_member ? join(C, x.my_chat_member) : hello(C, x.message); if (jo) { save(); views.push(jo); } if (x.my_chat_member) { save(); continue; } const wa = x.message?.web_app_data?.data; if (wa && String(x.message.chat?.id) === String(chat)) { const r = readBook(C, wa), v = r ? await booked(C, r, z => C.gs(z)) : setUp(st, wa) || setMkt(C, wa); if (v) { save(); if (v.text) views.push(v); } continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
-      const up = parseUp(t); if (up === 't') { C.again = 1; views.push({ text: 'Сейчас пришлю тестовый алерт.' }); continue; } if (up) { if (up !== 'l') { toggle(st, up === 'on'); save(); } views.push(up === 'l' ? await listUp(C, C.gs) : saved(st)); continue; }
+      st.off = x.update_id + 1; if (x.callback_query) { await press(x.callback_query); continue; } const jo = x.my_chat_member ? join(C, x.my_chat_member) : hello(C, x.message); if (jo) { save(); views.push(jo); } if (x.my_chat_member) { save(); continue; } const wa = x.message?.web_app_data?.data; if (wa && String(x.message.chat?.id) === String(chat)) { const r = readBook(C, wa), v = r ? await booked(C, r, z => C.gs(z)) : isPick(wa) ? status(C) : setMkt(C, wa); if (v) { save(); if (v.text) views.push(v); } continue; } const t = x.message?.text; if (!t || String(x.message.chat?.id) !== String(chat)) continue;
+      const up = parseUp(t); if (up === 't') { C.again = 1; views.push({ text: 'Сейчас пришлю тестовый алерт.' }); continue; } if (up) { if (setUp(st, up)) save(); views.push(status(C)); continue; }
       const cr = parseCrypto(t); if (cr) { views.push(await cryptoView(cr, DIR)); continue; }
       const pm = parsePump(t); if (pm) { if (pm !== 'l') setPump(st, pm === 'on'); save(); views.push(pumpView(st)); continue; }
       const ar = parseArb(t); if (ar) { if (ar !== 'l') setArb(st, ar); save(); views.push(arbView(st, C.ab)); continue; }
@@ -153,10 +149,8 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     if (st.askGoal) { st.out.push(goalText(st, sure(M))); st.askGoal = 0; }
     if (tick || had || st.g?.length || st.out.length) save(); let n = 0; while (st.out.length && await (typeof st.out[0] === 'string' ? say(st.out[0]) : show(st.out[0]))) { st.out.shift(); n++; save(); } if (n) console.log('мої угоди: повідомлень', n);
     if (!st.ak) st.ak = newKey(); if (!st.link) { const r = await tgSend(token, 'sendMessage', { chat_id: chat, ...linkMsg(st.ak), ...hush() }); if (r.ok) st.link = 1; console.log('застосунок: посилання', r.status); save(); }
-    // чекаємо, доки список збереться: перше ж натискання має показати людей, а не «собираю»
-    if ((st.kb || 0) < 16 && (C.sw?.ready || !GS_KEY) && await say(`<b>Теперь чат с владельцем открывается</b>\nTelegram почти у всех прячет аккаунт, поэтому пишу только о тех чёрных подарках, где владельцу можно написать.\n\nКнопка «Владельцы» внизу: кому можно написать прямо сейчас${C.sw?.ready ? `, их <b>${people(C).length}</b>` : ''}.\nНе пиши многим подряд: если незнакомые пожалуются, Telegram ограничит аккаунт.`, true)) { st.kb = 16; save(); }
-    // люди з рядка «кому подарували»: кажемо, коли вже є кого показати
-    if (st.kb === 16 && [...C.W?.values() || []].filter(z => z.o.r && !z.gone).length >= 10) { const o = people(C, Date.now(), 'o').length; if (await say(`<b>Нашёл ещё людей</b>\nТеперь беру и того, кому подарок подарили: это написано внизу самого подарка. Так искал людей и твой трекер.\n\n${o ? `Другие коллекции на чёрном: <b>${o}</b>, список растёт.` : 'Они уже в «Владельцы».'}`, true, { reply_markup: { inline_keyboard: [[{ text: 'Посмотреть', callback_data: o ? 'n:o:0:n' : 'n:p:0:n' }]] } })) { st.kb = 17; save(); } } }
+    // з новою клавіатурою: списку «Владельцы» більше немає. Самі алерти чекають на це повідомлення
+    if ((st.kb || 0) < KB && C.upok && await say('<b>Списка «Владельцы» больше нет</b>\nТеперь каждый подарок приходит отдельным сообщением, и только новый Creamy Bowl.\n\n' + status(C).text.split('\n').slice(1).join('\n') + '\nЛишнее выключается кнопкой «Улучшения».', true)) { st.kb = KB; save(); } }
   if (tick) try { const n = settle(st, market()); if (n) console.log('поради: перевірено', n); if (Date.now() - (st.rq || 0) > 6 * 36e5) { const L = quiet(P, B); if (L.length) { record(st, L); st.rq = Date.now(); } } } catch (e) { console.log('поради: помилка'); }
   // підсумок тижня: у неділю з 20:00 за Києвом, один раз
   if (tick) { const K = o => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = K({}); if (K({ weekday: 'short' }) === 'Sun' && +K({ hour: '2-digit', hour12: false }) >= 20 && st.wk !== day) { let M = null; try { M = market(); } catch (e) {} const t = weekText(st, sure(M)); if (!t || await say(t)) { st.wk = day; save(); if (t) console.log('підсумок тижня: надіслано'); } } }

@@ -12,7 +12,7 @@ import { warm } from './entry.mjs';
 import { plans } from './orders.mjs';
 import { satellite } from './sat.mjs';
 import { launch, apply } from './launch.mjs';
-import { upgrades } from './upg.mjs';
+import { upgrades, KB } from './upg.mjs';
 import { markets } from './mkt.mjs';
 import { pumps } from './pump.mjs';
 import { room } from './room.mjs';
@@ -61,7 +61,7 @@ console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, s
 (async () => { const seen = {}; while (alive) { try { const k = await feed(C.st, seen); if (k.size) { const L = await watch(C.st, Date.now(), undefined, undefined, k); for (const t of L) if (!await send({ text: t })) (C.st.out ||= []).push(t); if (L.length) { free(C.st); console.log('продаж зі стрічки:', L.length); store(); } } } catch (e) { console.log('стрічка: помилка', e.message); } await sleep(FEED); } })();
 // новинка: перший день торгів, раз на хвилину (launch.mjs)
 if (GS_KEY) launch(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('новинка: зупинилась', e.message));
-// щойно покращені на чорному і легендарні крафти: кому написати й скільки запропонувати (upg.mjs, legend.mjs)
+// новий Creamy Bowl: легендарні крафти й топ-10 моделей на чорному, кожен окремим повідомленням (upg.mjs)
 if (GS_KEY) upgrades(C, { gs: C.gs, send, del, store, on: () => alive }).catch(e => console.log('улучшення: зупинилось', e.message));
 // ринок вибраних колекцій: одне повідомлення на колекцію, оновлюється само (mkt.mjs)
 if (GS_KEY) markets(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('ринок: зупинився', e.message));
@@ -79,7 +79,7 @@ while (Date.now() - T0 < RUN) {
   if (due && tick) { if (await outdated()) { console.log('є нова версія — передаю зміну'); break; } fresh = market(); }
   C.hurry = false; const wait = poll().then(u => { if (u.json?.result?.length) C.hurry = true; return u; });
   if (due) { await fresh; C.st.msgs = await tidy(BOT_TOKEN, CHAT_ID, C.st.msgs); const f = Date.now() - full > 9e5; await go([], { tick: true, full: f }); const again = C.hurry ? 24e4 : 0; tick = Date.now() - again; if (f) full = C.hurry ? 0 : Date.now(); retry = Date.now(); }
-  else if (C.st.todo?.length && Date.now() - retry > 6e4) { retry = Date.now(); await go([]); } // канал не відповів — пробуємо ще
+  else if ((C.st.todo?.length || C.upok && (C.st.kb || 0) < KB) && Date.now() - retry > 6e4) { retry = Date.now(); await go([]); } // канал не відповів — пробуємо ще; або час розповісти про нове
   const u = await wait;
   if (!u.ok) { console.log('getUpdates', u.status); if (u.status === 401) process.exit(1); await sleep(5000); continue; }
   const L = u.json.result || []; if (!L.length) continue;

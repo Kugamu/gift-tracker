@@ -1,219 +1,132 @@
-// Чорні подарунки (Black і Onyx Black), власнику яких можна написати: алерт про щойно покращений і список «Владельцы». Creamy Bowl — за своїм правилом ціни (level), решта — за загальними планами.
-// 28.12 користувач: «зроби так щоб я міг відкрити чат з цією людиною та написати їй». Чат відкривається лише з тими, в кого видно акаунт або нік чи хто названий у рядку «кому подарували» (owner.mjs). Тому решту більше не шлемо,
-// зате переглядаємо всіх, хто вже тримає чорний Creamy Bowl: акаунт та імʼя власника є просто в записах gift/list, тож на 3 900 подарунків досить 40 запитів (sweep).
-// Дані про власника Satellite записує один раз, при появі подарунка: 28.12 окремий запит дав те саме у 289 із 289. За добу перепродали 936 із 3 870 чорних, ще третина доступних стояла на маркетах.
-// Тому перед показом дивимось історію продажів (sales), чи подарунок не на маркеті (listed) і чи на t.me той самий власник (still).
-// Того ж дня: «треба так щоб я міг написати любому, перевір як в боті бот трекер… і повтори». Той бот брав людину з рядка «кому подарували» і мовчки пропускав усіх, у кого його немає. Тепер так само (look), і в інших колекціях на чорному (pairs).
-// Нові подарунки Satellite дописує в кінець списку gift/list/all-collections за секунди після покращення (28.12: найновіший номер був там через 0,1 хв), тож досить дивитись кінець списку кожного фону.
+// Новий Creamy Bowl: окреме повідомлення про кожен подарунок, який щойно улучшили або скрафтили. Два види: k 'l' — легендарна модель на будь-якому фоні, k 't' — модель із топ-10 на чорному (Black чи Onyx Black).
+// 28.12 користувач: список «Владельцы» незручний, «відправляй отдельними алертами, легендарні крафти тільки морозива… і топ 10 самиш цінних моделей на чорному по сателіту», «легендарні крафти на будь-якому фоні».
+// Тому ні списку, ні інших колекцій тут більше немає (останній варіант із ними — коміт d96d161).
+// Satellite дописує новий подарунок за секунди. Але крафт лишає номер і дату першого з витрачених подарунків (core.telegram.org/api/gifts: the first gift's id will be reused), тож у кінці списку його не видно.
+// Тому щоразу беремо повний список потрібних моделей (їх десятки) і дивимось, чого раніше не було. Лічильник totalElements відстає до 15 хвилин, тож читаємо, доки сторінка повна.
+// Написати можна небагатьом: Telegram ховає акаунти (owner.mjs). Про нові пишемо все одно, але без звуку; улучшених раніше надсилаємо лише тоді, коли чат справді відкриється.
 // Бот сам людям нічого не пише. Багато повідомлень незнайомим поспіль — привід для скарг, за які Telegram обмежує акаунт.
-// Колекції користувач обирає на сторінці upg.html (кнопка «Улучшения»): u.c — ключі вибраних, порожньо — усі; u.g — легендарні крафти (legend.mjs).
 // see.tg для пошуку власника не використовуємо (27.12): бота @seetgbot більше немає, а скуповування нижче флору їхні правила вважають скамом і банять. Кнопку на @PriceNFTbot користувач відхилив.
-import { nk } from './black.mjs';
-import { NEW, rare } from './launch.mjs';
-import { blackPrice } from './mine.mjs';
-import { topsOf } from './orders.mjs';
-import { card as legCard, crafts, legends, worth } from './legend.mjs';
-import { BANK, cell, chat, deal, esc, f, flat, getPage, hash, hello, how, idOf, link, nick, nickOf, reach, same, who } from './owner.mjs';
-export { hello };
-const E = encodeURIComponent, MIN = 6e4, H = 36e5, BD = ['Black', 'Onyx Black'], SIZE = 100, q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; };
-export const GAP = 3 * MIN, HOTGAP = MIN, FRESH = 15 * MIN, KEEP = 3 * H, SHOW = 5, PASS = H, OLD = 2 * H, FAR = 100, SEEN = 5000, KNOWN = 300, PART = 12;
-const born = x => parseInt(String(x._id).slice(0, 8), 16) * 1000, isNew = c => nk(c) === nk(NEW.c);
+import { nk, isBlack } from './black.mjs';
+import { NEW } from './launch.mjs';
+import { pathOf, topOf } from './orders.mjs';
+import { BANK, cell, deal, esc, f, flat, getPage, hash, holder, how, link, nickOf, reach, who } from './owner.mjs';
+const E = encodeURIComponent, MIN = 6e4, H = 36e5, DAY = 24 * H, SIZE = 100, COL = NEW.c, BD = ['Black', 'Onyx Black'], MKN = { mrkt: 'MRKT', portals: 'Portals' }, SW = { l: 'g', t: 'b' };
+const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; }, med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+// KB — з якого знайомства починаємо слати; GAP — пауза між давніми подарунками; LIVE і QUIET — скільки живе повідомлення з чатом і без; CHECK — як часто перевіряємо, чи подарунок ще в тієї самої людини
+export const KB = 18, TOP = 10, GAP = 90e3, LIVE = 40 * H, QUIET = 12 * H, CHECK = 30 * MIN, REST = 10 * MIN, MANY = 25;
 
 // gift/list приймає один запит на секунду: коли сторінка й наступна йшли через 0,55 с, друга діставала відмову (27.12: 55 збоїв за 24 хв). Тому пауза після кожної відповіді й одна повторна спроба
 export const paced = (ask, sleep = ms => new Promise(r => setTimeout(r, ms)), gap = 1200) => { let last = 0; return async p => { for (let i = 0; ; i++) { if (last) await sleep(gap * (i + 1)); const r = await ask(p); last = 1; if (Array.isArray(r?.content) || i) return r; } }; };
-// нові подарунки одного фону: читаємо кінець списку, далі назад, доки не дійдемо до вже баченого часу.
-// Лічильнику totalElements вірити не можна: 28.12 він відставав до 15 хвилин (147 898, коли записів було вже понад 148 200). Тому кінець шукаємо за самими сторінками: повна — є наступна, порожня — попередня
-export async function fresh(F, b, ask, now = Date.now()) {
-  const S = F[b] ||= { p: null, at: now - 30 * MIN }, ok = r => Array.isArray(r?.content), get = p => ask(`gift/list/all-collections?backdrops=${E(b)}&pageSize=${SIZE}&page=${p}`), last = r => Math.max(0, Math.floor(((+r?.page?.totalElements || 0) - 1) / SIZE));
-  let p = S.p ?? 0, r = await get(p); if (!ok(r)) return null; if (S.p == null && last(r)) { p = last(r); r = await get(p); if (!ok(r)) return null; }
-  for (let i = 0; i < 6 && !r.content.length && p > 0; i++) { p = Math.min(p - 1, last(r)); r = await get(p); if (!ok(r)) return null; }
-  if (!r.content.length) return null; let lo = p; const out = [...r.content]; S.p = p; // памʼятаємо одразу, щоб після збою не починати з першої сторінки
-  for (let i = 0; i < 6 && r.content.length >= SIZE; i++) { r = await get(p + 1); if (!ok(r) || !r.content.length) break; S.p = ++p; out.push(...r.content); }
-  for (let i = 0; i < 4 && lo > 0 && born(out[0]) > S.at; i++) { r = await get(--lo); if (!ok(r) || !r.content.length) break; out.unshift(...r.content); }
-  S.raw = out; const L = out.map(x => ({ slug: x.slug, c: x.collectionName, no: x.number, m: x.modelName, b: x.backdropName, t: born(x) })).filter(x => x.slug && x.t > S.at - 2 * MIN); if (L.length) S.at = Math.max(S.at, ...L.map(x => x.t)); return L;
-}
-// Creamy Bowl: ціни ще рухаються, тож загальний «спокійний» план для нього мовчить. Рівень — чверть найдешевших із 20 останніх продажів на цьому фоні.
-// Перевірка 28.12 на 586 продажах за 20 годин: далі продавали не дешевше ніж на 2% нижче — 9 з 10, не нижче 5% — 98%. Модель із 3 своїми продажами: найдешевший із них,
-// але не вище формули blackPrice і не нижче рівня (93% не нижче 5%). dear — модель на чверть дорожча за рівень, таких близько 10% продажів
-const memo = new WeakMap();
-export function level(D, x, now = Date.now()) {
-  if (!D?.s?.length) return null; let Z = memo.get(D); if (!Z) memo.set(D, Z = {}); const c = nk(x.c), b = nk(x.b), m = nk(x.m), k = c + '|' + b;
-  const A = Z[k] ||= (() => { const i = D.cols.findIndex(z => nk(z) === c), j = D.bds.findIndex(z => nk(z) === b); return D.s.filter(z => z[2] === i && z[5] === j && z[4] > 0).sort((p, r) => p[0] - r[0]); })();
-  if (A.length < 20 || now - A.at(-20)[0] * MIN > 24 * H) return null;
-  return Z[k + '|' + m] ||= (() => { const lv = q(A.slice(-20).map(z => z[4]), .25), own = A.filter(z => nk(D.mods[z[3]]) === m).slice(-3).map(z => z[4]), y = own.length < 3 ? lv : Math.max(lv, Math.min(blackPrice(D, { c: x.c, m: x.m, bd: x.b }, A.at(-1)[0])?.p || Infinity, ...own)); return { y, lv, dear: y >= lv * 1.25 }; })();
-}
-// скільки запропонувати: start — з чого почати, max — вище не давати. null — ціни не знаємо або заробити нема на чому
-export function offer(C, x, now = Date.now()) {
-  if (isNew(x.c)) { if (now < NEW.min || now >= NEW.stop && now <= NEW.till) return null; const r = now > NEW.till && level(C.M, x, now), d = r && deal(r.y, r.dear); if (r) return d && { ...d, lv: r.lv }; }
-  const k = nk(x.c) + '-' + (/^onyx/i.test(x.b) ? 'o' : 'b'), p = C.P?.[k]; if (!p || !p.calm || p.n < 8) return null;
-  const d = isNew(x.c) && C.st?.nw?.t0 && now <= NEW.till ? rare(C.st.nw, x.m, now) : null, B = C.B?.[k], top = B && now - B.t < 30 * MIN ? Math.max(B.mrkt || 0, B.portals || 0) : 0; // чужий ордер власник може взяти одразу, тож дешевше не віддасть
-  return deal(p.y, !!d, top);
-}
-// ціна залежить лише від колекції, фону й моделі: за один прохід по довгому списку рахуємо її раз
-const prices = (C, now) => { const M = new Map(); return x => { const k = x.c + '|' + x.b + '|' + x.m; if (!M.has(k)) M.set(k, offer(C, x, now)); return M.get(k); }; };
-// чужий ордер на цей фон: туди подарунок можна продати одразу. Дешевший за 80% звичайної ціни — це ордер на всю колекцію, а дорога модель коштує більше за нього; таких не показуємо
-async function dress(z, ask) { if (z.a?.lv && !z.a.dear) { const T = await topsOf({ c: z.x.c, b: z.x.b }, p => ask(p, 2 * MIN)), t = Math.max(T?.mrkt || 0, T?.portals || 0); if (t >= z.a.lv * .8) z.a.top = t; } return z; }
-// алерт: картка подарунка згори, далі лише те, що треба для рішення. Вода прибрана на прохання 27.12
-const NEXT = [{ text: 'Другой подарок', callback_data: 'n:x' }];
-export const card = (x, a, o, more = NEXT, test = false) => ({
-  text: `<b>${esc(x.c)} #${x.no}</b>, ${x.b}\nМодель: ${esc(x.m)}\nВладелец: ${who(o)}\n<blockquote>Предложи <b>${f(a.start)}</b>, не дороже <b>${f(a.max)}</b>\nПродают от <b>${f(a.y)}</b>${a.top ? `, ордер сейчас <b>${f(a.top)}</b>` : ''}\nПрибыль от <b>${f(a.net)} TON</b></blockquote>` + (a.dear ? a.lv ? `\nМодель дорогая: обычные на этом фоне от ${f(a.lv)}` : '\nМодель дорогая, продавай выше' : '') + how(o) + (test ? '\n<i>Это тестовый алерт</i>' : ''),
-  link_preview_options: { url: link(x.slug), prefer_large_media: true, show_above_text: true },
-  reply_markup: { inline_keyboard: reach(x, a, o, more) },
-});
 
-// ---- кому можна написати ----
-// C.W — подарунки, з власником яких відкривається чат: { x, o, v — коли перевіряли маркети, sold — виставлений, gone — уже в іншого, pg — коли дивились сторінку }. У пам'яті, на диск не пишемо.
-// C.sw — обхід: i, p — фон і сторінка; n — скільки повних обходів; q — імена, нік яких ще перевіряємо на t.me; nk — уже перевірені; pq — у записі лише імʼя, сторінку подарунка ще не дивились; ps — дивились, людини там немає
-export const pool = C => { C.W ||= new Map(); return C.sw ||= { i: 0, p: 0, n: 0, done: 0, ready: false, q: new Map(), nk: new Map(), no: new Map(), pq: new Map(), ps: new Set() }; };
-const xOf = (r, leg) => ({ slug: r.slug, c: r.collectionName, no: r.number, m: r.modelName, b: r.backdropName || '', t: born(r), ...(leg ? { leg: 1 } : {}) });
-function put(C, r, leg, u) {
-  const o = { name: flat(r.ownerName), key: r.ownerId ? 'i' + r.ownerId : 'u' + u.toLowerCase(), ...(r.ownerId ? { id: true } : {}), ...(u ? { u } : {}) }, z = C.W.get(r.slug); if (z) { z.o = z.o.key === o.key ? { ...z.o, ...o, name: o.name || z.o.name } : o; if (leg) z.x.leg = 1; return; }
-  C.W.set(r.slug, { x: xOf(r, leg), o, v: 0, sold: 0 });
+// ---- топ-10 на чорному ----
+// продажі морозива на одному фоні, від давніх до нових; before — середина 20 продажів перед i-м, тобто скільки тоді коштував звичайний
+const memo = new WeakMap(), rows = (D, b) => { let Z = memo.get(D); if (!Z) memo.set(D, Z = {}); return Z[b] ||= (() => { const i = D.cols.findIndex(z => nk(z) === nk(COL)), j = D.bds.findIndex(z => nk(z) === nk(b)); return D.s.filter(z => z[2] === i && z[5] === j && z[4] > 0).sort((p, r) => p[0] - r[0]).map(z => ({ t: z[0] * MIN, p: z[4], m: D.mods[z[3]] })); })(); };
+const before = (A, i) => med(A.slice(Math.max(0, i - 20), Math.max(i, 1)).map(z => z.p));
+export const legs = C => C.leg?.[COL]?.length ? C.leg[COL] : NEW.top; // свіжий список легендарних щодня пише mods-list.mjs
+// Цінність моделі — у скільки разів дорожче за звичайний Creamy Bowl на Black її продавали: середина трьох останніх продажів, кожен відносно ціни того моменту (чорні за дві доби подешевшали зі 108 до 80).
+// Перевірка 28.12 на 1 412 продажах: через 12 годин у десятці лишилися 8 з 10. Продавали лише 1–2 рази — беремо, коли модель дорожча й на інших фонах: один дивний продаж не робить її цінною.
+// rare — на чорному ще не продавали, а на звичайних фонах вона від 4 разів дорожча за найдешевші: усі три такі моделі, які на чорному вже продали, стоять у десятці.
+// Дані ринку живуть 7 днів, тож відносну ціну памʼятаємо в u.pr. C.fl — найдешевші лоти кожної моделі на будь-якому фоні
+export function tops(C) {
+  const D = C.M, F = C.fl || {}; if (!D?.s?.length || C.top?.D === D && C.top.F === F) return C.top; const A = rows(D, 'Black'); if (A.length < 20) return C.top;
+  const g = {}, P = (C.st.up ||= {}).pr ||= {}; A.forEach((z, i) => (g[z.m] ||= []).push(z.p / before(A, i))); for (const [m, v] of Object.entries(g)) P[m] = [Math.round(med(v.slice(-3)) * 100) / 100, v.length];
+  const no = new Set(legs(C).map(nk)), had = new Set(Object.keys(P).map(nk)), fl = Object.fromEntries(Object.entries(F).map(([m, v]) => [nk(m), v])), lv = before(A, A.length), low = Math.min(...Object.values(F).filter(v => v > 0)), L = Object.entries(P).filter(([m, [, n]]) => !no.has(nk(m)) && (n > 2 || !(fl[nk(m)] < low * 1.3))).map(([m, [r, n]]) => ({ m, p: r * lv, n })).sort((a, b) => b.p - a.p).slice(0, TOP);
+  return C.top = { D, F, L, rare: Object.keys(F).filter(m => !had.has(nk(m)) && !no.has(nk(m)) && F[m] >= low * 4).sort((a, b) => F[b] - F[a]) };
 }
-// записи gift/list: з ким можна звʼязатись. Скрафчені звичайні пропускаємо — такий власник ціну знає; легендарні (leg) беремо.
-// Акаунт у давньому записі чужої колекції міг лишитись від попереднього власника, а її продажів ми не читаємо: такому не віримо, дивимось сторінку
-export function take(C, L, leg = 0, now = Date.now()) {
-  const S = pool(C); for (const r of L || []) {
-    if (!r?.slug || !leg && (r.crafted || !BD.includes(r.backdropName)) || C.chat && String(r.ownerId) === String(C.chat)) continue;
-    const n = flat(r.ownerName), off = r.burned || BANK.test(n), old = !leg && !isNew(r.collectionName) && now - born(r) > KEEP, c = off ? null : r.ownerId && !old ? {} : nickOf(n), u = c?.u && S.nk.get(n);
-    if (!c || u === '') { if (!off && C.W.get(r.slug)?.o.r) continue; C.W.delete(r.slug); if (off) S.pq.delete(r.slug); else if (!leg && !S.pq.has(r.slug) && !S.ps.has(code(r.slug))) S.pq.set(r.slug, { x: xOf(r), n: 0 }); continue; }
-    if (!c.u || u) { put(C, r, leg, u || ''); continue; } const Q = S.q.get(n) || []; if (!Q.some(z => z[0].slug === r.slug)) Q.push([r, leg]); S.q.set(n, Q);
-  }
-}
-// чи нік веде саме до нього: по 4 сторінки разом, спершу найсвіжіші подарунки. t.me не відповів тричі — без нього
-export async function names(C, page, max = 12) {
-  const S = pool(C), L = [...S.q].sort((a, b) => born(b[1][0][0]) - born(a[1][0][0])).slice(0, max); for (let i = 0; i < L.length; i += 4) await Promise.all(L.slice(i, i + 4).map(async ([n, R]) => {
-    const u = await nick(n, page), k = S.no.get(n) || 0; if (u === null && k < 2) { S.no.set(n, k + 1); return; } S.q.delete(n); S.nk.set(n, u || ''); if (u) for (const [r, leg] of R) put(C, r, leg, u); })); return L.length;
-}
-// ---- людина з рядка «кому подарували» ----
-// Імені й ніка у стан не пишемо. u.k — знайдені подарунки, щоб після перезапуску не шукати знову; u.pg — уже переглянуті без людини, по 4 знаки на кожен
-const code = s => (hash(s) % 36 ** 4).toString(36).padStart(4, '0'), man = c => ({ name: c.name, key: c.u ? 'u' + c.u.toLowerCase() : 'd' + c.name, d: 1, r: 1, ...(c.u ? { u: c.u } : {}) });
-const seen = (C, slug) => { const S = pool(C), u = C.st.up ||= {}, k = code(slug); if (S.ps.has(k)) return; S.ps.add(k); u.pg = ((u.pg || '') + k).slice(-4 * SEEN); S.nw = (S.nw || 0) + 1; };
-const forget = (C, slug) => { const u = C.st.up ||= {}; u.k = (u.k || []).filter(z => z[0] !== slug); seen(C, slug); };
-export const restore = C => { const S = pool(C), u = C.st.up ||= {}; for (let i = 0; i < (u.pg || '').length; i += 4) S.ps.add(u.pg.slice(i, i + 4)); for (const [slug, c, no, m, b, t] of u.k || []) if (!C.W.has(slug)) C.W.set(slug, { x: { slug, c, no, m, b, t }, o: { name: '', key: 's' + slug, d: 1, r: 1 }, v: 0, sold: 0 }); };
-const lone = C => [...C.W.values()].filter(z => !isNew(z.x.c) && !z.x.leg && !z.sold && !z.gone).length;
-// Одна сторінка за раз: лише подарунки, на яких видно прибуток. Спершу щойно покращені, далі по черзі Creamy Bowl та інші колекції; дорогі моделі й новіші згори. hot — тільки щойно покращені.
-// 0 — нема чого дивитись, −1 — сторінка порожня, 1 — людини немає, 2 — знайшли
-export async function look(C, page = getPage, now = Date.now(), hot = false) {
-  const S = pool(C), u = C.st.up ||= {}, ok = mine(C), full = lone(C) >= FAR, price = prices(C, now); let z = null, top = 0, far = 0;
-  for (const q of S.pq.values()) { const n = isNew(q.x.c), f = now - q.x.t < FRESH; if (!f && (hot || !n && full)) continue; const a = resold(C, q.x) ? null : price(q.x); if (!a) continue; if (!n) far++; const k = 1 + (f ? ok(q.x) ? 8 : 4 : 0) + (n === !S.odd ? 2 : 0) + (a.dear ? 1 : 0) + q.x.t / 1e13; if (k > top) { top = k; z = q; } }
-  if (!hot) S.dry = !far && !full; if (!z) return 0; const { x } = z, c = await cell(x.slug, page, 0); if (!c) { if (++z.n > 2) S.pq.delete(x.slug); return -1; }
-  S.odd = isNew(x.c); S.pq.delete(x.slug); if (!c.d || BANK.test(c.name)) { seen(C, x.slug); return 1; }
-  C.W.set(x.slug, { x, o: man(c), v: now, pg: now, sold: 0 }); u.k = [...(u.k || []).filter(q => q[0] !== x.slug), [x.slug, x.c, x.no, x.m, x.b, x.t]].slice(-KNOWN); return 2;
-}
-// Інші колекції на чорному, де прямо в людини можна купити з прибутком: по черзі, спершу вигідніші відносно ціни. З кожної за раз по 12 найновіших, яких ще не дивились (найновіші — на останніх сторінках списку); усе переглянули — відпочиваємо 6 годин
-export async function pairs(C, list, now = Date.now()) {
-  const S = pool(C), Z = S.far ||= { L: [], i: 0, no: new Set(), rest: 0 }; if (now < Z.rest) return 0; // no — вичерпані пари
-  if (Z.i >= Z.L.length) { Z.i = 0; Z.L = Object.entries(C.P || {}).filter(([k, p]) => /-[bo]$/.test(k) && !isNew(p.c) && !Z.no.has(p.c + p.b)).map(([, p]) => ({ c: p.c, b: p.b, a: offer(C, { c: p.c, b: p.b, m: '' }, now) })).filter(z => z.a).sort((p, q) => q.a.net / q.a.max - p.a.net / p.a.max); if (!Z.L.length) { Z.rest = now + (Z.no.size ? 6 * H : 30 * MIN); Z.no.clear(); return 0; } }
-  const z = Z.L[Z.i++], at = p => list(`gift/list/${E(z.c)}?backdrops=${E(z.b)}&pageSize=${SIZE}&page=${p}`); let r = await at(0), p = Math.max(0, Math.ceil((+r?.page?.totalElements || 0) / SIZE) - 1); if (r && p) r = await at(p); const N = []; let bad = false;
-  for (let i = 0; i < 3; i++) { if (!Array.isArray(r?.content)) { bad = true; break; } N.push(...r.content.filter(x => x?.slug && !x.crafted && !x.burned && !BANK.test(flat(x.ownerName)) && !C.W.has(x.slug) && !S.pq.has(x.slug) && !S.ps.has(code(x.slug)))); if (N.length >= PART || --p < 0) break; r = await at(p); }
-  const n = () => S.pq.size + S.q.size + C.W.size, had = n(); take(C, N.sort((a, b) => born(b) - born(a)).slice(0, PART), 0, now); const got = n() - had; if (!got && !bad) Z.no.add(z.c + z.b); return got; // got — скільки справді стало в чергу
-}
-// одна сторінка обходу всіх чорних Creamy Bowl
-export async function sweep(C, list, now = Date.now()) {
-  const S = pool(C), r = await list(`gift/list/${E(NEW.c)}?backdrops=${E(BD[S.i])}&pageSize=${SIZE}&page=${S.p}`); if (!Array.isArray(r?.content)) return false;
-  take(C, r.content, 0, now); S.p++; if (r.content.length < SIZE) { S.p = 0; if (++S.i === BD.length) { S.i = 0; S.n++; S.done = now; } } return true;
-}
-// Продажі: власника Satellite записує один раз, тож після продажу в записі лишається попередній. S.sl — коли подарунок продали востаннє.
-// b — усі чорні Creamy Bowl від старту (далі лише нові, раз на 10 хв); l:… — легендарні моделі: продали після крафту, то він уже в іншого
-const feeds = C => [{ k: 'b', c: NEW.c, q: { backdrops: BD }, from: NEW.min, every: 10 * MIN, max: 200 }, ...(C.st.up?.g === 0 ? [] : Object.entries(legends(C)).map(([c, models]) => ({ k: 'l:' + c, c, q: { models }, from: 0, every: 2 * H, max: 15, leg: 'l' })))];
-export async function sales(C, post, now = Date.now(), n = 8) {
-  const S = pool(C); S.sl ||= new Map(); S.f ||= {}; if (!post) return false;
-  for (const F of feeds(C)) { const z = S.f[F.k] ||= { stop: F.from, cur: null, top: 0, done: 0, i: 0 }; if (z.done && now - z.done < F.every) continue;
-    for (;;) { if (n-- <= 0) return false; const r = await post('history/' + E(F.c), { ...F.q, sortBy: 'date', pageSize: 20, ...(z.cur ? { cursor: z.cur } : {}) }); if (!Array.isArray(r?.content)) return false; let old = !r.content.length;
-      for (const x of r.content) { const t = Date.parse(x.soldAt), k = (F.leg || '') + x.slug; if (!(t > z.stop)) { old = true; continue; } z.top = Math.max(z.top, t); S.sl.set(k, Math.max(S.sl.get(k) || 0, t)); }
-      z.cur = r.nextCursor; if (old || !z.cur || ++z.i >= F.max) { Object.assign(z, { stop: Math.max(z.stop, z.top), cur: null, i: 0, done: now }); break; } } }
-  return true;
-}
-export const resold = (C, x) => { const s = C.sw?.sl; return !!s && (x.leg ? s.has('l' + x.slug) : (s.get(x.slug) || 0) > x.t); };
-// чи не виставлений уже на маркеті. null — Satellite або якийсь маркет не відповів
-export async function listed(C, z, ask, now = Date.now()) {
-  const r = await ask(`search/all/${E(z.x.c)}?number=${z.x.no}`); if (!Array.isArray(r?.items)) return null; const on = r.items.some(v => v.slug === z.x.slug && v.market !== 'telegram');
-  if (!on && r.failedMarkets?.length) return null; z.v = now; z.sold = on ? 1 : 0; return on;
-}
-// перед показом: на маркеті не стоїть і на сторінці подарунка той самий власник. Сторінка не відкрилась — віримо запису. Людину з рядка «кому подарували» маркети не перевіряють: стояв би там — власником був би маркет
-export async function still(C, z, ask, page = getPage, now = Date.now(), again = 1) {
-  if (!z.o.d && now - z.v > 10 * MIN) await listed(C, z, ask, now); if (z.sold || z.gone || resold(C, z.x)) return false;
-  if (!(now - z.pg < 30 * MIN)) { const c = await cell(z.x.slug, page, again), o = z.o; if (c) { z.pg = now;
-    if (c.d) { if (o.r) delete o.u; Object.assign(o, o.r ? man(c) : { name: c.name, d: 1, ...(c.u ? { u: c.u } : {}) }); } else if (o.r) { z.gone = 1; forget(C, z.x.slug); }
-    else { delete o.d; if (c.chain || BANK.test(c.name) || !o.id && !same(c.name, o.name) && nickOf(c.name)?.u.toLowerCase() !== o.u.toLowerCase()) z.gone = 1; else if (o.id) { o.name = c.name; if (!o.u) { const u = await nick(c.name, page); if (u) o.u = u; } } } } } return !z.gone;
-}
-// усі подарунки, про які є сенс писати: ще в людини, не мої, і видно прибуток (для легендарних ціну рахуємо, коли їх відкривають). Дорогі моделі згори, далі найсвіжіші.
-// leg: false — на чорному у вибраних колекціях, true — легендарні, 'o' — на чорному в решті колекцій, згори вигідніші відносно ціни
-export function every(C, now = Date.now(), leg = false, ok1 = () => true) {
-  const my = new Set((C.st.g || []).map(g => nk(g.slug || g.n))), ok = mine(C), g = leg === true, far = leg === 'o', price = prices(C, now), R = []; for (const z of C.W?.values() || []) { const x = z.x; if (z.sold || z.gone || !!x.leg !== g || !ok1(z) || resold(C, x) || my.has(nk(x.slug)) || !g && ok(x) === far) continue; const a = g ? null : price(x); if (g || a) R.push({ z, x, o: z.o, a: a && { ...a } }); }
-  return R.sort((p, q) => g ? q.x.t - p.x.t : far ? q.a.net / q.a.max - p.a.net / p.a.max || q.x.t - p.x.t : q.a.dear - p.a.dear || (p.a.dear ? q.a.net - p.a.net : 0) || q.x.t - p.x.t);
-}
-// по одному подарунку на людину
-export const people = (C, now, leg, ok1) => { const had = new Set(); return every(C, now, leg, ok1).filter(r => { const k = idOf(r.o); return !had.has(k) && had.add(k); }); };
-const all = (C, now, ok1) => [false, true, 'o'].flatMap(leg => every(C, now, leg, ok1));
-const view = async (C, r, ask, now, more) => r.x.leg ? legCard(r.x, await worth(r.x, ask, now), { k: 'man', ...r.o }, more) : card(r.x, (await dress(r, ask)).a, r.o, more);
-const note = (u, r, now) => { u.s = [...(u.s || []).filter(z => z[0] !== r.x.slug), [r.x.slug, idOf(r.o), now]].slice(-400); };
-// уже показані: для алертів — усі, для перегляду — від останнього «Показать сначала» (позначка z[3])
-const unseen = (C, now, every) => { const s = (C.st.up?.s || []).filter(z => every || !z[3]), sent = new Set(s.map(z => z[0])), had = new Set(s.filter(z => now - z[2] < 24 * H && z[1]).map(z => z[1])); return r => !sent.has(r.x.slug) && !had.has(idOf(r.o)); };
 
-// вибрані колекції; порожньо — усі
-const mine = C => { const c = C.st.up?.c; return c?.length ? x => c.includes(nk(x.c)) : () => true; };
-// відповідь сторінки upg.html: { u: 1, c: [назви], off }. Приходить від клієнта, тож беремо лише те, що схоже на назви
-export function setUp(st, data) { let j; try { j = JSON.parse(data); } catch (e) { return null; } if (!j || j.u !== 1) return null; const u = st.up ||= {}; u.off = j.off ? 1 : 0; u.v = 1; if (j.g === 0 || j.g === 1) u.g = j.g; if (u.g === 0) delete u.lg; if (!j.off) { const L = [...new Map((Array.isArray(j.c) ? j.c : []).filter(z => typeof z === 'string' && z.length < 40 && nk(z)).slice(0, 200).map(z => [nk(z), z])).entries()]; u.c = L.map(z => z[0]); u.cn = L.slice(0, 4).map(z => z[1]); } return saved(st); }
-const more = [[{ text: 'Кому написать', callback_data: 'n:p:0:n' }]];
-export const saved = st => { const u = st.up || {}, n = u.c?.length || 0, g = u.g !== 0; return u.off ? { text: g ? '<b>Готово</b>\nПишу только о легендарных крафтах.' : 'Алерты об улучшениях и крафтах выключены.' } : { text: '<b>Готово</b>\n' + (n ? `Слежу за: ${(u.cn || []).map(esc).join(', ')}${n > (u.cn || []).length ? ` и ещё ${n - u.cn.length}` : ''}` : 'Слежу за всеми коллекциями') + '. Напишу, когда владельцу можно написать и прибыль от 5 TON.\n' + (g ? 'О каждом легендарном крафте тоже напишу.' : 'О легендарных крафтах не пишу.'), reply_markup: { inline_keyboard: more } }; };
-// «Владельцы»: сторінка по 5 людей; leg — який саме список, див. every. Тих, кого показуємо, спершу перевіряємо, чи не виставили. Кнопка одразу в чат — лише коли на t.me той самий власник; інакше через картку, вона перевірить ще раз
-const TABS = [['p', false], ['g', true], ['o', 'o']], tab = (C, k) => k === 'g' ? 'Легендарные' : k === 'o' ? 'Другие коллекции' : C.st.up?.c?.length === 1 && C.st.up.cn?.[0] || 'На чёрном';
-export async function listUp(C, ask, now = Date.now(), p = 0, leg = false, page = getPage) {
-  const S = pool(C), tried = new Set(), row = L => L.slice(p * SHOW, p * SHOW + SHOW), read = r => r.o.d ? !(now - r.z.pg < KEEP) : r.o.u && !r.z.pg; let A = people(C, now, leg);
-  for (let i = 0; i < 4; i++) { p = Math.max(0, Math.min(p, Math.ceil(A.length / SHOW) - 1)); const V = row(A).filter(r => !tried.has(r.z) && (read(r) || !r.o.d && !(now - r.z.v < 30 * MIN))); if (!V.length) break; await Promise.all(V.map(r => { tried.add(r.z); return read(r) ? still(C, r.z, ask, page, now, 0) : listed(C, r.z, ask, now); })); A = people(C, now, leg); }
-  const K = row(A), t = leg === 'o' ? 'o' : leg ? 'g' : 'p', sw = TABS.filter(z => z[0] !== t).map(([k, l]) => [k, people(C, now, l).length]).filter(z => z[1]).map(([k, n]) => ({ text: `${tab(C, k)}: ${n}`, callback_data: `n:${k}:0` })), off = C.st.up?.off && !leg ? '\n\nАлерты выключены, включить можно кнопкой «Улучшения».' : t === 'o' && K.length ? '\n\nСами алерты о них не приходят.' : '', on = t === 'o' && K.length ? [{ text: 'Присылать и о них', callback_data: 'n:all' }] : [];
-  if (!K.length) return { text: S.ready ? `<b>Сейчас писать некому</b>\n${t === 'o' ? 'Список пополняется сам, загляни позже.' : 'Появится владелец, которому можно написать, пришлю сам.'}${off}` : '<b>Собираю список</b>\nПроверяю всех владельцев чёрных Creamy Bowl. Нажми «Обновить» минут через пять.', reply_markup: { inline_keyboard: [[{ text: 'Обновить', callback_data: `n:${t}:0` }], sw].filter(r => r.length) } };
-  const B = K.map((r, i) => { const n = p * SHOW + i + 1; return r.o.u && r.z.pg ? { text: 'Написать ' + n, url: chat(r.x, r.a, r.o) } : { text: 'Открыть ' + n, callback_data: `n:c:${r.x.slug}:${t}${p}` }; }), nav = [p ? { text: 'Назад', callback_data: `n:${t}:${p - 1}` } : null, (p + 1) * SHOW < A.length ? { text: 'Дальше', callback_data: `n:${t}:${p + 1}` } : null].filter(Boolean);
-  return { text: `<b>${t === 'g' ? 'Легендарные, кому можно написать' : t === 'o' ? 'Другие коллекции на чёрном, кому можно написать' : 'Кому можно написать'}: ${A.length}</b>\n\n` + K.map((r, i) => `${p * SHOW + i + 1}. <a href="${link(r.x.slug)}">${isNew(r.x.c) ? '' : esc(r.x.c) + ', '}${esc(r.x.m)} #${r.x.no}</a>${r.x.b ? `, ${esc(r.x.b)}` : ''}${r.a ? `\nПредложи <b>${f(r.a.start)}</b>, прибыль от <b>${f(r.a.net)}</b>` : ''}`).join(t === 'g' ? '\n' : '\n\n') + (S.ready ? '' : '\n\nСписок ещё собирается, скоро будет больше.') + off, reply_markup: { inline_keyboard: [B.slice(0, 3), B.slice(3), nav, sw, on].filter(r => r.length) } };
+// ---- що нового ----
+export async function pull(ask, models, bds) { const out = [], M = new Set(models.map(nk)); for (let p = 0; p < 15; p++) { const r = await ask(`gift/list/${E(COL)}?models=${E(models.join(','))}${bds ? '&backdrops=' + E(bds.join(',')) : ''}&pageSize=${SIZE}&page=${p}`); if (!Array.isArray(r?.content)) return null; out.push(...r.content); if (r.content.length < SIZE) break; } return out.filter(x => x?.slug && !x.burned && M.has(nk(x.modelName)) && (!bds || bds.includes(x.backdropName))); }
+// подарунок міг піти в новий крафт і стати іншою моделлю, тож памʼятаємо номер разом із нею
+const key = x => x.number + nk(x.modelName).slice(0, 3);
+// Чого не було минулого разу. Уперше, а також коли модель щойно потрапила в десятку, лише запамʼятовуємо: коли їх улучшили, невідомо.
+// Самі нові в памʼять додає done, уже після повідомлення: перезапуск посередині нічого не губить. Понад MANY одразу — це збій списку, а не крафти
+export function news(u, k, A, models) {
+  if (!A.length) return []; const K = u.k ||= {}, M = u.km ||= {}, old = K[k] == null ? null : new Set(K[k].split(' ')), was = new Set((M[k] || '').split(' ')); let N = old ? A.filter(x => !old.has(key(x)) && was.has(nk(x.modelName))) : [];
+  if (N.length > MANY) { console.log('улучшення: забагато нових одразу', N.length); N = []; } const set = new Set([...(old || []), ...A.map(key)]); for (const x of N) set.delete(key(x)); K[k] = [...set].join(' '); M[k] = models.map(nk).join(' '); return N;
 }
-// подарунок зі списку: картка з кнопками до власника
-export async function one(C, slug, back, ask, now = Date.now(), page = getPage) {
-  const home = [{ text: 'К списку', callback_data: back }], r = all(C, now).find(r => r.x.slug === slug); if (!r || !await still(C, r.z, ask, page, now)) return { text: '<b>Этот подарок уже ушёл</b>\nЕго выставили на маркет или продали.', reply_markup: { inline_keyboard: [home] } };
-  note(C.st.up ||= {}, r, now); return view(C, r, ask, now, home);
-}
-export const parseUp = t => { if (/^\/?(?:тест|test)$/i.test(String(t || '').trim())) return 't'; const m = /^\/?(?:улучшения|улучшение|улучшили|покращення|свежие|свіжі|владельцы|владелец|власники|кому (?:можно )?(?:на)?писать)(?:\s+(вкл|выкл|викл|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
-export const allCols = st => { Object.assign(st.up ||= {}, { off: 0, c: [], cn: [], v: 1 }); return saved(st); }; // «Присылать и о них»: алерти про всі колекції на чорному
-export const toggle = (st, on) => { Object.assign(st.up ||= {}, { off: on ? 0 : 1, g: on ? 1 : 0, v: 1 }); if (!on) delete st.up.lg; }; // без списку після ввімкнення крафти починаються з чистого аркуша, а не сиплються всі пропущені
-// 28.12 користувач попросив саме Creamy Bowl на чорному й легендарні крафти: один раз вмикаємо їх, навіть якщо раніше все вимкнули або вибрали інші колекції
-export const adopt = u => { if (u.v) return false; const k = nk(NEW.c); u.v = 1; u.g = 1; if (u.off) Object.assign(u, { off: 0, c: [k], cn: [NEW.c] }); else if (u.c?.length && !u.c.includes(k)) { u.c = [k, ...u.c]; u.cn = [NEW.c, ...(u.cn || [])].slice(0, 4); } return true; };
+const done = (u, k, x) => { u.k[k] += ' ' + key(x); };
+const born = r => parseInt(String(r._id).slice(0, 8), 16) * 1000 || 0, xOf = (r, k) => ({ k, slug: r.slug, t: born(r), c: r.collectionName || COL, no: r.number, m: r.modelName, b: r.backdropName || '', cr: !!r.crafted, g: r, ...(k === 'l' ? { leg: 1 } : {}) });
 
-// найкращий зі щойно покращених: спершу дорогі моделі, далі найсвіжіші; одному власнику — раз на добу
-export async function choose(C, ask, now, page = getPage) {
-  const u = C.st.up ||= {}, wait = now - (u.at || 0), ok = unseen(C, now, true), Q = people(C, now, false, z => now - z.x.t < FRESH).filter(r => wait >= (r.a.dear ? HOTGAP : GAP) && ok(r)); for (const r of Q.slice(0, 5)) if (await still(C, r.z, ask, page, now)) return r; return null;
+// ---- ціна ----
+// Продажі тієї самої моделі (для топ-10 — на тому самому фоні й перераховані на сьогоднішню ціну фону): чверть найдешевших із 8 останніх, але не дорожче за найдешевший лот.
+// Перевірка 28.12 на моделях, дорожчих за звичайні в 1,6 раза: далі продавали не дешевше у 90% випадків на Black і у 82% на Onyx Black. Продавали 1–2 рази — 80% найнижчої ціни: 86% і 67%.
+// Продажі на око нижчі за 40% звичайних — передача своїм або розіграш, їх не рахуємо. top — найкращий ордер: дешевше за нього власник не віддасть
+export async function worth(C, x, gs, now = Date.now()) {
+  const top = x.k === 't', side = `${E(COL)}?models=${E(x.m)}${top ? '&backdrops=' + E(x.b) : ''}`, ok = z => +z.normalizedPrice > 0 && nk(z.modelName) === nk(x.m) && (!top || nk(z.backdropName) === nk(x.b)), lots = [];
+  const h = await gs.post?.('history/' + E(COL), { models: [x.m], ...(top ? { backdrops: [x.b] } : {}), sortBy: 'date', pageSize: 20 }), O = await gs(pathOf({ c: COL, m: x.m, b: x.b }), MIN);
+  for (const mk of Object.keys(MKN)) { const r = await gs(`search/${mk}/${side}`, MIN); if (Array.isArray(r)) lots.push(...r.filter(ok).map(z => ({ p: +z.normalizedPrice, mk, s: z.slug }))); }
+  const A = top && C.M?.s ? rows(C.M, x.b) : [], at = t => { const i = A.findIndex(z => z.t >= t); return before(A, i < 0 ? A.length : i); }, lv = A.length >= 20 ? at(Infinity) : 0, live = Array.isArray(h?.content);
+  let S = live ? h.content.filter(z => ok(z) && z.kind !== 'lucky_buy' && z.gamble !== true && now - Date.parse(z.soldAt) < 14 * DAY).map(z => ({ t: Date.parse(z.soldAt), p: +z.normalizedPrice })) : A.filter(z => nk(z.m) === nk(x.m)).reverse(); if (S.length) { const m = med(S.map(z => z.p)); S = S.filter(z => z.p >= m * .4); }
+  const v = S.slice(0, 8).map(z => lv ? z.p * lv / at(z.t) : z.p), own = lots.find(z => z.s === x.slug), low = Math.min(...lots.filter(z => z.s !== x.slug).map(z => z.p)), y = Math.min(v.length > 2 ? q(v, .25) : top && v.length ? Math.min(...v) * .8 : 0, low), best = Array.isArray(O) ? Math.max(...Object.keys(MKN).map(mk => topOf(O, { mk, m: x.m, b: x.b }))) : 0;
+  const odd = !top && isBlack(x.b); return { n: S.length, S: S.slice(0, 2).map(z => z.p), y, low: low < Infinity ? low : 0, own, top: best, fail: !live && !S.length, odd, a: y && !odd ? deal(y, true, best) : null, cheap: S.length > 2 && !deal(y, true) }; // odd — легендарна на чорному: ціни звичайних фонів для неї замалі
 }
-// «Другой подарок»: те саме повідомлення показує наступного власника, якого ще не бачили. all — почати спочатку
-export async function another(C, ask, now = Date.now(), page = getPage, all = false) {
-  const u = C.st.up ||= {}, S = pool(C); if (all) u.s = (u.s || []).map(z => [z[0], z[1], z[2], 1]); const ok = unseen(C, now), Q = people(C, now).filter(ok); for (const r of Q.slice(0, 7)) { if (await still(C, r.z, ask, page, now)) { note(u, r, now); return view(C, r, ask, now, NEXT); } }
-  if (Q.length > 7) return { text: '<b>Эти подарки уже ушли</b>\nНажми ещё раз, покажу следующих.', reply_markup: { inline_keyboard: [NEXT] } };
-  return S.ready && !Q.length && people(C, now).length ? { text: '<b>Ты посмотрел всех</b>\nПоявится новый владелец, которому можно написать, пришлю сам.', reply_markup: { inline_keyboard: [[{ text: 'Показать сначала', callback_data: 'n:z' }]] } }
-    : { text: S.ready ? '<b>Других пока нет</b>\nПоявится, напишу сам.' : '<b>Собираю список</b>\nПопробуй минут через пять.', reply_markup: { inline_keyboard: [[{ text: 'Проверить ещё раз', callback_data: 'n:x' }]] } };
+
+// Власника Satellite записує один раз: після продажу в записі лишається попередній, а у скрафчених — той, хто улучшив перший із витрачених подарунків. Його акаунт уже не підходить, а імені поруч немає, тож зі сторінкою не порівняти.
+// Тому питаємо продажі саме цього номера. Перевірка 28.12 на скрафчених: продавали після запису — на сторінці щоразу вже інша людина, не продавали — у 4 з 5 та сама. null — Satellite не відповів
+export async function resold(x, gs) { const r = await gs.post?.('history/' + E(COL), { number: String(x.no), sortBy: 'date', pageSize: 20 }); return Array.isArray(r?.content) ? r.content.some(z => z.slug === x.slug && Date.parse(z.soldAt) > x.t) : null; }
+
+// ---- повідомлення ----
+const can = o => !!(o?.u || o?.id || o?.d), sign = n => hash(flat(n).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).toString(36); // sign — короткий відбиток імені: саме імʼя у стан не пишемо
+export function card(C, x, w, o, { fresh = false, test = false } = {}) {
+  const top = x.k === 't', i = top && C.top ? C.top.L.findIndex(z => nk(z.m) === nk(x.m)) : -1, open = can(o), a = open && !w.own ? w.a : null, fl = top && !w.n && C.fl?.[x.m];
+  const ord = w.top && `Лучший ордер <b>${f(w.top)}</b>`, L = [w.own && `Уже выставлен за <b>${f(w.own.p)}</b> на ${MKN[w.own.mk]}`, a && `Предложи <b>${f(a.start)}</b>, не дороже <b>${f(a.max)}</b>`,
+    w.n > 2 ? `Продают от <b>${f(w.y)}</b>` : w.n ? `Продавали ${w.n === 1 ? '1 раз' : '2 раза'}: ${w.S.map(v => `<b>${f(v)}</b>`).join(' и ')}` : w.fail ? '' : top ? `На ${x.b} такую ещё не продавали${fl ? `, на обычных фонах от <b>${f(fl)}</b>` : ''}` : 'Такие ещё не продавали',
+    [!w.odd && ord, w.low && `${w.top && !w.odd ? 'лот' : 'Лот'} от <b>${f(w.low)}</b>`].filter(Boolean).join(', '), w.odd && (w.n || w.low) && 'Это цены обычных фонов, на чёрном дороже', w.odd && ord, a && `Прибыль от <b>${f(a.net)} TON</b>`].filter(Boolean);
+  const title = !top ? fresh ? 'Новый легендарный крафт' : 'Легендарный крафт' : !fresh ? 'Топ-модель на чёрном' : x.cr ? 'Скрафтили топ-модель на чёрном' : 'Улучшили топ-модель на чёрном', man = o?.k === 'man' ? `\nВладелец: ${who(o)}${open ? '' : ', аккаунт скрыт'}` : o?.k !== 'market' ? '\nВладельца не видно' : w.own ? '' : '\nУже на маркете';
+  return { text: `<b>${title}</b>\n<b>${esc(x.c)} #${x.no}</b>${x.b ? ', ' + esc(x.b) : ''}\nМодель: ${esc(x.m)}${i < 0 ? '' : `, №${i + 1} в топ-10`}${man}` + (L.length ? `\n<blockquote>${L.join('\n')}</blockquote>` : '') + (open ? how(o) : '') + (test ? '\n<i>Это тестовый алерт</i>' : ''),
+    link_preview_options: { url: link(x.slug), prefer_large_media: true, show_above_text: true }, reply_markup: { inline_keyboard: reach(x, a, open ? o : null) }, ...(open || test ? {} : { disable_notification: true }) };
 }
-// тестовий алерт: перший зі списку, з ким справді відкривається чат
-export async function sample(C, ask, now, page = getPage) { for (const r of people(C, now).slice(0, 6)) if (await still(C, r.z, ask, page, now)) return card(r.x, (await dress(r, ask)).a, r.o, NEXT, true); return null; }
+// готове повідомлення; null — не шлемо, 'later' — сторінка подарунка не відкрилась, спробуємо ще. fresh — щойно улучшили або скрафтили; last — далі не чекаємо.
+// Дешеві, де 5 TON не заробити, пропускаємо: на Onyx Black такою буває й модель із десятки. Про кожен новий легендарний пишемо завжди
+export async function alert(C, x, { gs, page = getPage, now = Date.now(), fresh = false, last = false, test = false }) {
+  const o = await holder(x, gs, page); if (o?.k === 'burned') return null; if (!o?.pg && !last && !test) return 'later';
+  if (o?.id && !o.u && !o.d) { const s = await resold(x, gs); if (s === null && !last && !test) return 'later'; if (s !== false) delete o.id; } const open = can(o); if (!open && !test && (!fresh || C.st.up?.h === 0)) return null;
+  const w = await worth(C, x, gs, now); if (!test && (x.k === 't' && w.cheap || !fresh && (w.own || w.n > 2 && !w.a && !w.odd))) return null; return { v: card(C, x, w, o, { fresh, test }), open, by: o?.pg ? sign(o.name) : '' };
+}
+
+// ---- чат ----
+export const parseUp = t => { if (/^\/?(?:тест|test)$/i.test(String(t || '').trim())) return 't'; const m = /^\/?(?:улучшения|улучшение|улучшили|покращення|крафты|крафти|свежие|свіжі|владельцы|владелец|власники|кому (?:можно )?(?:на)?писать)(?:\s+(вкл|выкл|викл|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
+// перемикачі: g — легендарні, b — топ-10 на чорному, h — чи писати, коли власник прихований; on і off — усе разом. Вимкнений вид забуває, що бачив: після ввімкнення не посиплеться пропущене
+export function setUp(st, k) { const u = st.up ||= {}; if (k === 'on' || k === 'off') u.g = u.b = k === 'on' ? 1 : 0; else if (/^[gbh]$/.test(k)) u[k] = u[k] === 0 ? 1 : 0; else return false; for (const [z, s] of Object.entries(SW)) if (u[s] === 0 && u.k) delete u.k[z]; return true; }
+// відповідь старої сторінки вибору колекцій (upg.html без ?m=1): її кнопки в чаті більше немає, але відкрита сторінка ще може її надіслати
+export const isPick = data => { try { return JSON.parse(data)?.u === 1; } catch (e) { return false; } };
+export function status(C) {
+  const u = C.st.up || {}, T = C.top, b = (k, t) => ({ text: `${t}: ${u[k] === 0 ? 'нет' : 'да'}`, callback_data: 'n:s:' + k });
+  return { text: '<b>Улучшения Creamy Bowl</b>\nПишу сразу, как улучшат или скрафтят: легендарную модель на любом фоне и модель из топ-10 на чёрном.' + (T?.L.length ? `\n\n<b>Топ-10 на чёрном по Satellite</b>\n<blockquote>${T.L.map((z, i) => `${i + 1}. ${esc(z.m)} ${z.n < 3 ? '~' : ''}${f(z.p)}`).join('\n')}</blockquote>${T.L.some(z => z.n < 3) ? '\n~ продавали всего 1–2 раза' : ''}${T.rare.length ? `\nИ очень дорогие, которых на чёрном ещё не продавали: ${T.rare.slice(0, 3).map(esc).join(', ')}${T.rare.length > 3 ? ` и ещё ${T.rare.length - 3}` : ''}` : ''}` : '') + '\n\nВладельцу можно написать: приходит со звуком. Аккаунт скрыт или ночь: без звука.',
+    reply_markup: { inline_keyboard: [[b('g', 'Легендарные'), b('b', 'Топ-10')], [b('h', 'Со скрытым владельцем')]] } };
+}
+// 28.12: старий стан (вибрані колекції, показані люди) не потрібен. Лишаємо памʼять легендарних, щоб не пропустити крафт за час оновлення, переглянуті сторінки (u.pg, по 4 знаки на подарунок) і старі повідомлення, які ще треба прибрати
+const code = s => (hash(s) % 36 ** 4).toString(36).padStart(4, '0');
+export function adopt(u) { if (u.v === 2) return false; const l = u.lg?.[nk(COL)], { pg, m } = u; for (const k of Object.keys(u)) delete u[k]; Object.assign(u, { v: 2, g: 1, b: 1, h: 1 }, l && { k: { l }, km: { l: NEW.top.map(nk).join(' ') } }, pg && { pg }, m?.length && { m }); return true; }
+
+// давній подарунок, на який ще не дивились: 2 — у записі видно акаунт або нік, 1 — людину може назвати сторінка подарунка, 0 — написати нікому (крафт стирає рядок «кому подарували»)
+const way = r => { const n = flat(r.ownerName); return BANK.test(n) ? 0 : r.ownerId || nickOf(n) ? 2 : r.crafted ? 0 : 1; };
 export async function upgrades(C, { gs, send, del = async () => {}, store, on = () => true, page = getPage, pause = +(process.env.UPGAP || 10) * 1000, clock = Date.now }) {
-  const sleep = ms => new Promise(r => setTimeout(r, ms)), F = {}, list = paced(gs, sleep), due = {}, post = [], S = pool(C), T0 = clock(); let i = 0, bad = 0, tries = 0, asked = false, miss = 0; if (adopt(C.st.up ||= {})) store();
-  if (!C.st.up.h) { C.st.up.h = 1; C.st.up.s = (C.st.up.s || []).map(z => [z[0], '', z[2]]); } // раніше тут стояли імена власників, тепер короткі відбитки
-  restore(C); let pages = 0, found = 0, told = T0; const page1 = r => { if (r) pages++; if (r === 2) found++; return r; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), list = paced(gs, sleep), S = { l: [], t: [], ps: null, wait: new Map(), fl: 0 }; let bad = 0, told = 0;
+  const seen = r => { const u = C.st.up, k = code(r.slug); if (!S.ps.has(k)) { S.ps.add(k); u.pg = ((u.pg || '') + k).slice(-2e4); } }, own = r => !!C.chat && String(r.ownerId) === String(C.chat), rest = r => (S.wait.get(r.slug)?.t || 0) > clock();
+  const next = () => { const L = [...S.l.map(r => [r, 'l']), ...S.t.map(r => [r, 't'])].filter(([r]) => !S.ps.has(code(r.slug)) && !own(r) && !rest(r)); return L.find(([r]) => way(r) === 2) || L.find(([r]) => way(r) === 1); };
+  const post = async (z, r) => { const id = await send(z.v); if (id) { const u = C.st.up; u.m = [...(u.m || []), z.open ? [id, clock(), LIVE, r.slug, z.by] : [id, clock(), QUIET]]; console.log('улучшення: алерт', z.open ? 'з чатом' : 'без чату'); } return id; };
   while (on()) {
     try {
-      const b = BD[i++ % 2], L = await fresh(F, b, list, clock()), now = clock(), u = C.st.up ||= {}; if (!L) { if (++bad % 30 === 1) console.log('улучшення: список не прийшов'); } else { bad = 0; take(C, F[b].raw, 0, now); } await names(C, page);
-      let ch = false, got = page1(await look(C, page, now, true)); if (got === 2) ch = true; const old = (u.m || []).filter(z => now - z[1] > (z[2] || KEEP)); for (const z of old) await del(z[0]); if (old.length) { u.m = u.m.filter(z => !old.includes(z)); ch = true; } // давні алерти прибираємо самі: подарунок лишається у «Владельцы»
-      if (!u.off) { const r = await choose(C, gs, now, page), v = r && await view(C, r, gs, now, NEXT); if (v && !u.off && mine(C)(r.x)) { const id = await send(v); if (id) { u.at = now; note(u, r, now); u.m = [...(u.m || []), [id, now]]; ch = true; console.log('улучшення: алерт'); } } }
-      if (u.g !== 0) { const r = await crafts(C, { ask: list, gs, page, now, due }); if (C.LA) { take(C, C.LA, 1, now); C.LA = null; } if (r) { ch = true; post.push(...(r.out || [])); console.log(`крафти: ${r.c}, легендарних ${r.n}${r.first ? ', запамʼятав' : ', нових ' + r.N.length}`); } }
-      while (post.length) { const id = u.g === 0 ? -1 : await send(post[0]); if (!id && ++miss < 5) break; miss = 0; post.shift(); if (id > 0) { u.m = [...(u.m || []), [id, now, 12 * H]]; ch = true; } } // Telegram не прийняв — пробуємо ще
-      // список «Владельцы»: перший обхід швидкий, далі раз на годину; виставлених на маркети відсіюємо потроху
-      if (!S.ready || now - S.done > PASS) for (let j = S.n ? 1 : 5; j-- && on();) if (!await sweep(C, list, clock())) break;
-      await sales(C, gs.post, clock());
-      if (!S.ready && S.n && !S.q.size && (S.f.b?.done || now - T0 > 15 * MIN)) { S.ready = true; console.log(`владельцы: можна написати ${people(C, now).length}, легендарних ${people(C, now, true).length}, в інших колекціях ${people(C, now, 'o').length}`); }
-      const V = z => !z.o.d && now - z.v > OLD, X = all(C, now, V).map(r => r.z).sort((p, q) => p.v - q.v); for (const z of X.slice(0, S.ready && X[0]?.v === 0 ? 10 : 4)) if (on()) await listed(C, z, gs, now);
-      // Сторінки подарунків на t.me: одна за коло, частіше вона приходить порожньою. Щойно покращений уже дивились угорі; далі по черзі: чи в списку ті самі власники і де ще є люди
-      const G = z => !z.pg && now - (z.pt || 0) > 10 * MIN; if (S.ready && !got) { if (!S.g?.length) S.g = all(C, now, G).slice(0, 5).map(r => r.z); const g = S.turn = !S.turn && S.g.shift(); if (g) { g.pt = now; pages++; await still(C, g, gs, page, now, 0); } else got = page1(await look(C, page, now)); if (S.dry) { S.dry = false; await pairs(C, list, now); } }
-      if (got === 2 || S.nw >= 60) { ch = true; S.nw = 0; } if (now - told > 30 * MIN) { told = now; console.log(`владельцы: сторінок ${pages}, знайшов ${found}, у черзі ${S.pq.size}, можна написати ${people(C, now).length} + ${people(C, now, 'o').length}`); }
-      if (C.again) { C.again = 0; tries = 0; u.t = 0; asked = true; } // слово «Тест» у чаті
-      if (u.t !== 3 && C.st.kb >= 8 && (S.ready || asked) && tries++ < 3) { const v = await sample(C, gs, now, page), id = v && await send(v); if (id) { u.t = 3; asked = false; u.m = [...(u.m || []), [id, now]]; ch = true; } else if (tries >= 3 && asked) { asked = false; await send({ text: 'Тест не получился, попробуй через пару минут.' }); } console.log('улучшення: тестовий алерт', id ? 'надіслано' : 'не вийшов'); }
-      if (ch) store();
+      const u = C.st.up ||= {}, was = JSON.stringify(u); adopt(u); S.ps ||= new Set((u.pg || '').match(/.{4}/g));
+      if (clock() >= S.fl) { const F = await gs(`history/models-floors?collectionName=${E(COL)}`), ok = F && !Array.isArray(F) && Object.keys(F).length > 20; if (ok) C.fl = F; S.fl = clock() + (ok ? H : 5 * MIN); }
+      const T = tops(C), go = (C.st.kb || 0) >= KB, jobs = [{ k: 'l', models: legs(C) }, T && { k: 't', models: [...T.L.map(z => z.m), ...T.rare], bds: BD }]; for (const k of ['l', 't']) if (u[SW[k]] === 0) S[k] = [];
+      for (const { k, models, bds } of jobs.filter(j => j && u[SW[j.k]] !== 0)) {
+        const A = await pull(list, models, bds); if (!A) { if (++bad % 30 === 1) console.log('улучшення: список не прийшов'); continue; } bad = 0; if (u[SW[k]] === 0) continue; S[k] = A; // вимкнули, доки список ішов
+        for (const r of news(u, k, A, models)) {
+          if (!go || !on() || u[SW[k]] === 0) break; if (own(r)) { seen(r); done(u, k, r); continue; } // до знайомства мовчимо, але й не забуваємо
+          const n = S.wait.get(r.slug)?.n || 0, z = await alert(C, xOf(r, k), { gs, page, now: clock(), fresh: true, last: n > 1 }); if (u[SW[k]] === 0) break; if (z === 'later' || z && !await post(z, r) && n < 8) { S.wait.set(r.slug, { n: n + 1, t: Infinity }); continue; } // Telegram не прийняв — пробуємо ще
+          S.wait.delete(r.slug); seen(r); done(u, k, r);
+        }
+      }
+      // улучшені раніше: по одному, лише де відкриється чат. Сторінка не прийшла — повернемось за REST
+      const h = go && on() && clock() - (u.at || 0) >= GAP && next(); if (h) { const [r, k] = h, z = await alert(C, xOf(r, k), { gs, page, now: clock() }); if (z === 'later' || z && u[SW[k]] !== 0 && !await post(z, r)) S.wait.set(r.slug, { n: 0, t: clock() + REST }); else { seen(r); if (z) u.at = clock(); } }
+      // прибираємо за собою: строк вийшов або подарунок уже в іншого
+      const old = (u.m || []).filter(z => clock() - z[1] > (z[2] || 3 * H)); for (const z of old) await del(z[0]); if (old.length) u.m = u.m.filter(z => !old.includes(z));
+      const c = (u.m || []).find(z => z[3] && clock() - (z[5] || z[1]) > CHECK); if (c) { c[5] = clock(); const g = await cell(c[3], page, 0); if (g && !g.chain && !c[4]) c[4] = sign(g.name); if (g && (g.chain || BANK.test(g.name) || sign(g.name) !== c[4])) { await del(c[0]); u.m = u.m.filter(z => z !== c); console.log('улучшення: подарунок пішов, алерт прибрано'); } }
+      if (C.again) { C.again = 0; let ok = 0; for (const r of [...S.t, ...S.l].filter(r => !own(r)).sort((p, z) => way(z) - way(p) || z.number - p.number).slice(0, 4)) { const z = await alert(C, xOf(r, S.t.includes(r) ? 't' : 'l'), { gs, page, now: clock(), test: true }); if (z?.v && (ok = await post(z, r))) break; } if (!ok) await send({ text: 'Тест не получился, попробуй через пару минут.' }); } // слово «Тест» у чаті
+      C.upok = true; if (clock() - told > 30 * MIN) { told = clock(); console.log(`улучшення: легендарних ${S.l.length}, топ-10 на чорному ${S.t.length}, ще не дивились ${[...S.l, ...S.t].filter(r => way(r) && !S.ps.has(code(r.slug))).length}, топ: ${(T?.L || []).map(z => z.m + ' ' + Math.round(z.p)).join(', ')}`); }
+      if (JSON.stringify(u) !== was) store();
     } catch (e) { console.log('улучшення: помилка', e.message); }
     await sleep(pause);
   }
