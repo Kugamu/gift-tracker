@@ -43,5 +43,5 @@ export const pack = L => ({ text: `<b>Новые легендарные краф
 // один крок: null — нового немає; інакше готові повідомлення
 export async function crafts(C, { ask, gs, page, now, due }) {
   const r = await step(C, ask, now, due); if (!r) return null; if (r.N.length > MANY) return { ...r, out: [pack(r.N)] }; const out = [], alt = [...(C.W?.values() || [])].some(z => z.x.leg && !z.sold && !z.gone && !C.sw?.sl?.has('l' + z.x.slug)) ? [{ text: 'Кому написать', callback_data: 'n:g:0' }] : [];
-  for (const x of r.N) { const o = await holder(x, gs, page) || await holder(x, gs, page); if (o?.k === 'burned') continue; out.push(card(x, await worth(x, gs, now), o, o?.u || o?.id ? [] : alt)); } return { ...r, out };
+  for (const x of r.N) { const o = await holder(x, gs, page) || await holder(x, gs, page); if (o?.k === 'burned') continue; out.push(card(x, await worth(x, gs, now), o, o?.u || o?.id || o?.d ? [] : alt)); } return { ...r, out };
 }
