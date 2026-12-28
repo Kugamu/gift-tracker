@@ -25,6 +25,13 @@ header p{margin:6px 0 0;text-wrap:pretty;color:var(--mut);font-size:15px}
 button,input{font:inherit;color:inherit}
 button{border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;margin-top:18px;padding:14px 16px;border-radius:15px;background:var(--card);text-align:left}
+.sw b{display:block;font-weight:500}
+.sw small{display:block;margin-top:2px;color:var(--mut);font-size:14px;text-wrap:pretty}
+.sw i{position:relative;flex:none;width:50px;height:30px;border-radius:15px;background:var(--mut);opacity:.5;transition:background .15s,opacity .15s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--bg);transition:transform .15s}
+.sw[aria-checked=true] i{background:var(--ink);opacity:1}
+.sw[aria-checked=true] i::after{transform:translateX(20px)}
 .find{position:sticky;top:0;z-index:2;margin:0 calc(var(--g)*-1);padding:14px var(--g) 10px;background:var(--bg)}
 .find input{width:100%;height:46px;padding:0 15px;border:0;border-radius:13px;background:var(--card)}
 .find input::placeholder{color:var(--mut);opacity:1}
@@ -55,22 +62,24 @@ footer>div{max-width:568px;margin:0 auto}
 <body>
 <main>
 <header><h1 id="h">Улучшения на чёрном</h1><p id="sub">Отметь, за чем следить. Цены на чёрном фоне, прибыль от 5&nbsp;TON.</p></header>
+<button class="sw" id="leg" type="button" role="switch" aria-checked="true"><span><b>Легендарные крафты</b><small>Любая коллекция и любой фон, пишу сразу</small></span><i aria-hidden="true"></i></button>
 <div class="find"><input id="q" type="search" placeholder="Найти коллекцию" aria-label="Найти коллекцию" autocomplete="off" enterkeyhint="done"></div>
 <div class="grid" id="grid"></div>
 <p class="none" id="none" hidden></p>
 </main>
-<footer><div id="bar"><button class="go" id="go" type="button"></button><div class="two"><button id="clr" type="button">Сбросить выбор</button><button id="off" type="button">Выключить алерты</button></div></div><p class="out" id="out" hidden>Открой эту страницу кнопкой «Улучшения» в боте.</p></footer>
+<footer><div id="bar"><button class="go" id="go" type="button"></button><div class="two"><button id="clr" type="button">Сбросить выбор</button><button id="off" type="button">Выключить всё</button></div></div><p class="out" id="out" hidden>Открой эту страницу кнопкой «Улучшения» в боте.</p></footer>
 <script>
 (()=>{
 const $=i=>document.getElementById(i),tg=window.Telegram&&Telegram.WebApp,inTg=!!tg&&tg.platform!=='unknown',M=new URLSearchParams(location.search).get('m')==='1',MAX=5,K=M?'gifts.mk':'gifts.up',nk=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-if(M){document.title='Рынок коллекций';$('h').textContent='Рынок коллекций';$('sub').textContent='Выбери до 5. Пришлю цены, новые лоты, продажи и крафты, дальше обновляю сам.';$('out').textContent='Открой эту страницу кнопкой «Рынок» в боте.'}
+if(M){document.title='Рынок коллекций';$('h').textContent='Рынок коллекций';$('sub').textContent='Выбери до 5. Пришлю цены, новые лоты, продажи и крафты, дальше обновляю сам.';$('out').textContent='Открой эту страницу кнопкой «Рынок» в боте.';$('leg').hidden=true}
 const paint=()=>document.documentElement.classList.toggle('light',inTg?tg.colorScheme==='light':matchMedia('(prefers-color-scheme: light)').matches);
 paint();if(inTg){tg.ready();tg.expand();tg.onEvent('themeChanged',paint);try{tg.setHeaderColor(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())}catch(e){}}
 let S={c:[],off:0};try{S=Object.assign(S,JSON.parse(localStorage.getItem(K)))}catch(e){}
-const sel=new Set((S.c||[]).map(nk)),name={},had=sel.size;
+if(!M&&S.g===undefined){const cb='Creamy Bowl',L=S.c||[];if(S.off){S.off=0;S.c=[cb]}else if(L.length&&!L.some(z=>nk(z)===nk(cb)))S.c=[cb,...L]} // бот 28.12 сам увімкнув Creamy Bowl і крафти (adopt в upg.mjs)
+const sel=new Set((S.c||[]).map(nk)),name={},had=sel.size;let leg=S.g!==0;
 const col=n=>n+' '+(n%10===1&&n%100!==11?'коллекцией':'коллекциями');
-function bar(){const n=sel.size;if(M){$('go').textContent=n?'Следить за '+col(n):had?'Ни за чем не следить':'Выбери коллекцию';$('go').disabled=!n&&!had;$('clr').style.visibility=n?'':'hidden';$('off').hidden=true;$('grid').classList.toggle('some',n>0);return}$('go').textContent=n?'Следить за '+col(n):'Следить за всеми';$('clr').style.visibility=n?'':'hidden';$('off').hidden=!!S.off;$('grid').classList.toggle('some',n>0)}
-function send(off){const c=[...sel].map(k=>name[k]||k);try{localStorage.setItem(K,JSON.stringify({c,off:off?1:0}))}catch(e){}tg.sendData(JSON.stringify(M?{m:1,c}:{u:1,c,off:off?1:0}))}
+function bar(){const n=sel.size;if(M){$('go').textContent=n?'Следить за '+col(n):had?'Ни за чем не следить':'Выбери коллекцию';$('go').disabled=!n&&!had;$('clr').style.visibility=n?'':'hidden';$('off').hidden=true;$('grid').classList.toggle('some',n>0);return}$('go').textContent=n?'Следить за '+col(n):'Следить за всеми';$('clr').style.visibility=n?'':'hidden';$('leg').setAttribute('aria-checked',leg);$('off').textContent=leg?'Только крафты':'Выключить всё';$('grid').classList.toggle('some',n>0)}
+function send(off){const c=[...sel].map(k=>name[k]||k);try{localStorage.setItem(K,JSON.stringify(M?{c,off:0}:{c,off:off?1:0,g:leg?1:0}))}catch(e){}tg.sendData(JSON.stringify(M?{m:1,c}:{u:1,c,off:off?1:0,g:leg?1:0}))}
 function pic(sn,j){const i=new Image();let n=1;i.alt='';if(j>11)i.loading='lazy';else i.fetchPriority='high';i.decoding='async';i.onerror=()=>{if(n<5)i.src=src(++n);else i.remove()};const src=n=>'https://nft.fragment.com/gift/'+sn+'-'+n+'.medium.jpg';i.src=src(1);return i}
 function draw(L){const g=$('grid');g.textContent='';L.forEach((r,j)=>{const[c,b,o,nw]=M?[r[0],r[1],0,r[2]]:r;const k=nk(c);name[k]=c;const t=document.createElement('button'),p=document.createElement('span'),h=document.createElement('b'),s=document.createElement('small');
   t.className='it';t.type='button';t.dataset.k=k;t.setAttribute('aria-pressed',sel.has(k));p.className='pic';p.append(pic(k,j));p.insertAdjacentHTML('beforeend','<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3.4 3.4L12 3.6"/></svg>');h.textContent=c;s.textContent=nw&&!b&&!o?'новинка':'от '+(b||o).toLocaleString('ru-RU')+' TON';t.append(p,h,s);g.append(t)});
@@ -79,8 +88,9 @@ function find(){const q=nk($('q').value),raw=$('q').value.trim();let n=0;for(con
 $('grid').onclick=e=>{const t=e.target.closest('.it');if(!t)return;const k=t.dataset.k,on=!sel.has(k);if(M&&on&&sel.size>=MAX){$('go').textContent='Можно выбрать только 5';try{tg.HapticFeedback.notificationOccurred('warning')}catch(e){}setTimeout(bar,1600);return}on?sel.add(k):sel.delete(k);t.setAttribute('aria-pressed',on);try{tg.HapticFeedback.selectionChanged()}catch(e){}bar()};
 $('q').oninput=find;$('q').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 $('clr').onclick=()=>{sel.clear();for(const t of $('grid').children)t.setAttribute('aria-pressed',false);bar()};
+$('leg').onclick=()=>{leg=!leg;try{tg.HapticFeedback.selectionChanged()}catch(e){}bar()};
 $('go').onclick=()=>send(false);$('off').onclick=()=>send(true);
-if(S.off&&!M)$('sub').textContent='Сейчас алерты выключены. Выбери коллекции, и включу снова.';
+if(S.off&&!M)$('sub').textContent=leg?'Сейчас пишу только о крафтах. Выбери коллекции, и включу остальное.':'Сейчас алерты выключены. Выбери коллекции, и включу снова.';
 if(!inTg){$('bar').hidden=true;$('out').hidden=false}
 const get=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{const a=j[M?'m':'r'];return Array.isArray(a)&&a.length?a:Promise.reject()});
 get('https://raw.githubusercontent.com/Kugamu/gift-tracker/data/upg.json').catch(()=>get('upg-seed.json')).then(draw).catch(()=>{$('none').hidden=false;$('none').textContent='Список не загрузился. Закрой страницу и открой ещё раз.';bar()});

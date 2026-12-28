@@ -29,7 +29,7 @@ const C = { DIR, token: BOT_TOKEN, chat: CHAT_ID, GS_KEY, gs: satellite(GS_KEY),
 if (enc) try { C.st = unseal(enc, BOT_TOKEN); } catch (e) { console.log('стан не розшифрувався — зупиняюсь'); process.exit(1); }
 if (read(OUT + '/cfg.json')) fs.copyFileSync(OUT + '/cfg.json', DIR + '/cfg.json');
 
-async function market() { try { await git(['fetch', '-q', '--depth=1', 'origin', 'data']); for (const f of ['market.json', 'hist.json']) { const b = await git(['show', 'FETCH_HEAD:' + f]); const j = JSON.parse(b); fs.writeFileSync(DIR + '/' + f, b); if (f === 'market.json') C.M = j; } C.T = table(DIR, C.M); C.P = plans(C.M); apply(C); warm(); return true; } catch (e) { console.log('дані ринку не оновились'); return false; } }
+async function market() { try { await git(['fetch', '-q', '--depth=1', 'origin', 'data']); for (const f of ['market.json', 'hist.json']) { const b = await git(['show', 'FETCH_HEAD:' + f]); const j = JSON.parse(b); fs.writeFileSync(DIR + '/' + f, b); if (f === 'market.json') C.M = j; } try { C.leg = JSON.parse(await git(['show', 'FETCH_HEAD:mods.json'])).l; } catch (e) {} C.T = table(DIR, C.M); C.P = plans(C.M); apply(C); warm(); return true; } catch (e) { console.log('дані ринку не оновились'); return false; } }
 const outdated = async () => { try { const h = String(await git(['ls-remote', 'origin', 'refs/heads/main'])).slice(0, 40); return !!GITHUB_SHA && h.length === 40 && h !== GITHUB_SHA; } catch (e) { return false; } };
 // зберігаємо у фоні, по одному разу; номер останнього повідомлення не рахуємо за зміну — його памʼятає й сам Telegram
 const snap = () => [JSON.stringify({ ...C.st, off: 0 }), C.st.ak ? JSON.stringify({ ...appData(C.st), ...bookData(C.st) }) : '', read(DIR + '/cfg.json', '')]; let was = '', kept = '', job = null, bad = false;
@@ -61,7 +61,7 @@ console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, s
 (async () => { const seen = {}; while (alive) { try { const k = await feed(C.st, seen); if (k.size) { const L = await watch(C.st, Date.now(), undefined, undefined, k); for (const t of L) if (!await send({ text: t })) (C.st.out ||= []).push(t); if (L.length) { free(C.st); console.log('продаж зі стрічки:', L.length); store(); } } } catch (e) { console.log('стрічка: помилка', e.message); } await sleep(FEED); } })();
 // новинка: перший день торгів, раз на хвилину (launch.mjs)
 if (GS_KEY) launch(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('новинка: зупинилась', e.message));
-// щойно покращені на чорному: кому написати й скільки запропонувати (upg.mjs)
+// щойно покращені на чорному і легендарні крафти: кому написати й скільки запропонувати (upg.mjs, legend.mjs)
 if (GS_KEY) upgrades(C, { gs: C.gs, send, del, store, on: () => alive }).catch(e => console.log('улучшення: зупинилось', e.message));
 // ринок вибраних колекцій: одне повідомлення на колекцію, оновлюється само (mkt.mjs)
 if (GS_KEY) markets(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('ринок: зупинився', e.message));
