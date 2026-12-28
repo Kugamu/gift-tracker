@@ -28,7 +28,7 @@ export function moveLine(g, F, pl, p) {
 // Де було лише 2–3 продажі — у 68% і 51%, а для чорних фонів даних мало: там радимо звичайну.
 const RICH = 1.15, MORE = 1.1, WEEK = 7 * 864e5, f0 = v => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU');
 const gradeM = pc => pc >= 8 ? 'отличная покупка' : pc >= 3 ? 'хорошая покупка' : pc >= -5 ? 'обычная цена для этой модели' : 'дороже обычного';
-// null — модель звичайна, її ціна і є флор
+// null — модель звичайна, її ціна і є флор. За одним-двома продажами покупку не оцінюємо, лише показуємо ціни
 async function byModel(gs, g, name, D, { blk, bd, own, fl, lots, mute, at }) {
   const h = await gs.post?.('history/' + E(name), { models: [g.m], ...(blk ? { backdrops: [bd] } : {}), sortBy: 'date', pageSize: 20 }), t0 = g.bt || g.mt || Date.now(), x0 = { mk: 'mrkt', p: g.buy, m: g.m, b: bd || '' }, Q = part(D, g.c), near = (a, b) => Math.abs(a / b - 1);
   // моя ж покупка — не підказка, скільки він коштує
@@ -40,7 +40,7 @@ async function byModel(gs, g, name, D, { blk, bd, own, fl, lots, mute, at }) {
   const cost = x => { if (at && x.mk !== at) { x.cost = moveCost(); x.get -= x.cost; } return x; }, ask = (mk, k) => cost({ ...under(mk, Math.min(p ? p * k + .01 : Infinity, lots[mk])), low: lots[mk] }), all = k => Object.keys(MKN).filter(mk => p || lots[mk] < Infinity).map(mk => ask(mk, k)).sort((x, y) => (y.mk === at) - (x.mk === at) || y.get - x.get);
   let L = all(1); const fast = L[0], hi = p && !blk && !rough ? ask(fast.mk, MORE) : null, wait = !!hi && hi.ask > fast.ask * 1.02; if (wait) L = all(MORE);
   const old = (g.mt || 0) - (g.bt || 0), md = `<b>${esc(g.m)}</b>${blk ? ' на ' + esc(bd) : ''}`, btn = (t, x) => ({ text: `${t} ${x.ask.toFixed(2)}`, copy_text: { text: x.ask.toFixed(2) } });
-  return { text: `<b>${esc(g.n)}</b>\nКупил за <b>${f(g.buy)}</b>${old > 864e5 ? `, ${span(old)} назад` : ''}${p ? `: <b>${gradeM((fast.get / g.buy - 1) * 100)}</b>` : ''}\n\n` + (p ? `Модель ${md} обычно покупают за <b>${f0(p)}</b>${rough ? ', но продаж мало' : ''}` : `Модель ${md} почти не продают, цену не посчитать`)
+  return { text: `<b>${esc(g.n)}</b>\nКупил за <b>${f(g.buy)}</b>${old > 864e5 ? `, ${span(old)} назад` : ''}${p && !rough ? `: <b>${gradeM((fast.get / g.buy - 1) * 100)}</b>` : ''}\n\n` + (p ? `Модель ${md} обычно покупают за <b>${f0(p)}</b>${rough ? ', но продаж мало' : ''}` : `Модель ${md} почти не продают, цену не посчитать`)
     + (S.length ? `\nПоследние продажи: ${S.slice(0, 4).map(z => f0(z.p)).join(', ')}` : '') + (fast ? '' : `\nДругих таких лотов тоже нет. По общему флору ${f0(fl)} не отдавай`)
     + L.map(x => `\n\n<b>${MKN[x.mk]}</b>, ${x.low < Infinity ? 'такой же от ' + f(x.low) : mute[x.mk] ? 'лоты сейчас не видно' : 'других таких нет'}\n${p ? `Поставь <code>${x.ask.toFixed(2)}</code>: <b>${f1(x.get - g.buy)} TON</b>${x.cost ? ' уже с выводом' : ''}` : `Будешь дешевле него за <code>${x.ask.toFixed(2)}</code>`}`).join('')
     + (wait ? `\n\nЗа 2 дня это получается в 7 случаях из 10\nБыстрее: <code>${fast.ask.toFixed(2)}</code> на ${MKN[fast.mk]}, <b>${f1(fast.get - g.buy)} TON</b>` : ''),
@@ -48,7 +48,7 @@ async function byModel(gs, g, name, D, { blk, bd, own, fl, lots, mute, at }) {
 }
 // null — маркети не відповіли. D — market.json: з нього рівень чорних фонів і продажі моделі, якщо Satellite мовчить
 export async function buyCard(gs, g, name = g.c, P = null, D = null) {
-  const blk = isBlack(g.bd || g.b || ''), bd = g.bd || g.b, own = nk(g.slug || g.n), low = async (mk, p) => { const r = await gs(`search/${mk}/${E(name)}${p}`); return Array.isArray(r) ? Math.min(...r.filter(x => nk(x.slug) !== own && +x.normalizedPrice > 0 && (!blk || nk(x.backdropName) === nk(bd)) && (!p.includes('models=') || nk(x.modelName) === nk(g.m))).map(x => +x.normalizedPrice)) : null; };
+  const blk = isBlack(g.bd || g.b || ''), bd = g.bd || g.b, own = nk(g.slug || g.n), low = async (mk, p) => { const u = `search/${mk}/${E(name)}${p}`, r = await gs(u) || await gs(u); /* одну відмову Satellite перепитуємо */ return Array.isArray(r) ? Math.min(...r.filter(x => nk(x.slug) !== own && +x.normalizedPrice > 0 && (!blk || nk(x.backdropName) === nk(bd)) && (!p.includes('models=') || nk(x.modelName) === nk(g.m))).map(x => +x.normalizedPrice)) : null; };
   const side = blk ? '?backdrops=' + E(bd) : '', md = g.m ? (side ? side + '&' : '?') + 'models=' + E(g.m) : '', R = await Promise.all([low('mrkt', side), low('portals', side), md ? low('mrkt', md) : Infinity, md ? low('portals', md) : Infinity]), [a, b, c, d] = R.map(x => x ?? Infinity);
   if (g.m && Math.min(a, b) < Infinity && Math.min(c, d) >= Math.min(a, b) * RICH) { const v = await byModel(gs, g, name, D, { blk, bd, own, fl: Math.min(a, b), lots: { mrkt: c, portals: d }, mute: { mrkt: R[2] === null, portals: R[3] === null }, at: home(g) }); if (v) return v; }
   const L = [['mrkt', a], ['portals', b]].filter(x => x[1] < Infinity).map(x => under(...x)), at = home(g), pl = Object.values(P || {}).find(x => nk(x.c) === nk(g.c) && nk(x.b) === nk(blk ? bd : '')); if (!L.length) return null;
