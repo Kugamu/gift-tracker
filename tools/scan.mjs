@@ -157,7 +157,7 @@ export function card(c, I, F, MF, BL, T, Hs, now, NM = {}) {
 }
 
 // ---- робота: одна черга запитів, найпростроченіша справа першою ----
-const PER = { mk: 3 * MIN, fl: 4 * MIN, wh: 5 * MIN, pub: 5 * MIN, st: 10 * MIN, mf: 35 * MIN, bl: { b: 50 * MIN, o: 100 * MIN }, fr: 50 * MIN, chk: 10 * MIN };
+const PER = { mk: 3 * MIN, fl: 4 * MIN, wh: 5 * MIN, pub: 5 * MIN, mf: 35 * MIN, bl: { b: 50 * MIN, o: 100 * MIN }, fr: 50 * MIN, chk: 10 * MIN };
 const kyiv = now => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hourCycle: 'h23' }).format(new Date(now));
 export async function main(OUT, { env = process.env, clock = Date.now, until = null } = {}) {
   const { GS_KEY, PUSH_URL } = env; if (!GS_KEY || !PUSH_URL) { console.log('інструменти: немає ключів'); return; }
@@ -169,10 +169,11 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
   // гілка є, але не читається — не починаємо з порожнього: наступна публікація стерла б історію цін. Через хвилину нас запустять знову
   let has = null; for (let i = 0; i < 4 && has === null; i++) { if (i) await sleep(hold(5000)); try { const h = String(await git('ls-remote', PUSH_URL, 'refs/heads/scan')).trim(); if (h) await git('fetch', '-q', '--depth=1', PUSH_URL, 'scan'); has = !!h; } catch (e) {} }
   if (has === null) { console.log('інструменти: гілка scan не читається'); return; }
-  if (has) try { const j = JSON.parse(await git('show', 'FETCH_HEAD:state.json')); Object.assign(Q, j, { T: new Map(j.T), V: new Map(j.V) }); } catch (e) { has = false; }
+  // памʼять одразу кладемо поруч: гілку щоразу замінюємо цілком, і публікація без state.json стерла б її, якщо бот перезапуститься раніше, ніж ми її збережемо
+  if (has) try { const s = String(await git('show', 'FETCH_HEAD:state.json')), j = JSON.parse(s); Object.assign(Q, j, { T: new Map(j.T), V: new Map(j.V) }); fs.writeFileSync(W + '/state.json', s); } catch (e) { has = false; }
   console.log(has ? `інструменти: памʼять є, ордерів ${Q.T.size} · моделей у колекцій ${Object.keys(Q.MF).length}` : 'інструменти: памʼяті ще немає');
   const raw = satellite(GS_KEY, GAP), gs = async p => { if (GAP && kyiv(clock()) < 7) await sleep(GAP); ask++; const v = await raw(p); if (v == null) bad++; return v; }; // уночі вдвічі рідше
-  const E1 = clock, late = (t, per) => !(E1() - (t || 0) < hold(per)), wait = new Map(), due = { mk: 0, fl: 0, wh: 0, pub: 0, st: E1() + hold(PER.st) };
+  const E1 = clock, late = (t, per) => !(E1() - (t || 0) < hold(per)), wait = new Map(), due = { mk: 0, fl: 0, wh: 0, pub: 0 };
   // ---- справи ----
   async function market() { // продажі збирає market.yml; беремо, коли там щось нове
     const h = String(await git('ls-remote', PUSH_URL, 'refs/heads/data')).slice(0, 40); if (h.length !== 40 || h === seen) return; await git('fetch', '-q', '--depth=1', PUSH_URL, 'data'); D = JSON.parse(await git('show', 'FETCH_HEAD:market.json')); seen = h; I = null; }
@@ -194,12 +195,12 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
   let R = []; const suspect = () => R.find(r => r.w === 'l' && r.net > -.2 && r.p <= 1500 && !(E1() / MIN - (Q.V.get(vk(r))?.t || 0) < hold(PER.chk) / MIN));
   // ---- публікація ----
   const was = new Map(), put = (f, v) => { const s = JSON.stringify(v); if (was.get(f) === s) return 0; was.set(f, s); fs.writeFileSync(W + '/' + f, s); return 1; }, state = () => put('state.json', { ...Q, T: [...Q.T].filter(([, z]) => E1() / MIN - z[0] < DAY), V: [...Q.V].filter(([, z]) => E1() / MIN - z.t < 60) });
-  async function publish(last) {
+  async function publish() {
     const now = E1(); I = null; fresh(); R = routes(I, Q.T, now, cost()); const ch = {}, names = F.n, cols = Object.keys(names).map(c => { const x = ch[c] = change(c, F, Q.Hs, I.HL, now), t = ['', 'b', 'o'].flatMap(b => { const z = Q.T.get(c + '||' + b); return z ? [r2(z[1]), r2(z[2])] : [0, 0]; }); return [names[c], ['', 'b', 'o'].flatMap(b => [0, 1].map(i => r2(F[b][i]?.[c] || 0))), [x.d1, x.d6, x.d24, x.d7], I.HL[c]?.n || 0, line(I.HL[c]?.L || []), t]; }).filter(x => x[1].some(Boolean)).sort((a, b) => min0(...b[1]) - min0(...a[1]));
     const du = dumps(I, F, Q.Hs, now), ar = market2(R, Q.V, now), sn = sniper(I.X, Q.T, now), wh = whales(whale, now); let n = put('scan.json', { t: now, ton: +D.ton || 0, cost: r2(cost()), cols, sn, du, ar, wh });
     const idx = Object.fromEntries(cols.map((x, i) => [nk(x[0]), i])), all = []; for (const [c, z] of Object.entries(Q.MF)) { if (idx[c] === undefined) continue; for (const m of new Set([...Object.keys(z[0]), ...Object.keys(z[1])])) { const p = min0(z[0][m], z[1][m]), a = agoM(Q.Hs, c, m, now), u = I.R[c]?.[m]?.[0] || 0; if (p) all.push([idx[c], Q.NM[c]?.[m] || m, p, z[0][m] === p ? 0 : 1, a ? pc(p / a - 1) : null, u > 0 && p >= LOW ? r2(u) : 0]); } }
     if (all.length) n += put('models.json', { t: now, c: cols.map(x => x[0]), m: all }); for (const c of Object.keys(names)) if (idx[c] !== undefined) n += put(`c/${c}.json`, card(c, I, F, Q.MF, Q.BL, Q.T, Q.Hs, now, Q.NM));
-    if (last || late(due.st - PER.st, PER.st)) { n += state(); due.st = now + hold(PER.st); }
+    n += state();
     // один коміт без історії; попередній лежить поруч, тож git надсилає лише те, що змінилось
     await git('add', '-A'); const tree = String(await git('write-tree')).trim(), id = String(await git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit-tree', tree, '-m', 'Інструменти')).trim(); await git('push', '-qf', PUSH_URL, id + ':refs/heads/scan');
     console.log(`інструменти: файлів ${n} · ордерів ${Q.T.size}/${I.X.size} · підбір ${sn.length} · падінь ${du.L.length} · переносів ${ar.l.filter(x => x.net > 0).length}+${ar.o.length} · китів ${wh.d[0]} · запитів ${ask}, відмов ${bad} · ${Math.round((E1() - now) / 100) / 10} с`); ask = bad = 0;
@@ -212,6 +213,6 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
     if (!D || !F) { await sleep(hold(5000)); continue; } if (now >= due.wh) { await job('wh', PER.wh, big); continue; } if (now >= due.pub) { await job('pub', PER.pub, publish); continue; }
     k++; try { const f = k % 2 && turn(); if (f) { await f(); continue; } const s = k % 5 === 0 && suspect(); if (s) { await check(s); continue; } const z = pickOrder(fresh().X, Q.T, now, wait); if (z) { await order(z); asked++; } else if (!turn()) await sleep(hold(2000)); } catch (e) { console.log('інструменти: помилка', e.message); await sleep(hold(2000)); }
   }
-  if (D && F) await job('pub', PER.pub, () => publish(true)); return Q;
+  if (D && F) await job('pub', PER.pub, publish); return Q;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2] || 's');
