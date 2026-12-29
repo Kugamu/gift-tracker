@@ -8,11 +8,13 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { nk, isBlack, lotLink } from './black.mjs';
 import { topOf } from './orders.mjs';
-import { night } from './tg.mjs';
+// ніч для «Live» коротша, ніж для повідомлень: з 3 до 8 за Києвом. О першій ночі людина ще дивиться стрічку (30.12)
+const night = t => { const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }).format(t) % 24; return h >= 3 && h < 8; };
 import { GAP, PER, memo, wants, plan, restore, carry, learn, split, next, floors, pathOf, blackOf } from './queue.mjs';
 import { pack, unpack, keyOf, slugOf, SET, clean, judge, DEAL, LEAST, FEE } from './ev.mjs';
 const E = encodeURIComponent, SEC = 1e3, MIN = 6e4, H = 36e5, CAP = 50, LATE = 15 * MIN, BLK = 'Black,Onyx Black';
-export const SLOT = 20 * SEC, BACK = 6.5 * MIN, KEEP = 75 * MIN;
+// GitHub просить не більше 6 записів на хвилину в одне сховище, тож частіше ніж раз на 10 с не можна
+export const SLOT = 10 * SEC, BACK = 6.5 * MIN, KEEP = 75 * MIN;
 const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2 : 0; }, r2 = v => Math.round(v * 100) / 100, key = (c, m) => nk(c) + '|' + nk(m), numOf = x => +x.number || +String(x.slug || '').split('-').pop() || 0;
 
 // ---- що знаємо про ціни: тири (tiers.json), найдешевші лоти моделей (models.json), монохромні пари (mono.json) ----
@@ -113,7 +115,7 @@ export async function history(R, K, post, now, { pages = 3, deep = false } = {})
 }
 
 // ---- файли гілки live ----
-// уночі публікуємо раз на хвилину: лише слоти, кратні трьом. Сторінка рахує так само
+// уночі публікуємо раз на 30 секунд: лише слоти, кратні трьом. Сторінка рахує так само
 export const after = (slot, dark) => dark ? (Math.floor(slot / 3) + 1) * 3 : slot + 1;
 export const hourOf = t => new Date(t).toISOString().slice(0, 13).replace(/\D/g, '');
 export function files(R, now, { slot, next, was = {} }) {
@@ -152,11 +154,11 @@ export async function lives(C, { gs, lots, cols, hist, send, store, on = () => t
   const due = () => K && (!plans || what !== K.t + sig(setOf(C.st)) && clock() - planned > 30 * SEC || clock() - planned > (plans < 3 ? 6 : 15) * MIN);
   const laneLoop = async (lane, ask) => { while (on()) { try { if (lane === 'm' && due()) replan(); const now = clock(), g = K && next(R.G, lane, now, slow()); if (!g) { await sleep(250); continue; } g.at = now; const r = await ask(pathOf(g)), L = Array.isArray(r) ? r : r?.items, t = clock(), again = () => { g.at = t - (g.per || PER[g.k]) * SEC * slow() + 3 * SEC; }; cnt('q' + lane);
     if (!Array.isArray(L)) { cnt('bad' + lane); again(); await sleep(lane === 'm' ? 1200 : 300); continue; } take(see(R, K, L, t, 'mrkt')); if (r.failedMarkets?.includes('mrkt')) { cnt('hole'); again(); continue; } if (!learn(M4, g, L, t)) { cnt('part'); split(R.G, g, M4, K, t); } } catch (e) { log('live: помилка', e.message); await sleep(1000); } } };
-  const histLoop = async () => { let n = 0; while (on()) { const t = clock(); if (K) try { const deep = n++ % 4 === 0, L = await history(R, K, hist.post, clock(), { pages: R.sid.size ? deep ? 8 : 3 : 12, deep }); if (!L) cnt('bad'); else take(L); } catch (e) { log('live: помилка', e.message); } await sleep(Math.max(500, 8 * SEC * slow() - (clock() - t))); } };
+  const histLoop = async () => { let n = 0; while (on()) { const t = clock(); if (K) try { const deep = n++ % 6 === 0, L = await history(R, K, hist.post, clock(), { pages: R.sid.size ? deep ? 8 : 3 : 12, deep }); if (!L) cnt('bad'); else take(L); } catch (e) { log('live: помилка', e.message); } await sleep(Math.max(500, 4 * SEC * slow() - (clock() - t))); } };
   // ---- публікація: по межах слотів, щоб сторінка знала, що й коли просити ----
   let sum = 0; const publish = async () => { const now = clock(), slot = Math.floor(now / SLOT), next = after(slot, night(now)); for (const [k, e] of R.EV) if (e.t < now - 135 * MIN) R.EV.delete(k); const r = files(R, now, { slot, next, was });
     for (const [f, v] of Object.entries(r.F)) { const s = JSON.stringify(v); sum += s.length; fs.mkdirSync(out + '/' + f.split('/')[0], { recursive: true }); fs.writeFileSync(out + '/' + f, s); } if (r.F[`h/${hourOf(r.hour)}.json`]) was.h = [...new Set([...(was.h || []), hourOf(r.hour)])].sort().slice(-24); was.five = r.five; was.hour = r.hour;
-    if (r.big) fs.writeFileSync(out + '/s.json', JSON.stringify({ t: now, g: R.G.filter(g => g.L).map(g => [g.k, g.lane, g.bd || '', g.c || '', g.L.map(x => x.m)]) })); const old = { n: slot - 18, b: r.five - 2, w: r.five - 2, h: +(was.h?.[0] || 0) }; for (const [d, m] of Object.entries(old)) try { for (const x of fs.readdirSync(`${out}/${d}`)) if (parseInt(x) < m) fs.rmSync(`${out}/${d}/${x}`); } catch (e) {}
+    if (r.big) fs.writeFileSync(out + '/s.json', JSON.stringify({ t: now, g: R.G.filter(g => g.L).map(g => [g.k, g.lane, g.bd || '', g.c || '', g.L.map(x => x.m)]) })); const old = { n: slot - 36, b: r.five - 2, w: r.five - 2, h: +(was.h?.[0] || 0) }; for (const [d, m] of Object.entries(old)) try { for (const x of fs.readdirSync(`${out}/${d}`)) if (parseInt(x) < m) fs.rmSync(`${out}/${d}/${x}`); } catch (e) {}
     await git('add', '-A'); const tree = String(await git('write-tree')).trim(), id = String(await git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit-tree', tree, '-m', 'Live')).trim(); await git('push', '-qf', push, id + ':refs/heads/live'); cnt('pub'); return next; };
   const pubLoop = async () => { let at = (Math.floor(clock() / SLOT) + 1) * SLOT; while (on()) { if (clock() < at) { await sleep(Math.min(1000, at - clock())); continue; } let next = after(Math.floor(clock() / SLOT), night(clock())); if (K && push) try { next = await publish(); } catch (e) { cnt('nopub'); } at = Math.max(next, after(Math.floor(clock() / SLOT), night(clock()))) * SLOT; } };
   const talkLoop = async () => { let t = clock(); while (on()) { load(); if (clock() - t > 30 * MIN || !R.first && clock() - t > 5 * MIN) { t = clock(); R.first = 1; const mid = A => { const l = A.splice(0).sort((a, b) => a - b); return l.length ? `${Math.round(l[l.length >> 1] / SEC)}/${Math.round(l[Math.floor(l.length * .9)] / SEC)} с (${l.length})` : '—'; }; log(`live: ${Object.entries(R.n).map(([k, v]) => k + ' ' + v).join(', ')} · лотів у памʼяті ${R.live.size}, груп ${['s', 'k', 'a', 'f', 'o'].map(k => k + R.G.filter(x => x.k === k).length).join(' ')}, смуги ${(R.u || []).map(x => x.toFixed(1)).join('/')}, неповних ${R.G.filter(x => x.full === false).length} · затримка лота S і S+ ${mid(R.lag)}, решти ${mid(R.lag2)} · ${Math.round(sum / 1024)} КБ`); R.n = {}; sum = 0; } await sleep(K ? 20 * SEC : 3 * SEC); } };
