@@ -33,7 +33,13 @@ jobs:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           GS_KEY: ${{ secrets.GS_KEY }}
           PUSH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
-        run: node tools/talk.mjs b d
+        run: |
+          # поруч збираємо дані для сторінки «Инструменты» (гілка scan). Токен бота збирачу не даємо; впаде — підніметься сам, бот цього не помітить
+          set -m # власна група процесів, щоб зупинити збирача разом з усім, що він запустив
+          (unset BOT_TOKEN CHAT_ID; while :; do node tools/scan.mjs s || true; sleep 60; done) &
+          P=$!; C=0; node tools/talk.mjs b d || C=$?
+          kill -- "-$P" 2>/dev/null || true
+          exit "$C"
       - name: Передати зміну
         if: ${{ steps.talk.outputs.next == '1' }}
         env:

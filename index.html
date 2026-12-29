@@ -154,9 +154,9 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 .grp .row{display:flex;align-items:center;gap:10px;min-height:66px;border-top:1px solid var(--line)}.grp .row>label,.grp .row>span:first-child{flex:1}.row small,.lng+.x small{display:block;font-size:13.5px;color:var(--mut)}.row .inp{width:88px;min-height:44px;text-align:right}.sfx{color:var(--mut)}.blk{padding:14px 0;border-top:1px solid var(--line)}.rl{display:block;margin-bottom:9px}.keyb button{min-height:44px;padding:0 14px;border-radius:10px;background:var(--card);font-size:15px}
 .lng>b,.xls>b{display:block;font-weight:400;margin:14px 0 9px}.xls,.xfer{border-top:1px solid var(--line);margin-top:20px;padding-top:4px}.xls p,.xfer p{font-size:14px;color:var(--mut);margin-bottom:12px}.xb button{width:100%;min-height:52px;border-radius:12px;background:var(--card);color:var(--ink);margin-bottom:10px}.inst{display:none}.ver,.st,.tgs{text-align:center;font-size:13.5px;color:var(--mut);margin-top:12px}
 /* низ */
-.nav{position:fixed;z-index:20;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--sab)}.nav>div{max-width:600px;margin:0 auto;display:flex;height:70px;padding:0 6px}.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--mut)}.nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.nav .on{color:var(--ink)}
+.nav{position:fixed;z-index:20;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--sab)}.nav>div{max-width:600px;margin:0 auto;display:flex;height:70px;padding:0 6px}.nav button,.nav a{flex:1;min-width:0;display:flex;text-decoration:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--mut)}.nav a{flex-grow:1.35}.nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.nav .on{color:var(--ink)}
 .toast{position:fixed;z-index:90;left:50%;bottom:calc(88px + var(--sab));transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;line-height:1.35;text-align:center;width:max-content;max-width:calc(100vw - 40px);transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}
-@media(min-width:980px){.nav{inset:0 auto 0 0;width:108px;border-top:0;border-right:1px solid var(--line)}.nav>div{flex-direction:column;height:auto;padding:24px 0;gap:10px}.nav button{flex:none;min-height:68px}.wrap{max-width:680px}body[data-tab=map] .wrap{max-width:1000px}}
+@media(min-width:980px){.nav{inset:0 auto 0 0;width:108px;border-top:0;border-right:1px solid var(--line)}.nav>div{flex-direction:column;height:auto;padding:24px 0;gap:10px}.nav button,.nav a{flex:none;min-height:68px}.wrap{max-width:680px}body[data-tab=map] .wrap{max-width:1000px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -242,7 +242,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v94</p>
+<p class="ver">Подарунки · v95</p>
 </section>
 </main>
 
@@ -250,6 +250,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <button type="button" data-t="hold" data-on="hold sold"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10.500h16V20H4zM3 7h18v3.500H3zM12 7v13M12 7C10 2.500 5.500 3.500 7 7M12 7c2-4.500 6.500-3.500 5 0"/></svg>Подарунки</button>
 <button type="button" data-t="deal" data-on="deal bot"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></svg>Угоди</button>
 <button type="button" data-t="mkt" data-on="mkt map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h9v9H4zM16.500 4H20v5h-3.500zM16.500 12H20v8h-3.500zM4 16h9v4H4z"/></svg>Ринок</button>
+<a href="scan.html?a=1"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/></svg>Інструменти</a>
 <button type="button" data-t="stats" data-on="stats"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></svg>Підсумки</button>
 </div></nav>
 
@@ -983,7 +984,7 @@ const RU_P=[
 ["Мова","Язык"],
 ["Мої ордери","Мои ордера"],["Додати чи змінити ордер: кнопка «Ордера» в чаті з ботом","Добавить или изменить ордер: кнопка «Ордера» в чате с ботом"],["Угоди з бота приходять самі","Сделки из бота приходят сами"],["Вставити код від бота","Вставить код от бота"],["Угоди з бота оновлено","Сделки из бота обновлены"],["Бота підключено, угоди зʼявляться згодом","Бот подключён, сделки появятся позже"],["Бота підключено","Бот подключён"],["Скопіюй код у чаті з ботом","Скопируй код в чате с ботом"],["Під баланс","Под баланс"],["Скопіювати для бота","Скопировать для бота"],["Скопійовано — надішли боту","Скопировано — отправь боту"],["Додати","Добавить"],["Список для бота актуальний","Список для бота актуален"],["Фон, якщо є","Фон, если есть"],["Модель, якщо є","Модель, если есть"],["Ціна, TON","Цена, TON"],["Вибери колекцію зі списку","Выбери коллекцию из списка"],["Впиши ціну","Впиши цену"],["Не вдалося скопіювати","Не удалось скопировать"],["Капіталізація","Капитализация"],["Зміна за день","Изменение за день"],["Продажі за 24 год","Продажи за 24 ч"],["Ще раз","Ещё раз"]
 ];
-const RU_W={"перевіряю":"проверяю","перший":"первый","вище є":"выше есть","усі":"все","менше дня":"меньше дня","Час купівлі":"Время покупки","Час продажу":"Время продажи","Продаж не може бути раніше за купівлю":"Продажа не может быть раньше покупки","Карта":"Карта","подарунки":"подарки","Подарунок":"Подарок","подарунок":"подарок","подарунків":"подарков","подарунка":"подарка","Покупки":"Покупки","Продажі":"Продажи","Звіт":"Отчёт","Опції":"Опции","Статистика":"Статистика",
+const RU_W={"Інструменти":"Инструменты","перевіряю":"проверяю","перший":"первый","вище є":"выше есть","усі":"все","менше дня":"меньше дня","Час купівлі":"Время покупки","Час продажу":"Время продажи","Продаж не може бути раніше за купівлю":"Продажа не может быть раньше покупки","Карта":"Карта","подарунки":"подарки","Подарунок":"Подарок","подарунок":"подарок","подарунків":"подарков","подарунка":"подарка","Покупки":"Покупки","Продажі":"Продажи","Звіт":"Отчёт","Опції":"Опции","Статистика":"Статистика",
 "Купив":"Купил","купив":"купил","Продав":"Продал","продав":"продал","Заробив":"Заработал","заробив":"заработал","Заробиш":"Заработаешь","Отримав":"Получил","Тримав":"Держал","Куплено":"Куплено","Продано":"Продано","продано":"продано",
 "Ціна":"Цена","ціна":"цена","ціну":"цену","Ціль":"Цель","ціль":"цель","Ордери":"Ордера","ордери":"ордера","ордерів":"ордеров","Ордер":"Ордер","Ключ":"Ключ","Флор":"Флор","Колекція":"Коллекция","Кількість":"Количество","Назва":"Название","Статус":"Статус","Посилання":"Ссылка",
 "Зберегти":"Сохранить","Вставити":"Вставить","Сховати":"Скрыть","Видалити":"Удалить","Видалити?":"Удалить?","Змінити":"Изменить","Оновити":"Обновить","Закрити":"Закрыть","Вийти":"Выйти","Поставити":"Поставить","Надіслати":"Отправить","Очистити":"Очистить","Вимкнути":"Выключить","Підключи":"Подключи",

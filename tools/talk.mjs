@@ -79,7 +79,7 @@ while (Date.now() - T0 < RUN) {
   if (due && tick) { if (await outdated()) { console.log('є нова версія — передаю зміну'); break; } fresh = market(); }
   C.hurry = false; const wait = poll().then(u => { if (u.json?.result?.length) C.hurry = true; return u; });
   if (due) { await fresh; C.st.msgs = await tidy(BOT_TOKEN, CHAT_ID, C.st.msgs); const f = Date.now() - full > 9e5; await go([], { tick: true, full: f }); const again = C.hurry ? 24e4 : 0; tick = Date.now() - again; if (f) full = C.hurry ? 0 : Date.now(); retry = Date.now(); }
-  else if ((C.st.todo?.length || C.upok && (C.st.kb || 0) < KB) && Date.now() - retry > 6e4) { retry = Date.now(); await go([]); } // канал не відповів — пробуємо ще; або час розповісти про нове
+  else if ((C.st.todo?.length || (C.st.kb || 0) < KB) && Date.now() - retry > 6e4) { retry = Date.now(); await go([]); } // канал не відповів — пробуємо ще; або час розповісти про нове
   const u = await wait;
   if (!u.ok) { console.log('getUpdates', u.status); if (u.status === 401) process.exit(1); await sleep(5000); continue; }
   const L = u.json.result || []; if (!L.length) continue;

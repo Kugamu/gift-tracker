@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Инструменты</title>
+<!-- Шість інструментів: Smart Bid, Order Sniper, Dump Detector, Whale Tracker, Floor Scanner, Arbitrage Finder. Дані збирає tools/scan.mjs у гілку scan, формули спільні — tools/bid.mjs.
+     Ключів Satellite тут немає. Свої ордери (якщо відкрито кнопкою бота) приходять зашифрованими, ключ — після # у посиланні, на сервери він не потрапляє -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link rel="preconnect" href="https://api.changes.tg">
+<link rel="preconnect" href="https://nft.fragment.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500&family=Golos+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+@property --c1{syntax:'<color>';inherits:true;initial-value:#2a2d33}
+@property --c2{syntax:'<color>';inherits:true;initial-value:#191b1f}
+:root{--bg:#131417;--card:#1c1e22;--line:#2a2d32;--ink:#f4f4f2;--mut:#92959d;--up:#63d391;--bad:#ff8272;--c1:#2a2d33;--c2:#191b1f;--t:#fff;--g:16px;--sab:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));--sat:max(env(safe-area-inset-top,0px),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));color-scheme:dark}
+html.light{--bg:#fff;--card:#f3f4f5;--line:#e3e5e8;--ink:#131417;--mut:#6a6d75;--up:#117a43;--bad:#c8321f;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:16px/1.4 "Golos Text",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;text-align:left}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+h1,h2,.n,.price{font-family:Geologica,"Golos Text",system-ui,sans-serif;font-weight:500;letter-spacing:-.03em}
+/* сцена: фон подарунка, сам подарунок і головна цифра */
+.stage{position:relative;z-index:1;padding:calc(14px + var(--sat)) var(--g) 20px;border-radius:0 0 30px 30px;background:linear-gradient(var(--c2),transparent 110px),radial-gradient(circle at 76% 44%,var(--c1),var(--c2) 72%);color:var(--t);transition:--c1 .45s,--c2 .45s}
+.stage>div{position:relative;max-width:568px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:6px;min-height:32px}
+.bar h1{flex:1;margin:0;font-size:17px;line-height:1.2;letter-spacing:-.02em}
+.bar button{min-height:32px;font-size:14px;opacity:.78}
+.bar #back{width:40px;margin:0 -2px 0 -12px;display:grid;place-items:center;opacity:1}
+.bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hb{display:grid;grid-template-columns:minmax(0,1fr) 158px;gap:0 6px;width:100%}
+.hb .tx{display:block;min-width:0;padding-top:14px}
+.hb .big{display:block;width:172px;height:172px;margin:-4px -14px -6px 0;object-fit:contain;filter:drop-shadow(0 14px 18px rgba(0,0,0,.26))}
+.hb .nm{display:block;font:500 25px/1.12 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.035em;text-wrap:balance}
+.hb .sb{display:block;margin-top:6px;font-size:15px;line-height:1.3;opacity:.78;text-wrap:balance}
+.hb .fact{display:block;margin-top:11px;font-size:15px;line-height:1.3;text-wrap:balance}
+/* шлях ціни: звідки, скільки лишиться, куди */
+.way{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 13px;align-items:start;margin-top:10px}
+.way .n{display:block;font-size:34px;line-height:1.05;white-space:nowrap}
+.way.long .n{font-size:27px;line-height:1.3}
+.way small{display:block;margin-top:3px;font-size:14px;opacity:.78;white-space:nowrap}
+.way>span:last-child{text-align:right}
+.way i{position:relative;height:0;margin-top:24px;border-top:2px solid currentColor;font-style:normal;text-align:center}
+.way i::after{content:"";position:absolute;right:0;top:-6px;width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.way em{position:absolute;left:0;right:9px;bottom:7px;font-style:normal;font-weight:500;font-size:15.5px;white-space:nowrap}
+.way .wk{display:block;text-align:center;font-weight:500;font-size:15.5px;line-height:1.2}
+.wk svg{display:block;width:100%;height:32px;margin-top:2px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wk path{vector-effect:non-scaling-stroke}
+main{max-width:600px;margin:0 auto;padding:6px var(--g) calc(112px + var(--sab))}
+h2{margin:26px 0 6px;font-size:18px;line-height:1.2;letter-spacing:-.02em}
+.up{color:var(--up)!important}.bad{color:var(--bad)!important}
+.chips{display:flex;gap:8px;margin:12px calc(var(--g)*-1) 4px;padding:3px var(--g);overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar,.scr::-webkit-scrollbar{display:none}
+.chips button{flex:none;height:38px;padding:0 14px;border-radius:19px;background:var(--card);font-size:15px;white-space:nowrap}
+.chips button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
+.chips s{flex:none;width:1px;margin:8px 3px;background:var(--line)}
+.pic{position:relative;flex:none;display:block;aspect-ratio:1;border-radius:16px;background:radial-gradient(circle at 50% 44%,var(--c1),var(--c2));box-shadow:inset 0 0 0 1px rgba(128,128,128,.14);overflow:hidden}
+.pic img{position:absolute;inset:9%;width:82%;height:82%;object-fit:contain}
+.pic img.full{inset:0;width:100%;height:100%;object-fit:cover}
+.plain{--c1:var(--card);--c2:var(--card)}
+.row{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:0 13px;align-items:center;width:100%;padding:9px 0}
+.row+.row{box-shadow:0 -1px 0 var(--line)}
+.row b,.row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row b{font-weight:500}
+.row b i{font-style:normal;font-weight:400;color:var(--mut)}
+.row small{font-size:14px;color:var(--mut)}
+.row .r{text-align:right}
+.row .r small span+span{margin-left:7px}
+.row .price{font-size:18.5px;line-height:1.3}
+.row.dim{opacity:.55}
+.me{display:inline-block;margin-right:7px;padding:0 7px;border-radius:7px;background:var(--ink);color:var(--bg);font-size:12.5px;font-weight:500;line-height:19px;vertical-align:1px}
+.note{margin:16px 0 0;color:var(--mut);font-size:14.5px;text-wrap:pretty}
+.none{padding:30px 14px;text-align:center;color:var(--mut);text-wrap:balance}
+.none button{display:block;min-height:44px;margin:6px auto 0;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.by{margin:30px 0 0;color:var(--mut);font-size:13px;text-align:center}
+.by a{color:inherit}
+.more{display:block;width:100%;height:48px;margin-top:10px;border-radius:14px;background:var(--card);text-align:center;font-weight:500}
+.seg{display:flex;gap:4px;margin:14px 0 4px;padding:4px;border-radius:14px;background:var(--card)}
+.seg button{flex:1;min-width:0;height:38px;border-radius:11px;color:var(--mut);text-align:center;white-space:nowrap}
+.seg small{font-size:13.5px;opacity:.85}
+.find{position:sticky;top:0;z-index:2;margin:0 calc(var(--g)*-1);padding:12px var(--g) 8px;background:var(--bg)}
+.find input,dialog input{width:100%;height:46px;padding:0 15px;border:0;border-radius:13px;background:var(--card)}
+input::placeholder{color:var(--mut);opacity:1}
+input::-webkit-search-cancel-button{display:none}
+/* Smart Bid */
+.bh{display:grid;grid-template-columns:minmax(0,1fr) 122px;gap:0 8px;align-items:center;margin-bottom:12px}
+.bh .big{display:block;width:136px;height:136px;margin:-4px -14px -4px 0;object-fit:contain;filter:drop-shadow(0 12px 16px rgba(0,0,0,.26))}
+.names{min-width:0}
+.names button{display:flex;align-items:center;gap:6px;max-width:100%;min-height:36px}
+.names button:first-child{font:500 25px/1.12 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.035em}
+.names button:last-child{margin-top:4px;padding:0 12px 0 14px;border-radius:18px;background:color-mix(in srgb,var(--t) 16%,transparent);font-size:15.5px}
+.names button:last-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.names svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.stage .seg{margin:0;background:color-mix(in srgb,var(--t) 14%,transparent)}
+.stage .seg button{color:inherit;opacity:.85}
+.stage .seg button[aria-pressed=true]{background:var(--t);color:var(--c2);opacity:1}
+.ask{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;margin:14px 0 0}
+.ask button{width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center}
+.ask svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ask label{display:block;text-align:center}
+.ask input{display:block;width:100%;padding:0;border:0;background:none;outline:0;text-align:center;font:500 42px/1.1 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.045em}
+.ask small{color:var(--mut);font-size:14px}
+.rain{position:relative;margin:14px 0 0;padding-top:42px}
+.rain canvas{display:block;width:100%;height:112px}
+.rain .lb{position:absolute;top:0;font-size:13px;line-height:1.25;color:var(--mut);white-space:nowrap;pointer-events:none}
+.rain .lb b{display:block;color:var(--ink);font:500 16px/1.2 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.02em}
+.rain .lb.l{padding-right:7px;text-align:right}
+.rain .lb.rr{padding-left:7px}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:-13px 0 0;background:none;touch-action:pan-y;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--up) var(--p,50%),var(--line) 0)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--up) var(--p,50%),var(--line) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12px;border:5px solid var(--bg);border-radius:50%;background:var(--ink);box-shadow:0 0 0 1px var(--line)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:5px solid var(--bg);border-radius:50%;background:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.facts div{min-width:0;padding:11px 12px;border-radius:15px;background:var(--card)}
+.facts .n{display:block;font-size:20px;line-height:1.25;white-space:nowrap}
+.facts small{display:block;color:var(--mut);font-size:13px;line-height:1.25}
+.tip{min-height:2.8em;margin:10px 0 0;font-size:15.5px;text-align:center;text-wrap:balance}
+.act{position:sticky;bottom:calc(64px + var(--sab));z-index:3;margin:2px calc(var(--g)*-1) 0;padding:12px var(--g) 10px;background:linear-gradient(transparent,var(--bg) 12px)}
+.act .go{margin:0}
+.tip button{display:inline;text-decoration:underline;text-underline-offset:4px;font-weight:500}
+.go{display:block;width:100%;height:54px;margin-top:14px;border-radius:15px;background:var(--ink);color:var(--bg);font-weight:500;font-size:clamp(14px,4.3vw,16.5px);text-align:center;white-space:nowrap}
+.go.two{margin-top:8px;background:var(--card);color:var(--ink)}
+.go:active,.more:active,.chips button:active{opacity:.75}
+/* низький екран: порада, цифри й кнопка мають уміститись без прокрутки */
+@media(max-height:700px){.bh{grid-template-columns:minmax(0,1fr) 98px;margin-bottom:8px}.bh .big{width:110px;height:110px}.bh~.seg button,.stage .seg button{height:34px}main>.seg:first-child{margin-top:8px}.ask{margin-top:6px}.ask input{font-size:36px}.tip{margin-top:6px}.facts div{padding:8px 12px}}
+/* Dump: настрій ринку */
+.mood{display:flex;gap:3px;margin:8px 0 0}
+.mood span{min-width:62px;font-size:13.5px;color:var(--mut)}
+.mood b{display:block;margin-bottom:5px;height:10px;border-radius:3px;background:var(--line)}
+.mood span:first-child b{background:var(--bad);border-radius:6px 3px 3px 6px}.mood span:last-child b{background:var(--up);border-radius:3px 6px 6px 3px}
+.mood span:last-child{text-align:right}
+.mood strong{color:var(--ink);font-weight:500}
+/* Whale: віяло куплених */
+.fan{position:relative;display:block;width:158px;height:158px}
+.fan .pic{position:absolute;width:92px;border-radius:22px;box-shadow:0 0 0 4px var(--c2)}
+.fan .pic:nth-child(1){right:0;top:48px;transform:rotate(9deg)}.fan .pic:nth-child(2){left:0;top:52px;transform:rotate(-9deg)}.fan .pic:nth-child(3){left:29px;top:6px;z-index:1;width:102px}
+.scr{display:flex;gap:10px;margin:8px calc(var(--g)*-1) 0;padding:0 var(--g);overflow-x:auto;scrollbar-width:none}
+.cd{flex:none;width:176px;padding:12px;border-radius:20px;background:var(--card)}
+.cd .fo{display:flex;height:54px;margin-bottom:9px}
+.cd .pic{width:54px;margin-right:-16px;border-radius:15px;box-shadow:0 0 0 3px var(--card)}
+.cd b,.cd small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd b{font-weight:500;font-size:15px}.cd small{color:var(--mut);font-size:13.5px}
+/* Floor */
+.row.f{grid-template-columns:50px minmax(0,1fr) 46px minmax(62px,auto);gap:0 11px}
+.row.f .pic{border-radius:14px}
+.row.f svg{width:46px;height:24px;overflow:visible;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.chg{grid-column:1/-1;display:flex;gap:20px;margin-top:14px;font-size:14px}
+.chg span{opacity:.75}.chg b{display:block;font:500 17px/1.25 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.02em}
+.tb{width:100%;margin-top:12px;border-collapse:collapse;font-size:15.5px}
+.tb th{padding:4px 0;font-weight:400;font-size:13.5px;color:var(--mut);text-align:right}
+.tb td{padding:0;text-align:right;box-shadow:0 -1px 0 var(--line)}
+.tb td:first-child,.tb th:first-child{text-align:left}
+.tb td button{width:100%;min-height:50px;text-align:inherit}
+.tb i{display:inline-block;width:18px;height:18px;margin-right:9px;border-radius:50%;vertical-align:-4px;background:radial-gradient(circle at 50% 40%,var(--c1),var(--c2));box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)}
+.tb .n{font-size:17px}
+/* вибір колекції й моделі */
+dialog{width:100%;max-width:600px;height:88dvh;max-height:none;margin:auto auto 0;padding:16px var(--g) 0;border:0;border-radius:24px 24px 0 0;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column;animation:in .22s ease-out}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+@keyframes in{from{transform:translateY(40px);opacity:0}}
+dialog input{flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 12px;align-content:start;margin:0 calc(var(--g)*-1);padding:16px var(--g) calc(24px + var(--sab));overflow-y:auto;overscroll-behavior:contain}
+.it{display:block;min-width:0;align-self:start}
+.it b,.it small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it b{margin-top:7px;font-weight:500;font-size:14.5px}.it small{min-height:18px;font-size:13.5px;color:var(--mut)}
+.it[aria-pressed=true] .pic{overflow:visible;box-shadow:0 0 0 2.5px var(--bg),0 0 0 5px var(--ink)}
+/* низ */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:7px 4px calc(7px + var(--sab));background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 -1px 0 var(--line)}
+nav>div{display:grid;grid-template-columns:repeat(6,1fr);max-width:600px;margin:0 auto}
+nav button{position:relative;display:grid;justify-items:center;gap:3px;min-width:0;padding:4px 0;color:var(--mut);font-size:11.5px;line-height:1.2;text-align:center}
+nav button[aria-current=page]{color:var(--ink);font-weight:500}
+nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--sab));z-index:9;padding:11px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:500;font-size:15px;white-space:nowrap;transform:translate(-50%,12px);opacity:0;pointer-events:none;transition:.18s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.pop .big,.pop .fan{animation:pop .34s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{transform:scale(.86);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="stage" id="stage"><div><div class="bar"><button type="button" id="back" data-a="back" aria-label="Назад" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ttl">Инструменты</h1><button type="button" id="ago" data-a="load"></button></div><div id="hero"><div class="hb"></div></div></div></header>
+<main id="app"></main>
+<nav id="tabs" aria-label="Инструменты"><div></div></nav>
+<dialog id="pick"><input id="pq" type="search" autocomplete="off" enterkeyhint="done"><div class="grid" id="pg"></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="scan.js?v=1"></script>
+</body>
+</html>
