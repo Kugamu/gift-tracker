@@ -17,6 +17,8 @@ import { markets } from './mkt.mjs';
 import { pumps } from './pump.mjs';
 import { room } from './room.mjs';
 import { arb } from './arb.mjs';
+import { lives, liveData } from './live.mjs';
+import { GAP } from './queue.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
@@ -32,7 +34,7 @@ if (read(OUT + '/cfg.json')) fs.copyFileSync(OUT + '/cfg.json', DIR + '/cfg.json
 async function market() { try { await git(['fetch', '-q', '--depth=1', 'origin', 'data']); for (const f of ['market.json', 'hist.json']) { const b = await git(['show', 'FETCH_HEAD:' + f]); const j = JSON.parse(b); fs.writeFileSync(DIR + '/' + f, b); if (f === 'market.json') C.M = j; } try { C.leg = JSON.parse(await git(['show', 'FETCH_HEAD:mods.json'])).l; } catch (e) {} C.T = table(DIR, C.M); C.P = plans(C.M); apply(C); warm(); return true; } catch (e) { console.log('дані ринку не оновились'); return false; } }
 const outdated = async () => { try { const h = String(await git(['ls-remote', 'origin', 'refs/heads/main'])).slice(0, 40); return !!GITHUB_SHA && h.length === 40 && h !== GITHUB_SHA; } catch (e) { return false; } };
 // зберігаємо у фоні, по одному разу; номер останнього повідомлення не рахуємо за зміну — його памʼятає й сам Telegram
-const snap = () => [JSON.stringify({ ...C.st, off: 0 }), C.st.ak ? JSON.stringify({ ...appData(C.st), ...bookData(C.st) }) : '', read(DIR + '/cfg.json', '')]; let was = '', kept = '', job = null, bad = false;
+const snap = () => [JSON.stringify({ ...C.st, off: 0 }), C.st.ak ? JSON.stringify({ ...appData(C.st), ...bookData(C.st), ...liveData(C.st) }) : '', read(DIR + '/cfg.json', '')]; let was = '', kept = '', job = null, bad = false;
 // ордери перевіряємо весь час, і службові поля (коли бачили, хто поруч) міняються щохвилини: разом зі станом зберігаємо, але заради них самих ще раз поспіль не записуємо
 const core = () => JSON.stringify({ ...C.st, off: 0, ot: 0, o: (C.st.o || []).map(({ sn, nt, l, n, lt, top, miss, gt, pm, lq, w, ch, ...x }) => x) }) + read(DIR + '/cfg.json', '');
 async function push() {
@@ -71,6 +73,8 @@ if (GS_KEY) pumps(C, { gs: C.gs, send, store, on: () => alive }).catch(e => cons
 if (GS_KEY) room(C, { gs: C.gs, tg: (m, b) => tgSend(BOT_TOKEN, m, b), send, store, on: () => alive }).catch(e => console.log('стрічка групи: зупинилась', e.message));
 // лот на одному маркеті дешевший за ордер на іншому (arb.mjs); свої дві черги запитів, щоб не гальмувати чат
 if (GS_KEY) { const g = +(process.env.ARBGAP || 1) ; arb(C, { floors: satellite(GS_KEY, 1150 * g), orders: satellite(GS_KEY, 1500 * g), gs: C.gs, send, store, on: () => alive }).catch(e => console.log('перенос: зупинився', e.message)); }
+// «Live»: стрічка і миттєві алерти MRKT про S, S+, монохроми й цінні моделі дешевше ціни (live.mjs); свої три черги, щоб не гальмувати чат
+if (GS_KEY) { const g = +(process.env.LIVEGAP || 1); lives(C, { gs: C.gs, lots: satellite(GS_KEY, GAP.m * g), cols: satellite(GS_KEY, GAP.a * g), hist: satellite(GS_KEY, 620 * g), send, store, on: () => alive, ready: () => (C.st.kb || 0) >= KB }).catch(e => console.log('ефір: зупинився', e.message)); }
 let fresh = null, tick = 0, full = 0, retry = Date.now(), n = 0;
 const poll = () => tgSend(BOT_TOKEN, 'getUpdates', { offset: C.st.off || 0, timeout: Math.max(0, Math.min(POLL, Math.round((T0 + RUN - Date.now()) / 1000))), allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
 while (Date.now() - T0 < RUN) {

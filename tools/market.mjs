@@ -27,7 +27,7 @@ const parseSale = s => {
   const nm = s.match(/Gift Sold\s*\n*\s*([^\n#]+?)\s*#(\d+)/), pr = s.match(/Price:\s*([\d.,]+)/);
   if (!nm || !pr) return null;
   const mo = s.match(/Model:\s*([^(\n]+?)\s*\(/), bd = s.match(/Backdrop:\s*([^(\n]+?)\s*\(/);
-  return { c: nm[1].trim(), mo: mo ? mo[1].trim() : '', bd: bd ? bd[1].trim() : '', p: +pr[1].replace(',', '') };
+  return { c: nm[1].trim(), n: +nm[2], mo: mo ? mo[1].trim() : '', bd: bd ? bd[1].trim() : '', p: +pr[1].replace(',', '') };
 };
 
 // сторінка каналу; null — не вдалося завантажити (це не те саме, що «порожньо»)
@@ -61,13 +61,14 @@ async function fresh(ch, lastId) {
 }
 
 const now = Date.now(), cut = Math.floor((now - KEEP_DAYS * 864e5) / 6e4);
-let added = 0;
+let added = 0, fake = 0;
 const got = Object.fromEntries(await Promise.all(Object.entries(CH).map(async ([k, ch]) => [k, await fresh(ch, D.last[k] || 0)]))); // обидва канали одночасно
 for (const [k, ch] of Object.entries(CH)) {
-  const msgs = got[k];
+  const msgs = got[k], bought = new Map(); // на Portals перекидають гроші: купують подарунок по 10 TON і за хвилину «продають» його ж по 250 (29.12: 43 рази за добу на 12 тисяч TON). Це не ціна, тож другий такий продаж не рахуємо. На MRKT такого немає, там це справжній вдалий перепродаж
   for (const x of msgs) {
     const s = parseSale(x.s); if (!s || !(s.p > 0)) continue;
-    const tm = Math.floor(new Date(x.t).getTime() / 6e4), c = ci(s.c), hk = x.t.slice(0, 13);
+    const tm = Math.floor(new Date(x.t).getTime() / 6e4), id = s.c + '#' + s.n, was = bought.get(id); bought.set(id, [tm, s.p]); if (k === 'p' && was && tm - was[0] <= 10 && s.p >= 8 * was[1]) { fake++; continue; }
+    const c = ci(s.c), hk = x.t.slice(0, 13);
     const hh = D.h[hk] || (D.h[hk] = {}), a = hh[c] || (hh[c] = [0, 0, 0, 0, 0, 0]), o = k === 'm' ? 0 : 3;
     a[o]++; a[o + 1] = +(a[o + 1] + s.p).toFixed(2); a[o + 2] = a[o + 2] ? Math.min(a[o + 2], s.p) : s.p;
     if (s.p >= RAW_MIN && s.p <= RAW_MAX) { D.s.push([tm, k === 'm' ? 0 : 1, c, mi(s.mo), s.p, bi(s.bd)]); added++; }
@@ -98,7 +99,7 @@ const hcut = new Date(now - KEEP_DAYS * 864e5).toISOString().slice(0, 13);
 for (const hk of Object.keys(D.h)) if (hk < hcut) delete D.h[hk];
 D.upd = new Date(now).toISOString();
 fs.writeFileSync(FILE, JSON.stringify(D));
-console.log('додано детальних продажів', added, '· всього', D.s.length, '· годин', Object.keys(D.h).length, '· розмір', (fs.statSync(FILE).size / 1024).toFixed(0), 'КБ');
+console.log('додано детальних продажів', added, '· перекидань грошей пропущено', fake, '· всього', D.s.length, '· годин', Object.keys(D.h).length, '· розмір', (fs.statSync(FILE).size / 1024).toFixed(0), 'КБ');
 
 // ---------- аналітика для додатку: stats.json поруч ----------
 {

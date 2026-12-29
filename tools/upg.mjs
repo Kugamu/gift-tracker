@@ -13,7 +13,7 @@ import { BANK, cell, deal, esc, f, flat, getPage, hash, holder, how, link, nickO
 const E = encodeURIComponent, MIN = 6e4, H = 36e5, DAY = 24 * H, SIZE = 100, COL = NEW.c, BD = ['Black', 'Onyx Black'], MKN = { mrkt: 'MRKT', portals: 'Portals' }, SW = { l: 'g', t: 'b' };
 const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; }, med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 // KB — з якого знайомства починаємо слати; GAP — пауза між давніми подарунками; LIVE і QUIET — скільки живе повідомлення з чатом і без; CHECK — як часто перевіряємо, чи подарунок ще в тієї самої людини
-export const KB = 19, TOP = 10, GAP = 90e3, LIVE = 40 * H, QUIET = 12 * H, CHECK = 30 * MIN, REST = 10 * MIN, MANY = 25;
+export const KB = 20, TOP = 10, GAP = 90e3, LIVE = 40 * H, QUIET = 12 * H, CHECK = 30 * MIN, REST = 10 * MIN, MANY = 25;
 
 // gift/list приймає один запит на секунду: коли сторінка й наступна йшли через 0,55 с, друга діставала відмову (27.12: 55 збоїв за 24 хв). Тому пауза після кожної відповіді й одна повторна спроба
 export const paced = (ask, sleep = ms => new Promise(r => setTimeout(r, ms)), gap = 1200) => { let last = 0; return async p => { for (let i = 0; ; i++) { if (last) await sleep(gap * (i + 1)); const r = await ask(p); last = 1; if (Array.isArray(r?.content) || i) return r; } }; };
