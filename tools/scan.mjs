@@ -54,24 +54,30 @@ export function scopes(D, F, MF = {}, BL = {}) {
   return { X, S, R, HL, end, names: MN };
 }
 
-const LIVE = { c: 10, k: 4, m: 3, x: 1.5 }; // продажів на добу: рідше — потім довго продавати
+const FRESH = 60, LIVE = { c: 10, k: 4, m: 3, x: 1.5 }; // продажів на добу: рідше — потім довго продавати
 // ---- перші ордери. T: ключ → [хвилина, MRKT, Portals]. Найближчі до заробітку питаємо частіше ----
 export const pathOf = x => 'history/orders?collection=' + E(x.c) + (x.m ? '&model=' + E(x.m) : '') + (x.b ? '&backdrop=' + E(BD[x.b]) : '');
 export const tops = (L, x) => MK.map(mk => L.filter(z => rival(z, { mk, m: x.m, b: x.b ? BD[x.b] : '' })).reduce((a, z) => Math.max(a, +z.normalizedPrice || 0), 0));
 export const topOf = (T, x, now, age) => { const c = nk(x.c) + '|'; return first(k => T.get(c + k), nk(x.m), x.b, now / MIN, age); };
-export function pickOrder(X, T, now, wait = new Map()) {
+// Скільки хвилин відповідь ще свіжа: що показуємо людині — 10–15, місце з заробітком — 14–30, далеке від нього — довше, рідкісне — утричі довше.
+// Модель черги на 6 годин (29.12): показані місця перевірені 7–13 хвилин тому, а зі старим порядком десята частина була б тригодинної давнини
+const rare = x => x.n < LIVE[x.k] || !!x.rough, room = (x, t) => Math.max(...[0, 1].map(i => t[i] ? (sell(x, i) * (1 - FEE) - t[i]) / t[i] : -1));
+export const every = (x, g, shown) => (shown ? 10 : g > .02 ? 14 : g > 0 ? 22 : g > -.06 ? 35 : 60) * (!x.m ? 1 : shown ? 1.5 : g > 0 ? 2.2 : 3) * (rare(x) && !shown ? 3 : 1);
+// seldom — черга рідкісних: їх продають мало, у загальній черзі до них ніколи не дійшло б. Спершу ті, де колекція жвава й ціна вища
+export function pickOrder(X, T, now, { wait, shown, seldom } = {}) {
   let r = null; const M = now / MIN; for (const [k, x] of X) {
-    if (wait.get(k) > now) continue; const o = T.get(k); let v;
-    if (!o) v = (x.k === 'c' ? 9 : x.k === 'k' ? 7 : x.n >= LIVE[x.k] && !x.rough ? 3 : 1) + Math.min(1.9, x.y * x.n / 4e3);
-    else { const z = topOf(T, x, now), g = Math.max(...[0, 1].map(i => { const y = sell(x, i); return z.t[i] ? (y * (1 - FEE) - z.t[i]) / z.t[i] : -1; })); v = (M - o[0]) / (g > .02 && x.n >= 1.5 ? 6 : g > 0 ? 18 : x.m ? 120 : 30); if (v < 1) continue; }
-    if (!r || v > r.v) r = { k, x, v };
+    if (wait?.get(k) > now || seldom && !rare(x)) continue; const o = T.get(k); let v;
+    if (seldom) v = o ? (M - o[0]) / 600 : 2 + Math.min(.9, x.y * (X.get(nk(x.c) + '||')?.n || 0) / 2e5);
+    else if (!o) v = (x.k === 'c' ? 9 : rare(x) ? x.m ? 1 : 3 : x.k === 'k' ? 7 : 3) + Math.min(1.9, x.y * x.n / 4e3);
+    else { const top = shown?.has(k); v = (M - o[0]) / every(x, room(x, topOf(T, x, now, DAY).t), top); if (top && v >= 1) v *= 3; }
+    if (v >= 1 && !(r?.v >= v)) r = { k, x, v };
   } return r;
 }
 
 // ---- Order Sniper: куди стати, щоб спрацювало і лишився заробіток ----
 export function sniper(X, T, now, max = 60) {
   const L = [], per = {}; for (const x of X.values()) {
-    if (x.n < LIVE[x.k] || x.rough) continue; const o = topOf(T, x, now); if (!o.at || (x.m || x.b) && !o.own) continue; const s = { ...x, t: o.t }, R = [0, 1].filter(i => s.t[i] > 0).map(i => best(s, i)).filter(z => z && z.net >= .5 && z.roi >= .02 && z.p >= 3); if (!R.length) continue;
+    if (rare(x)) continue; const o = topOf(T, x, now, FRESH); if (!o.at || (x.m || x.b) && !o.own) continue; const s = { ...x, t: o.t }, R = [0, 1].filter(i => s.t[i] > 0).map(i => best(s, i)).filter(z => z && z.net >= .5 && z.roi >= .02 && z.p >= 3); if (!R.length) continue;
     const z = R.sort((a, b) => b.v - a.v)[0]; L.push({ x, o, z, v: z.v * Math.min(1, Math.sqrt(x.n / 12)) * (x.tr < -.03 ? .6 : 1) });
   }
   return L.sort((a, b) => b.v - a.v).filter(l => (per[l.x.c] = (per[l.x.c] || 0) + 1) <= 6).slice(0, max).map(({ x, o, z }) => ({ c: x.c, m: x.m, b: x.b, i: z.i, x: z.x, y: r2(z.y), net: r2(z.net), p: Math.round(z.p), t: o.t[z.i], n: Math.round(x.n * 10) / 10, ...(x.tr < -.03 ? { tr: pc(x.tr) } : {}), at: Math.round(o.at) }));
@@ -129,7 +135,7 @@ export function whales(W, now) {
 // ---- Arbitrage Finder: купити на одному маркеті, продати на іншому. cost — вивід і передача ----
 export function routes(I, T, now, cost) {
   const out = []; for (const [k, x] of I.X) {
-    if (x.rough) continue; const o = topOf(T, x, now); if (!o.at || (x.m || x.b) && !o.own) continue; const last = [0, 1].map(i => { const v = (I.S.get(k) || []).filter(z => z[2] === i && z[0] > I.end - DAYS[x.k] * DAY).slice(0, x.m ? 5 : 12).map(z => z[1]); return v.length < (x.m ? 4 : 6) ? 0 : x.m ? med(v) : q(v, .25); });
+    if (x.rough) continue; const o = topOf(T, x, now, FRESH); if (!o.at || (x.m || x.b) && !o.own) continue; const last = [0, 1].map(i => { const v = (I.S.get(k) || []).filter(z => z[2] === i && z[0] > I.end - DAYS[x.k] * DAY).slice(0, x.m ? 5 : 12).map(z => z[1]); return v.length < (x.m ? 4 : 6) ? 0 : x.m ? med(v) : q(v, .25); });
     for (const a of [0, 1]) { const b = 1 - a, f = x.f[a], t = o.t[b];
       if (f && t) out.push({ w: 'l', k, x, a, p: f, y: t, net: t * (1 - FEE) - f - cost, at: o.at }); // лот віддати одразу в чужий ордер
       // ордером купити тут, а виставити там, де такі справді дорожчі: ціна — не вище за останні продажі й найдешевший лот на тому маркеті
@@ -157,7 +163,7 @@ export function card(c, I, F, MF, BL, T, Hs, now, NM = {}) {
 }
 
 // ---- робота: одна черга запитів, найпростроченіша справа першою ----
-const PER = { mk: 3 * MIN, fl: 4 * MIN, wh: 5 * MIN, pub: 5 * MIN, mf: 35 * MIN, bl: { b: 50 * MIN, o: 100 * MIN }, fr: 50 * MIN, chk: 10 * MIN };
+const PER = { mk: 3 * MIN, fl: 4 * MIN, wh: 5 * MIN, pub: 5 * MIN, mf: 45 * MIN, bl: { b: 60 * MIN, o: 120 * MIN }, fr: 60 * MIN, chk: 10 * MIN };
 const kyiv = now => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hourCycle: 'h23' }).format(new Date(now));
 export async function main(OUT, { env = process.env, clock = Date.now, until = null } = {}) {
   const { GS_KEY, PUSH_URL } = env; if (!GS_KEY || !PUSH_URL) { console.log('інструменти: немає ключів'); return; }
@@ -192,12 +198,12 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
   const turn = () => { // що з рідкого вже час оновити
     const L = []; for (const c of Object.keys(F.n)) { if (late(Q.mt[c], PER.mf)) L.push([(E1() - (Q.mt[c] || 0)) / PER.mf, () => models(c)]); for (const b of ['b', 'o']) if (min0(F[b][0]?.[c], F[b][1]?.[c]) >= LOW && late(Q.bt[c]?.[b], PER.bl[b])) L.push([(E1() - (Q.bt[c]?.[b] || 0)) / PER.bl[b], () => dark(c, b)]); const v = F[''][0]?.[c]; if (v && v < 25 && late(Q.FR[c]?.[2], PER.fr)) L.push([(E1() - (Q.FR[c]?.[2] || 0)) / PER.fr, () => free(c)]); }
     return L.sort((a, b) => b[0] - a[0])[0]?.[1]; };
-  let R = []; const suspect = () => R.find(r => r.w === 'l' && r.net > -.2 && r.p <= 1500 && !(E1() / MIN - (Q.V.get(vk(r))?.t || 0) < hold(PER.chk) / MIN));
+  let R = [], shown = new Set(); const suspect = () => R.find(r => r.w === 'l' && r.net > -.2 && r.p <= 1500 && !(E1() / MIN - (Q.V.get(vk(r))?.t || 0) < hold(PER.chk) / MIN));
   // ---- публікація ----
   const was = new Map(), put = (f, v) => { const s = JSON.stringify(v); if (was.get(f) === s) return 0; was.set(f, s); fs.writeFileSync(W + '/' + f, s); return 1; }, state = () => put('state.json', { ...Q, T: [...Q.T].filter(([, z]) => E1() / MIN - z[0] < DAY), V: [...Q.V].filter(([, z]) => E1() / MIN - z.t < 60) });
   async function publish() {
     const now = E1(); I = null; fresh(); R = routes(I, Q.T, now, cost()); const ch = {}, names = F.n, cols = Object.keys(names).map(c => { const x = ch[c] = change(c, F, Q.Hs, I.HL, now), t = ['', 'b', 'o'].flatMap(b => { const z = Q.T.get(c + '||' + b); return z ? [r2(z[1]), r2(z[2])] : [0, 0]; }); return [names[c], ['', 'b', 'o'].flatMap(b => [0, 1].map(i => r2(F[b][i]?.[c] || 0))), [x.d1, x.d6, x.d24, x.d7], I.HL[c]?.n || 0, line(I.HL[c]?.L || []), t]; }).filter(x => x[1].some(Boolean)).sort((a, b) => min0(...b[1]) - min0(...a[1]));
-    const du = dumps(I, F, Q.Hs, now), ar = market2(R, Q.V, now), sn = sniper(I.X, Q.T, now), wh = whales(whale, now); let n = put('scan.json', { t: now, ton: +D.ton || 0, cost: r2(cost()), cols, sn, du, ar, wh });
+    const du = dumps(I, F, Q.Hs, now), ar = market2(R, Q.V, now), sn = sniper(I.X, Q.T, now), wh = whales(whale, now); shown = new Set([...sn, ...ar.o, ...ar.l.filter(r => r.net > -.01 * r.p)].map(r => keyOf(r.c, r.m, r.b))); let n = put('scan.json', { t: now, ton: +D.ton || 0, cost: r2(cost()), cols, sn, du, ar, wh });
     const idx = Object.fromEntries(cols.map((x, i) => [nk(x[0]), i])), all = []; for (const [c, z] of Object.entries(Q.MF)) { if (idx[c] === undefined) continue; for (const m of new Set([...Object.keys(z[0]), ...Object.keys(z[1])])) { const p = min0(z[0][m], z[1][m]), a = agoM(Q.Hs, c, m, now), u = I.R[c]?.[m]?.[0] || 0; if (p) all.push([idx[c], Q.NM[c]?.[m] || m, p, z[0][m] === p ? 0 : 1, a ? pc(p / a - 1) : null, u > 0 && p >= LOW ? r2(u) : 0]); } }
     if (all.length) n += put('models.json', { t: now, c: cols.map(x => x[0]), m: all }); for (const c of Object.keys(names)) if (idx[c] !== undefined) n += put(`c/${c}.json`, card(c, I, F, Q.MF, Q.BL, Q.T, Q.Hs, now, Q.NM));
     n += state();
@@ -211,7 +217,7 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
   while (alive()) {
     const now = E1(); if (now >= due.mk) { await job('mk', PER.mk, market); continue; } if (now >= due.fl) { await job('fl', PER.fl, async () => { if (await floors()) { remember(Q.Hs, F, Q.MF, E1()); I = null; } else due.fl = E1() + hold(MIN); }); continue; }
     if (!D || !F) { await sleep(hold(5000)); continue; } if (now >= due.wh) { await job('wh', PER.wh, big); continue; } if (now >= due.pub) { await job('pub', PER.pub, publish); continue; }
-    k++; try { const f = k % 2 && turn(); if (f) { await f(); continue; } const s = k % 5 === 0 && suspect(); if (s) { await check(s); continue; } const z = pickOrder(fresh().X, Q.T, now, wait); if (z) { await order(z); asked++; } else if (!turn()) await sleep(hold(2000)); } catch (e) { console.log('інструменти: помилка', e.message); await sleep(hold(2000)); }
+    k++; try { const f = k % 2 && turn(); if (f) { await f(); continue; } const s = k % 5 === 0 && suspect(); if (s) { await check(s); continue; } const X = fresh().X, z = asked % 10 === 9 && pickOrder(X, Q.T, now, { wait, seldom: true }) || pickOrder(X, Q.T, now, { wait, shown }); if (z) { await order(z); asked++; } else if (!turn()) await sleep(hold(2000)); } catch (e) { console.log('інструменти: помилка', e.message); await sleep(hold(2000)); }
   }
   if (D && F) await job('pub', PER.pub, publish); return Q;
 }
