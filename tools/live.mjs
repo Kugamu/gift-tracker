@@ -128,12 +128,12 @@ export function see(R, K, list, now, mk0) {
 // ---- продажі й Lucky Buy ----
 const HOLD = 4 * SEC, PAIR = 5 * SEC, same = (a, b) => a.s === b.s && Math.abs(a.t - b.t) < PAIR;
 export function sales(R, K, list, now) {
-  const Z = list.filter(x => x?.slug && +x.normalizedPrice > 0 && Date.parse(x.soldAt) > 0).map(x => ({ s: x.slug, t: Date.parse(x.soldAt), c: x.collectionName, m: x.modelName || '', b: x.backdropName || '', no: numOf(x), p: r2(+x.normalizedPrice), mk: x.market, lb: x.kind === 'lucky_buy' })).sort((a, b) => a.t - b.t), wins = Z.filter(x => x.lb), out = []; let known = 0;
-  for (const { lb, ...x } of Z) { const id = x.s + ':' + x.t + (lb ? 'w' : ''); if (R.sid.has(id)) { known++; continue; }
-    if (lb) { R.sid.set(id, now); const e = dress(K, { ...x, k: 'w', g: Z.find(y => !y.lb && same(x, y))?.p || R.big?.get(x.s) || 0 }); R.W.push(e); out.push(e); continue; }
+  const Z = list.filter(x => x?.slug && +x.normalizedPrice > 0 && Date.parse(x.soldAt) > 0).map(x => ({ s: x.slug, t: Date.parse(x.soldAt), c: x.collectionName, m: x.modelName || '', b: x.backdropName || '', no: numOf(x), p: r2(+x.normalizedPrice), mk: x.market, id: x.giftId || '', lb: x.kind === 'lucky_buy' })).sort((a, b) => a.t - b.t), wins = Z.filter(x => x.lb), out = []; let known = 0;
+  for (const { lb, id: gid, ...x } of Z) { const id = x.s + ':' + x.t + (lb ? 'w' : ''); if (R.sid.has(id)) { known++; continue; }
+    if (lb) { R.sid.set(id, now); const e = dress(K, { ...x, k: 'w', id: gid, g: Z.find(y => !y.lb && same(x, y))?.p || R.big?.get(x.s) || 0 }); R.W.push(e); out.push(e); continue; }
     if (wins.some(y => same(x, y)) || R.W.some(y => same(x, y))) { R.sid.set(id, now); continue; } if (x.mk === 'mrkt' && now - x.t < HOLD) continue; // щойно: другий запис, «виграш», міг ще не дійти. Візьмемо наступного разу
     R.sid.set(id, now); const z = R.last.get(x.s); R.last.set(x.s, [x.t, x.p]); if (z && x.mk === 'portals' && x.t - z[0] < 10 * MIN && x.p >= 8 * z[1]) continue; // перекидання грошей: подарунок купили по 10 TON і за хвилину «продали» по 250, це не ціна
-    const e = dress(K, { ...x, k: 's', g: 0 }), won = R.W.findLast(y => y.s === x.s && !y.r && x.t > y.t + PAIR); out.push(e); if (won) { won.r = [x.p, x.t, x.mk]; out.push({ ...won, up: 1 }); } }
+    const e = dress(K, { ...x, k: 's', g: 0 }), won = R.W.findLast(y => y.s === x.s && !y.r && x.t > y.t + PAIR); out.push(e); if (won) { won.id = gid || (x.mk === (won.r?.[2] || won.mk) ? won.id : ''); won.r = [x.p, x.t, x.mk]; out.push({ ...won, up: 1 }); } }
   if (R.sid.size > 2e4) for (const [k, t] of R.sid) if (now - t > H) R.sid.delete(k); if (R.last.size > 2e4) for (const [k, z] of R.last) if (now - z[0] > 20 * MIN) R.last.delete(k); R.W = R.W.filter(x => now - x.t < 24 * H); out.known = known; return out;
 }
 // Сторінки історії від найновішої. Продажі MRKT доходять сюди із запізненням до 105 с, тож новий запис лежить глибше за вже відомі (проба 29.12: половина далі 19-го місця, десята частина далі 42-го).
