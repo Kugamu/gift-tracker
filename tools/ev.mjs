@@ -16,9 +16,10 @@ export function unpack(j) {
 }
 // на скільки відсотків ціна відрізняється від звичайної (або, якщо її немає, від найдешевшого лота моделі); null — порівняти ні з чим
 export const vs = (e, by = 'y') => { const z = by === 'y' ? e.y : e.f, p = e.k === 'w' ? e.g : e.p; return z > 0 && p > 0 ? (p / z - 1) * 100 : null; };
-// фільтр стрічки. Порожній список — «будь-що». k — види подій, mk — маркети, t — тири моделей, c — колекції, m — моделі «колекція|модель», b — фони, mono — лише монохром, lo, hi — ціна, u — не дорожче звичайної на u%, fl — не дорожче найдешевшого лота моделі на fl%
+// фільтр стрічки. Порожній список — «будь-що». k — види подій, mk — маркети, t — тири моделей, c — колекції, m — моделі «колекція|модель», b — фони, mono — лише монохром, any — досить одного з: sp (S+), s (S), m (монохром), lo, hi — ціна, u — не дорожче звичайної на u%, fl — не дорожче найдешевшого лота моделі на fl%
 export function pass(e, F) {
   const has = (L, v) => !L?.length || L.includes(v), p = e.k === 'w' ? e.g : e.p; if (!has(F.k, e.k) || !has(F.mk, e.mk) || !has(F.t, e.t4) || !has(F.c, nk(e.c)) || F.lo && p < F.lo || F.hi && p > F.hi) return false;
+  if (F.any?.length && !F.any.some(k => k === 'm' ? e.mono : e.t4 === (k === 'sp' ? 3 : 2))) return false;
   if (F.m?.length && F.m.some(x => x.startsWith(nk(e.c) + '|')) && !F.m.includes(nk(e.c) + '|' + nk(e.m))) return false;
   if (F.b?.length || F.mono) if (!(F.mono && e.mono || F.b?.includes(nk(e.b)))) return false;
   if (F.u != null && F.u !== '') { const d = vs(e); if (d == null || d > +F.u + 1e-9) return false; } if (F.fl != null && F.fl !== '') { const d = vs(e, 'f'); if (d == null || d > +F.fl + 1e-9) return false; } return true;
@@ -26,15 +27,15 @@ export function pass(e, F) {
 
 // ---- алерти: одне правило для бота і для сторінки, яка показує, що прийшло б із такими налаштуваннями ----
 // sp, s — лоти S+ і S; x — цінна модель дешевша за свою ціну; m — монохром; cs — звичайні лоти колекцій S і S+ біля флору; lo, hi — ціна; ov — на скільки % лот S може бути дорожчим за звичайну ціну, 999 — будь-який;
-// mo — на скільки % монохром дорожчий за флор; mb — флор чого: m моделі, c колекції; c — лише ці колекції
+// ml — монохроми від якої ціни; mo — на скільки % монохром дорожчий за флор; mb — флор чого: m моделі, c колекції; c — лише ці колекції
 // Межа 50 TON: від 20 на MRKT за добу виставляють близько 200 таких лотів, від 50 — близько 60 (29.12), а чат має лишатись читабельним
-export const SET = { on: 1, sp: 1, s: 1, x: 1, m: 1, cs: 0, lo: 50, hi: 0, ov: 10, mo: 10, mb: 'm', c: [] };
+export const SET = { on: 1, sp: 1, s: 1, x: 1, m: 1, cs: 0, lo: 50, hi: 0, ov: 10, ml: 50, mo: 10, mb: 'm', c: [] };
 const lim = (v, a, b, d) => { const n = Math.round(+v * 100) / 100; return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
-export function clean(s) { const o = { ...SET, ...s }; return { ...Object.fromEntries(['on', 'sp', 's', 'x', 'm', 'cs'].map(k => [k, o[k] ? 1 : 0])), lo: lim(o.lo, 0, 1e5, SET.lo), hi: lim(o.hi, 0, 1e6, 0), ov: lim(o.ov, 0, 999, SET.ov), mo: lim(o.mo, 0, 100, SET.mo), mb: o.mb === 'c' ? 'c' : 'm', c: [...new Set((Array.isArray(o.c) ? o.c : []).map(nk).filter(Boolean))].slice(0, 150) }; }
+export function clean(s) { const o = { ...SET, ...s }; return { ...Object.fromEntries(['on', 'sp', 's', 'x', 'm', 'cs'].map(k => [k, o[k] ? 1 : 0])), lo: lim(o.lo, 0, 1e5, SET.lo), hi: lim(o.hi, 0, 1e6, 0), ov: lim(o.ov, 0, 999, SET.ov), ml: lim(o.ml, 0, 1e5, SET.ml), mo: lim(o.mo, 0, 100, SET.mo), mb: o.mb === 'c' ? 'c' : 'm', c: [...new Set((Array.isArray(o.c) ? o.c : []).map(nk).filter(Boolean))].slice(0, 150) }; }
 // x — цінна модель хоча б на 10% дешевша за свою ціну і з плюсом від 2 TON: користувач просив надсилати такі як S+. FEE: покупець на MRKT платить на 2% більше, ніж вписав продавець. col — {t тир, floor флор} колекції
 export const DEAL = .9, LEAST = 2, FEE = 1.02, gainOf = e => e.y > 0 ? e.y / FEE - e.p : 0;
 export function judge(e, s, col) {
-  if (!s.on || e.mk !== 'mrkt' || !(e.p > 0) || e.p < s.lo || s.hi && e.p > s.hi || s.c.length && !s.c.includes(nk(e.c))) return ''; const up = 1e-9;
-  if (s.x && e.val && e.p <= e.y * DEAL && gainOf(e) >= LEAST) return 'x'; if ((e.t4 === 3 && s.sp || e.t4 === 2 && s.s) && (s.ov >= 999 || e.p <= e.y * (1 + s.ov / 100) + up)) return 's';
-  const f = s.mb === 'c' ? col?.floor : e.f; if (s.m && e.mono && f > 0 && e.p <= f * (1 + s.mo / 100) + up) return 'm'; return s.cs && col?.t >= 2 && col.floor > 0 && e.p <= col.floor * 1.03 + up ? 'c' : '';
+  if (!s.on || e.mk !== 'mrkt' || !(e.p > 0) || s.hi && e.p > s.hi || s.c.length && !s.c.includes(nk(e.c))) return ''; const up = 1e-9, big = e.p >= s.lo;
+  if (big && s.x && e.val && e.p <= e.y * DEAL && gainOf(e) >= LEAST) return 'x'; if (big && (e.t4 === 3 && s.sp || e.t4 === 2 && s.s) && (s.ov >= 999 || e.p <= e.y * (1 + s.ov / 100) + up)) return 's';
+  const f = s.mb === 'c' ? col?.floor : e.f; if (s.m && e.mono && f > 0 && e.p >= s.ml && e.p <= f * (1 + s.mo / 100) + up) return 'm'; return big && s.cs && col?.t >= 2 && col.floor > 0 && e.p <= col.floor * 1.03 + up ? 'c' : '';
 }

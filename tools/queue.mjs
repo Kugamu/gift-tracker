@@ -4,24 +4,28 @@
 // Модель можна питати разом з усіма колекціями (спільний запит) або в запиті своєї колекції. Перше вигідне для рідкісних назв, друге — для таких, що є в багатьох колекціях (Unicorn, Ghost Rider): там лоти однойменних дешевих моделей з'їдають усі 50 місць.
 import { nk } from './black.mjs';
 const E = encodeURIComponent, MIN = 6e4, CAP = 50, FILL = 42, MAXN = 70, MAXU = 1900, BLK = 'Black,Onyx Black';
+// монохром дивимось аж до +60% над флором моделі: за точний збіг кольору платять у середині +23%, кожен четвертий продаж — від +60% (156 продажів, 23–30.12). Чи вартий він своїх грошей, вирішують продажі (sure у live.mjs)
+export const WIDE = 1.6;
+// лоти S і S+ показуємо в стрічці й тоді, коли вони дорожчі, ніж треба для алерта: до +30% від звичайної ціни. +60% сповільнило б алерти на третину
+export const SEE = 30;
 export const FEED = 18; // дешевші цінні моделі не показуємо й не питаємо, хіба людина сама поставила нижчу межу
 // пауза між запитами смуги, мс. На 1200 повторна спроба сайту Satellite (через 700 мс) завжди потрапляє у вільне вікно
 export const GAP = { m: 1200, a: 600 };
 // як часто хочемо бачити групу, с: s — S і S+, k — цінні на чорному, a — A, дешевші за свою ціну, f — цінні моделі, дешевші за межу людини (лише для стрічки), o — монохроми, c — біля флору колекції
-export const PER = { s: 40, k: 100, a: 120, f: 330, o: 270 }, CPER = i => i < 20 ? 120 : i < 60 ? 360 : 900;
+export const PER = { s: 40, k: 100, a: 170, f: 330, o: 100 }, CPER = i => i < 20 ? 120 : i < 60 ? 360 : 900;
 const has = (a, p) => { let i = 0, j = a.length; while (i < j) { const h = i + j >> 1; a[h] <= p + 1e-9 ? i = h + 1 : j = h; } return i; };
 
 // ---- що треба бачити ----
 // чорна ціна моделі: з її продажів або оцінка (та сама, що в rate у live.mjs)
 export const blackOf = (z, c, on) => { const mine = (on ? z?.o : z?.b) || 0, cb = (on ? c?.o : c?.b) || 0; return mine || Math.max(z?.v || 0, cb * Math.sqrt(Math.max(1, (z?.v || 0) / (c?.base || 1e9)))); };
 export function wants(K, s) {
-  const lo = s.lo || 0, feed = Math.min(FEED, lo || FEED), up = (s.ov >= 999 ? 1.5 : 1 + Math.max(s.ov, 10) / 100) * 1.02, W = { s: [], a: [], f: [], k: [], o: [] };
+  const lo = s.lo || 0, feed = Math.min(FEED, lo || FEED), up = (s.ov >= 999 ? 1.5 : 1 + Math.max(s.ov, SEE) / 100) * 1.02, W = { s: [], a: [], f: [], k: [], o: [] };
   for (const z of K.m.values()) {
     const c = nk(z.c), m = nk(z.m), x = { c, C: z.c, m, M: z.m }, top = z.v * up; let see = 0;
     if (z.t > 1 && top >= feed) { see = top; (top >= lo ? W.s : W.f).push({ ...x, need: top }); } else if (z.t === 1 && z.v * .92 >= feed) { see = z.v * .92; (see >= lo ? W.a : W.f).push({ ...x, need: see }); }
     const col = K.c.get(c), b = Math.max(blackOf(z, col, false), blackOf(z, col, true)) * up; if (b >= Math.max(feed, lo * .9) && b > see) W.k.push({ ...x, need: b });
   }
-  const mo = (1 + (s.mo || 0) / 100) * 1.03; for (const [c, m, b] of K.mono) { const f = Math.min(K.f.get(nk(c) + '|' + nk(m)) || 0, s.mb === 'c' ? K.c.get(nk(c))?.floor || 0 : Infinity), need = f * mo; if (f > 0 && need >= Math.max(feed, lo * .95)) W.o.push({ c: nk(c), C: c, m: nk(m), M: m, need, b }); }
+  const mo = Math.max(1 + (s.mo || 0) / 100, s.mb === 'c' ? 1 : WIDE) * 1.03, ml = s.ml || 0; for (const [c, m, b] of K.mono) { const f = Math.min(K.f.get(nk(c) + '|' + nk(m)) || 0, s.mb === 'c' ? K.c.get(nk(c))?.floor || 0 : Infinity), need = f * mo; if (s.m && f > 0 && need >= Math.max(FEED, ml)) W.o.push({ c: nk(c), C: c, m: nk(m), M: m, need, b }); }
   return W;
 }
 

@@ -69,6 +69,7 @@ h2{margin:26px 0 6px;font-size:18px;line-height:1.2;letter-spacing:-.02em}
 .wrap .del .pic{width:28px;border-radius:50%}
 .wrap .del svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;opacity:.6}
 .seg{display:flex;gap:4px;margin:14px 0 6px;padding:4px;border-radius:14px;background:var(--card)}
+.seg.fit button{flex:1 1 auto;padding:0 4px}
 .seg button{flex:1;min-width:0;height:38px;border-radius:11px;color:var(--mut);text-align:center;white-space:nowrap}
 .pic{position:relative;flex:none;display:block;aspect-ratio:1;border-radius:16px;background:radial-gradient(circle at 50% 44%,var(--c1),var(--c2));box-shadow:inset 0 0 0 1px rgba(128,128,128,.14);overflow:hidden}
 .pic img{position:absolute;inset:9%;width:82%;height:82%;object-fit:contain}
@@ -80,6 +81,7 @@ h2{margin:26px 0 6px;font-size:18px;line-height:1.2;letter-spacing:-.02em}
 .row b,.row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row b{font-weight:500;line-height:1.3}
 .row b .tr{margin-left:6px}
+.tr.mo{background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--mut);font-weight:400}
 .row small{font-size:14px;line-height:1.35;color:var(--mut)}
 .row .r{text-align:right}
 .row .price{display:block;font-size:19px;line-height:1.3;white-space:nowrap}
@@ -150,6 +152,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:5px solid var(
 .ab label{position:relative}
 .ab span{position:absolute;left:15px;top:12px;color:var(--mut);pointer-events:none}
 .ab input{padding-left:46px}
+.ab .wide{grid-column:1/-1}
+.ab .wide input{padding-left:122px}
 .act{position:sticky;bottom:calc(64px + var(--sab));z-index:3;margin:4px calc(var(--g)*-1) 0;padding:12px var(--g) 10px;background:linear-gradient(transparent,var(--bg) 14px)}
 .act .go{margin:0}
 /* аркуші: фільтр, деталі, вибір */
@@ -205,6 +209,6 @@ nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;st
 <dialog id="det" class="low" aria-label="Подарок"></dialog>
 <dialog id="pick" aria-label="Выбор"></dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="live.js?v=2"></script>
+<script type="module" src="live.js?v=3"></script>
 </body>
 </html>
