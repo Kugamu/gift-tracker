@@ -27,7 +27,7 @@ button,input{font:inherit;color:inherit}
 button{border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;text-align:left}
 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 h1,h2,.n,.un{font-family:Geologica,"Golos Text",system-ui,sans-serif;font-weight:500;letter-spacing:-.03em}
-/* сцена: саме імʼя — і є картинка. Два слова в ньому різняться тоном, тож сенс видно одразу */
+/* сцена — картка NFT-юзернейма, як на Fragment: темний сланець і плашка справжнього кольору (його задає саме імʼя, tools/ucol.mjs) */
 .stage{position:relative;padding:calc(14px + var(--sat)) var(--g) 20px;border-radius:0 0 30px 30px;background:linear-gradient(var(--c2),transparent 110px),radial-gradient(circle at 78% 60%,var(--c1),var(--c2) 78%);color:#fff;transition:--c1 .45s,--c2 .45s}
 .stage>div{max-width:568px;margin:0 auto}
 .bar{display:flex;align-items:center;gap:6px;min-height:32px}
@@ -38,8 +38,10 @@ h1,h2,.n,.un{font-family:Geologica,"Golos Text",system-ui,sans-serif;font-weight
 #hero{min-height:158px}
 .top{display:block;width:100%;padding-top:20px}
 .un{display:block;font-size:var(--fs,40px);line-height:1.08;letter-spacing:-.045em;white-space:nowrap}
-.un i{font-style:normal;color:var(--w2)}
-.un u{text-decoration:none;opacity:.5}
+.un{color:#fff}
+.un b{display:inline-block;max-width:100%;padding:.2em .46em .26em;border-radius:.42em;background:var(--pc);font-weight:500;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.un.k b{box-shadow:inset 0 0 0 1px rgba(255,255,255,.17)}
+html.light main .un.k b,html.light dialog .un.k b,.nft .un.k b,.stage .un.k b{box-shadow:none}
 .pr{display:flex;align-items:baseline;gap:10px;margin-top:16px}
 .pr .n{font-size:30px;line-height:1.05}
 .pr .n small{margin-left:5px;font-size:16px;letter-spacing:-.01em}
@@ -55,16 +57,14 @@ input::-webkit-search-cancel-button{display:none}
 .chips button{flex:none;height:38px;padding:0 14px;border-radius:19px;background:var(--card);font-size:15px;white-space:nowrap}
 .chips button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
 .chips s{flex:none;width:1px;margin:8px 3px;background:var(--line)}
-.seg{display:flex;gap:4px;margin:8px 0 6px;padding:4px;border-radius:14px;background:var(--card)}
-.seg button{flex:1;min-width:0;height:38px;border-radius:11px;color:var(--mut);text-align:center;white-space:nowrap}
+.seg{display:flex;gap:2px;margin:8px 0 6px;padding:4px;border-radius:14px;background:var(--card)}
+.seg button{flex:1 1 auto;min-width:0;height:38px;padding:0 5px;border-radius:11px;color:var(--mut);font-size:15px;text-align:center;white-space:nowrap}
 .row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:0 11px;align-items:center;width:100%;min-height:66px;padding:9px 0}
 .row+.row{box-shadow:0 -1px 0 var(--line)}
-.row .un{overflow:hidden;font-size:19px;line-height:1.3;letter-spacing:-.025em;text-overflow:ellipsis}
-.row .un i{color:var(--tc)}
-html.light .row .un i,html.light dialog .un i{color:color-mix(in srgb,var(--tc) 52%,#000)}
-.row small{display:block;overflow:hidden;font-size:14px;line-height:1.35;color:var(--mut);text-overflow:ellipsis;white-space:nowrap}
+.row .un{font-size:17px;line-height:1.2;letter-spacing:-.02em}
+.row small{display:block;margin-top:4px;overflow:hidden;font-size:14px;line-height:1.35;color:var(--mut);text-overflow:ellipsis;white-space:nowrap}
 .row .r{text-align:right}
-.row .r .n{display:block;font-size:19px;line-height:1.3;white-space:nowrap}
+.row .r .n{display:block;font-size:19px;line-height:1.45;white-space:nowrap}
 .row .r small.ok{color:var(--up)}
 .none{padding:34px 14px;text-align:center;color:var(--mut);text-wrap:balance}
 .none button{display:block;min-height:44px;margin:6px auto 0;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
@@ -75,16 +75,32 @@ html.light .row .un i,html.light dialog .un i{color:color-mix(in srgb,var(--tc) 
 .go:active,.more:active,.chips button:active{opacity:.75}
 /* перевірка введеного імені */
 .chk{margin:8px 0 4px;padding:14px 15px;border-radius:18px;background:var(--card)}
-.chk .un{overflow:hidden;font-size:23px;line-height:1.25;text-overflow:ellipsis}
-.chk .un i{color:var(--tc)}
-.chk p{margin:4px 0 0;font-size:15px}
+.chk .un{font-size:21px;line-height:1.2}
+.chk p{margin:9px 0 0;font-size:15px}
 .chk button{min-height:40px;margin-top:4px;text-decoration:underline;text-underline-offset:4px}
 dialog{width:100%;max-width:600px;max-height:88vh;max-height:88dvh;margin:auto auto 0;padding:26px var(--g) calc(18px + var(--sab));border:0;border-radius:26px 26px 0 0;background:var(--bg);color:var(--ink);overflow-y:auto}
 dialog[open]{animation:in .22s ease-out}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 @keyframes in{from{transform:translateY(40px);opacity:0}}
-dialog .un i{color:var(--tc)}
-dialog .say{margin:8px 0 0;font-size:16px;line-height:1.4;text-wrap:pretty}
+/* генератор: ніки з чорним фоном як маленькі картки NFT */
+.act{display:flex;gap:8px;margin-top:18px}
+.act button{flex:1;height:50px;border-radius:15px;background:rgba(255,255,255,.13);font-size:16px;font-weight:500;text-align:center}
+.act .m{background:#fff;color:#16222c}
+.act button:active,.nft:active{opacity:.78}
+.st{display:block;margin-top:14px;font-size:16px;line-height:1.35;text-wrap:balance}
+.st.f{color:#86e3ab}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px;margin-top:10px}
+.nft{display:grid;place-items:center;align-content:center;gap:9px;min-width:0;height:98px;padding:0 6px;border-radius:18px;background:linear-gradient(135deg,#2a3f4c,#16222c);color:#fff;text-align:center}
+.nft .un{max-width:100%;font-size:16.5px;letter-spacing:-.02em}
+.nft small{font-size:14px;line-height:1.2;color:#a9b8c2}
+.nft small.f{color:#86e3ab}
+.tip{margin:10px 0 2px;font-size:15px;color:var(--mut);text-wrap:pretty}
+.tip b{color:var(--ink);font-weight:500}
+.steps{margin:14px 0 0;padding-left:22px;font-size:15.5px}
+.steps li{margin-top:8px;padding-left:3px;text-wrap:pretty}
+.steps li::marker{color:var(--mut)}
+.go.s{height:48px;margin-top:8px;background:var(--card);color:var(--ink)}
+dialog .say{margin:12px 0 0;font-size:16px;line-height:1.4;text-wrap:pretty}
 /* лінійка: ціна зараз, межа «брати до» і де продають схожі */
 .rul{position:relative;height:74px;margin:20px 0 4px}
 .rul b,.rul em,.rul span{position:absolute;white-space:nowrap}
@@ -102,6 +118,7 @@ h2{margin:20px 0 4px;font-size:17px;line-height:1.2;letter-spacing:-.02em}
 .like dd{padding-left:12px;font-weight:500;text-align:right}
 #toast{position:fixed;left:50%;bottom:calc(26px + var(--sab));z-index:9;padding:10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:15px;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:359px){.seg button{padding:0 3px;font-size:13.5px}.nft .un{font-size:14.5px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -110,6 +127,6 @@ h2{margin:20px 0 4px;font-size:17px;line-height:1.2;letter-spacing:-.02em}
 <main><div class="find"><input id="q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Слово или готовое имя" aria-label="Поиск"></div><div id="app"></div></main>
 <dialog id="det" aria-label="Юзернейм"></dialog>
 <div id="toast" role="status"></div>
-<script type="module" src="names.js?v=2"></script>
+<script type="module" src="names.js?v=3"></script>
 </body>
 </html>
