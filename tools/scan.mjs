@@ -231,7 +231,7 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
   }
   async function big() { const f = OUT + '/whales.json'; if (!fs.existsSync(f)) try { await git('fetch', '-q', '--depth=1', PUSH_URL, 'deals'); fs.writeFileSync(f, await git('show', 'FETCH_HEAD:whales.json')); } catch (e) {} if (!env.SCAN_NOWHALES) try { await run('node', [new URL('./whales.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), f], { timeout: 120000 }); } catch (e) {} try { whale = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {} }
   const job = async (k, per, f) => { due[k] = E1() + hold(per); try { return await f(); } catch (e) { due[k] = E1() + Math.min(hold(per), MIN); console.log('інструменти:', k, 'не вийшло', e.name === 'Error' && e.cmd ? '(git)' : e.message); } };
-  let k = 0, asked = 0, extra = 0, ended = false; const alive = () => clock() - T0 < RUN && !(until && until({ Q, asked: asked + extra, due }));
+  let k = 0, asked = 0, extra = 0, ended = false; const alive = () => clock() - T0 < RUN && !(until && until({ Q, asked, extra, due }));
   // дорогі місця: окрема повільна смуга, коло за ~3 хвилини, уночі вдвічі довше (spot.mjs)
   const guard = (async () => { while (!ended) { const x = HOT.size ? next(W4, HOT, Q.T, E1(), hold(PER.sp) / MIN, k => wait.get(k) > E1()) : null; if (!x) { await sleep(Math.max(1, hold(2000))); continue; } try { if (!GAP) await sleep(15); else if (kyiv(E1()) < 7) await sleep(GAP * 1.8); ask++; extra++; await order(x, hot); } catch (e) { await sleep(hold(2000)); } } })();
   try { while (alive()) {

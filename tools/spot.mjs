@@ -34,7 +34,9 @@ export function spare(x, i, top, before) { const r = at(x, i, up(top + .01)); re
 export const shown = W => W.l.map(({ id, ...v }) => v);
 
 // ---- бот ----
-export const FROM = 50, ODDS = 10, QUIET = 3 * H, LATE = 8; // у чат — від 50 TON і коли такий ордер спрацьовує хоча б 10 разів зі 100 за добу
+// у чат — лише найкраще: MRKT (там користувач тримає ордери; на Portals перші ордери зникають у десять разів частіше, 24 з 26 за 45 хвилин 30.12), від 50 TON,
+// від 3 TON і 3% чистими, шанс від 10 зі 100 за добу, продають щодня, і не частіше ніж раз на 20 хвилин. Решта — у списку на сторінці
+export const FROM = 50, ODDS = 10, NET = 3, ROI = .03, QUIET = 3 * H, REST = 20 * MIN, LATE = 8;
 const nameOf = e => [e.m || e.c, e.m ? e.c : '', e.b ? BN[e.b] : ''].filter(Boolean), link = c => 'https://t.me/mrkt/app?startapp=market_' + String(c).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
 const mine = (st, e) => Math.max(0, ...(st.o || []).filter(o => nk(o.c) === nk(e.c) && nk(o.m) === nk(e.m) && nk(o.b) === nk(e.b ? BN[e.b] : '') && o.mk === (e.i ? 'portals' : 'mrkt')).map(o => +o.p || 0));
 export function card(e, own = 0) {
@@ -43,9 +45,9 @@ export function card(e, own = 0) {
 }
 export const parseSpot = t => { const m = /^\/?(?:места|место|освободилось|звільнилось)(?:\s+(вкл|выкл|викл|увімк|вимк|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|увімк|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
 export const setSpot = (st, on) => { (st.sf ||= {}).off = on ? 0 : 1; };
-export function spotView(st, now = Date.now()) { const u = st.sf || {}, n = Object.values(u.a || {}).filter(t => now - t < 24 * H).length; return { text: '<b>Освободилось</b>\n' + (u.off ? 'Алерты выключены.' : `Напишу, когда на дорогом месте от ${FROM} TON исчезнет первый ордер и встать первым станет дешевле.`) + (n ? `\nЗа сутки прислал: ${n}` : '') + '\n\nСписок: «Инструменты», вкладка Sniper.', reply_markup: { inline_keyboard: [[{ text: u.off ? 'Включить' : 'Выключить', callback_data: 'r:f:' + (u.off ? 1 : 0) }]] } }; }
+export function spotView(st, now = Date.now()) { const u = st.sf || {}, n = Object.values(u.a || {}).filter(t => now - t < 24 * H).length; return { text: '<b>Освободилось</b>\n' + (u.off ? 'Алерты выключены.' : `Напишу, когда на MRKT на дорогом месте от ${FROM} TON исчезнет первый ордер и встать первым станет дешевле.`) + (n ? `\nЗа сутки прислал: ${n}` : '') + '\n\nВсе места, и Portals тоже: «Инструменты», вкладка Sniper.', reply_markup: { inline_keyboard: [[{ text: u.off ? 'Включить' : 'Выключить', callback_data: 'r:f:' + (u.off ? 1 : 0) }]] } }; }
 // кому надіслати: свіже, ще не зайняте, про це місце давно не писали, і мій ордер там не перший
-export function due(st, L, now) { const u = st.sf || {}, M = now / MIN; return u.off ? [] : L.filter(e => !e.g && e.y >= FROM && e.p >= ODDS && M - e.at <= LATE && now - (u.a?.[[nk(e.c), nk(e.m), e.b, e.i].join('|')] || 0) >= QUIET && mine(st, e) < e.t - 1e-6); }
+export function due(st, L, now) { const u = st.sf || {}, M = now / MIN; return u.off || now - Math.max(0, ...Object.values(u.a || {})) < REST ? [] : L.filter(e => !e.g && !e.i && e.y >= FROM && e.p >= ODDS && e.n >= 1 && e.net >= NET && e.net >= e.x * ROI && M - e.at <= LATE && now - (u.a?.[[nk(e.c), nk(e.m), e.b, e.i].join('|')] || 0) >= QUIET && mine(st, e) < e.t - 1e-6).sort((a, b) => b.net * b.p - a.net * a.p).slice(0, 1); }
 export async function spots(C, { file, send, store, on = () => true, clock = Date.now, pause = 5000, read = f => fs.readFileSync(f, 'utf8'), stat = f => fs.statSync(f).mtimeMs }) {
   const sleep = ms => new Promise(r => setTimeout(r, ms)); let was = 0;
   while (on()) { try { let m = 0; try { m = stat(file); } catch (e) {} if (m && m !== was) { const L = JSON.parse(read(file)); was = m; for (const e of due(C.st, L, clock())) { if (!await send(card(e, mine(C.st, e)))) continue; const u = C.st.sf ||= {}, a = u.a ||= {}; a[[nk(e.c), nk(e.m), e.b, e.i].join('|')] = clock(); for (const k in a) if (clock() - a[k] > 24 * H) delete a[k]; store(); console.log('місце звільнилось: алерт'); } } } catch (e) { console.log('місце звільнилось: помилка', e.message); } await sleep(pause); }

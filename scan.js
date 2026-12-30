@@ -67,7 +67,7 @@ function vSn() {
 
 // перший ордер зник, наступний помітно нижчий: стати першим тепер дешевше. Зайняті знову лишаються в списку блідими
 function vFr() {
-  const L = [...(S.fr || [])].sort((a, b) => !!a.g - !!b.g || b.at - a.at), x = L[0] && !L[0].g ? L[0] : null, t = z => ago(z.at).replace(' назад', ''), nt = '<p class="note">Слежу за 60 самыми дорогими и живыми местами, круг занимает около 3 минут. Бледные уже снова заняты. О лучших от 50 TON бот пишет сам.</p>';
+  const L = [...(S.fr || [])].sort((a, b) => !!a.g - !!b.g || b.at - a.at), x = L[0] && !L[0].g ? L[0] : null, t = z => ago(z.at).replace(' назад', ''), nt = '<p class="note">Слежу за 60 самыми дорогими и живыми местами, круг занимает около 3 минут. Бледные уже снова заняты. О лучших на MRKT от 50 TON бот пишет сам.</p>';
   show(x ? tone(x.c, x.b) : null, x ? hero({ ...x, k: key(x.c, x.m, x.b, x.i, x.x), sb: names(x.m, x.b), fact: `Первый ордер был ${f(x.a)}, теперь ${f(x.t)}<br>${ago(x.at)[0].toUpperCase() + ago(x.at).slice(1)}, шанс ${x.p}%`, body: way(f(x.x), 'ставь на ' + MK[x.i], sg(x.net), f1(x.y), 'продашь') }) : hero({ c: 'Loot Bag', nm: 'Свободных нет', sb: 'Первые ордера стоят на месте' }),
     SK('f') + (L.filter(z => z !== x).map(z => row({ k: key(z.c, z.m, z.b, z.i, z.g ? 0 : z.x), p: pic(z.c, z.m, z.b), t: z.m || z.c, e: { b: 'Black', o: 'Onyx' }[z.b] || '', s: `${MK[z.i]}, был ${f1(z.a)}`, r: z.g ? '<span>занято</span>' : f(z.x), q: z.g ? t(z) : two(`<span class="up">${sg(z.net)}</span>`, t(z)), cls: z.g ? 'dim' : '' })).join('') || (x ? '' : wait('Как только на дорогом месте исчезнет первый ордер, оно появится здесь.'))) + nt + BY);
 }
