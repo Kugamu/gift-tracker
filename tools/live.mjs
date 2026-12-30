@@ -11,7 +11,7 @@ import { topOf } from './orders.mjs';
 // ніч для «Live» коротша, ніж для повідомлень: з 3 до 8 за Києвом. О першій ночі людина ще дивиться стрічку (30.12)
 const night = t => { const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }).format(t) % 24; return h >= 3 && h < 8; };
 import { GAP, PER, WIDE, memo, wants, plan, restore, carry, learn, split, next, floors, pathOf, blackOf } from './queue.mjs';
-import { pack, unpack, keyOf, slugOf, SET, clean, judge, DEAL, LEAST, FEE } from './ev.mjs';
+import { pack, unpack, keyOf, slugOf, SET, clean, judge, plus, DEAL, LEAST, FEE } from './ev.mjs';
 const E = encodeURIComponent, SEC = 1e3, MIN = 6e4, H = 36e5, CAP = 50, LATE = 15 * MIN, BLK = 'Black,Onyx Black';
 // GitHub просить не більше 6 записів на хвилину в одне сховище, тож частіше ніж раз на 10 с не можна
 export const SLOT = 10 * SEC, BACK = 6.5 * MIN, KEEP = 75 * MIN;
@@ -39,20 +39,21 @@ export const setOf = st => clean(st?.lv?.s);
 export function readLive(C, data) { let j; try { j = JSON.parse(data); } catch (e) { return null; } if (!j || j.l !== 1 || !j.s || typeof j.s !== 'object') return null; const u = C.st.lv ||= {}; u.s = clean(j.s); u.id = String(j.n || '').slice(0, 20); return liveView(C.st, true); }
 export const liveData = st => ({ lv: { ...setOf(st), n: st.lv?.id || '' } });
 export const parseLive = t => { const m = /^\/?(?:алерты|алерти|алерт|эфир|ефір|live|alerts)(?:\s+(вкл|выкл|викл|увімк|вимк|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|увімк|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
-export function setLive(st, k) { const s = setOf(st), u = st.lv ||= {}; if (k === 'on' || k === 'off') s.on = k === 'on' ? 1 : 0; else if (['sp', 's', 'x', 'm'].includes(k)) s[k] = s[k] ? 0 : 1; else if (/^lo\d+$/.test(k)) s.lo = +k.slice(2); else return false; u.s = clean(s); return true; }
+export function setLive(st, k) { const s = setOf(st), u = st.lv ||= {}; if (k === 'on' || k === 'off') s.on = k === 'on' ? 1 : 0; else if (['sp', 's', 'pl', 'x', 'm'].includes(k)) s[k] = s[k] ? 0 : 1; else if (/^lo\d+$/.test(k)) s.lo = +k.slice(2); else return false; u.s = clean(s); return true; }
 const f = v => ((Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10) + 0).toLocaleString('ru-RU').replace('-', '−'), f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU'), sg = v => (v > 0 ? '+' : '') + f(v), esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), w = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c, pc = v => Math.round(v * 100);
 export function liveView(st, saved = false) {
   const s = setOf(st), b = (k, t) => ({ text: `${t}: ${s[k] ? 'да' : 'нет'}`, callback_data: 'z:' + k }), day = (st.lv?.d || []).filter(t => Date.now() - t * MIN < 24 * H).length, L = [s.sp && 'S+', s.s && 'S'].filter(Boolean).join(' и ');
-  const say = [L && `${L}: ${s.ov >= 999 ? 'за любую цену' : s.ov ? `не дороже обычной цены больше чем на ${f(s.ov)}%` : 'не дороже обычной цены'}`, s.x && 'Ценная модель дешевле своей цены: присылаю как S+', s.m && `Монохром: от ${f(s.ml)} TON, до +${f(s.mo)}% к флору ${s.mb === 'c' ? 'коллекции' : 'модели'}`, s.cs && 'Обычные лоты дорогих коллекций у флора'].filter(Boolean);
+  const say = [L && `${L}: ${s.pl ? `только в плюс, от +${LEAST} TON после комиссии` : s.ov >= 999 ? 'за любую цену' : s.ov ? `не дороже обычной цены больше чем на ${f(s.ov)}%` : 'не дороже обычной цены'}`, s.x && 'Ценная модель дешевле своей цены: присылаю как S+', s.m && `Монохром: от ${f(s.ml)} TON, до +${f(s.mo)}% к флору ${s.mb === 'c' ? 'коллекции' : 'модели'}`, s.cs && 'Обычные лоты дорогих коллекций у флора'].filter(Boolean);
   return { text: `<b>${saved ? 'Алерты настроены' : 'Алерты MRKT'}</b>\n` + (!s.on ? 'Сейчас выключены.' : !say.length ? 'Всё выключено, присылать нечего.' : `<blockquote>${say.join('\n')}</blockquote>\nЦена: ${s.lo ? `от <b>${f(s.lo)}</b>` : 'от нуля'}${s.hi ? ` до <b>${f(s.hi)}</b>` : ''} TON${s.c.length ? `, ${s.c.length} ${w(s.c.length, 'коллекция', 'коллекции', 'коллекций')}` : ''}${day ? `\nЗа сутки прислал: ${day}` : ''}`) + '\n\nТонкая настройка: кнопка «Live», вкладка «Алерты».',
-    reply_markup: { inline_keyboard: s.on ? [[b('sp', 'S+'), b('s', 'S')], [b('x', 'Дешевле цены'), b('m', 'Монохром')], [20, 50, 100].map(v => ({ text: (s.lo === v ? '• ' : '') + 'от ' + v, callback_data: 'z:lo' + v })), [{ text: 'Выключить', callback_data: 'z:off' }]] : [[{ text: 'Включить', callback_data: 'z:on' }]] } };
+    reply_markup: { inline_keyboard: s.on ? [[b('sp', 'S+'), b('s', 'S')], ...(L ? [[b('pl', 'S и S+ только в плюс')]] : []), [b('x', 'Дешевле цены'), b('m', 'Монохром')], [20, 50, 100].map(v => ({ text: (s.lo === v ? '• ' : '') + 'от ' + v, callback_data: 'z:lo' + v })), [{ text: 'Выключить', callback_data: 'z:off' }]] : [[{ text: 'Включить', callback_data: 'z:on' }]] } };
 }
 
 // ---- про що писати ----
 // саме правило — judge у ev.mjs, спільне зі сторінкою; тут додаємо, що про цей подарунок знаємо
 // монохром, дорожчий за дозволені +mo%, теж беремо на перевірку (far): якщо такі самі купують ще дорожче, це знахідка
 const wide = (x, s) => s.on && s.m && s.mb !== 'c' && x.mono && x.mk === 'mrkt' && x.p >= s.ml && !(s.hi && x.p > s.hi) && !(s.c.length && !s.c.includes(nk(x.c))) && x.f > 0 && x.p <= x.f * WIDE;
-export function pick(K, x, s) { const j = judge(x, s, K.c.get(nk(x.c))), far = !j && wide(x, s), k = j || (far ? 'm' : ''); if (!k) return null; const z = { ...rate(K, x), ...(far ? { far: 1 } : {}) }; return { ...z, k, gain: x.y ? x.y / FEE - x.p : 0, ...(k === 'm' && s.mb === 'c' ? { ref: z.cf, col: 1 } : {}) }; }
+// плюс (s.pl) тут ще не вимагаємо: останні продажі часто дорожчі за нашу «звичайну ціну», тож остаточно вирішує sure()
+export function pick(K, x, s) { const j = judge(x, { ...s, pl: 0 }, K.c.get(nk(x.c))), far = !j && wide(x, s), k = j || (far ? 'm' : ''); if (!k) return null; const z = { ...rate(K, x), ...(far ? { far: 1 } : {}) }; return { ...z, k, gain: x.y ? x.y / FEE - x.p : 0, ...(k === 'm' && s.mb === 'c' ? { ref: z.cf, col: 1 } : {}) }; }
 // перед відправкою дивимось на сам лот, інші лоти цієї моделі, її останні продажі й ордер. gone — лот уже забрали
 export async function facts(x, { gs, post }, now = Date.now(), K = null) {
   const mb = x.mono && K ? K.mono.filter(z => key(z[0], z[1]) === key(x.c, x.m)).map(z => z[2]) : [], isM = b => mb.some(z => nk(z) === nk(b));
@@ -76,14 +77,14 @@ export const extra = (sc, p = 0) => p >= 60 ? sc >= 85 ? .07 : .05 : sc >= 85 ? 
 const plain = F => { const L = F.sold.filter(s => !s[3] && s[1] < 45 * 24 * H).slice(0, 5).map(s => s[0]); return L.length > 2 ? med(L) : 0; };
 function mono(x, z, F, s) {
   const f = !z.col && F.low ? Math.min(z.ref || F.low, F.low) : z.ref, vm = usualMono(F), own = vm ? 0 : plain(F), est = own * (1 + extra(z.sc, own)), v = vm || est, gain = v ? Math.min(v, F.ml || Infinity) / FEE - x.p : 0, base = { ...z, k: 'm', ref: f, vm, est, gain };
-  if (vm && x.p <= vm * DEAL && gain >= LEAST) return { ...base, good: 1 }; return !z.far && f > 0 && x.p <= f * (1 + s.mo / 100) + 1e-9 ? base : null;
+  if (s.pl && z.t > 1 && !plus(gain, x.p)) return null; if (vm && x.p <= vm * DEAL && gain >= LEAST) return { ...base, good: 1 }; return !z.far && f > 0 && x.p <= f * (1 + s.mo / 100) + 1e-9 ? base : null;
 }
 export function sure(x, z, F, s) {
   if (z.k === 'c') return z; if (z.k === 'm') return mono(x, z, F, s); const r = firmly(x, z, F, s); if (!z.mono || !s.m || x.p < s.ml || r?.k === 'x') return r;
   const m = mono(x, s.mb === 'c' ? { ...z, far: 1 } : z, F, s); return m?.good || !r ? m : r; // цінна модель на своєму фоні: якщо як монохром вона вигідна, важливіше це
 }
 function firmly(x, z, F, s) {
-  const v = usual(z, F), sell = Math.min(v, F.next || Infinity), gain = v ? sell / FEE - x.p : 0, firm = z.own || F.sold.length > 1 || x.p <= v * .75, lead = !F.less || x.p <= F.low * 1.03;
+  const v = usual(z, F), sell = Math.min(v, F.next || Infinity), gain = v ? sell / FEE - x.p : 0, firm = z.own || F.sold.length > 1 || x.p <= v * .75, lead = !F.less || x.p <= F.low * 1.03; if (s.pl && !(firm && lead && plus(gain, x.p))) return null;
   if (s.x && z.mt > 0 && firm && lead && x.p <= v * DEAL && gain >= LEAST) return { ...z, k: 'x', v, gain }; if (!(z.t === 3 && s.sp || z.t === 2 && s.s)) return null;
   return s.ov >= 999 || x.p <= v * (1 + s.ov / 100) + 1e-9 ? { ...z, k: 's', v, gain } : null;
 }
@@ -171,6 +172,7 @@ export async function lives(C, { gs, lots, cols, hist, send, store, on = () => t
   const Q = [], told = C.lt ||= new Map(), same = q => key(q.x.c, q.x.m) + (isBlack(q.x.b) ? q.x.b : '') + (q.z.k === 'm' ? '|m' : ''); const take = L => { const now = clock(); for (const e of L) { cnt(e.k); add(R, e, now); if (e.k !== 'l' && e.k !== 'd') continue; const s = setOf(C.st), z = K && pick(K, e, s); if (!z) continue; cnt('a' + z.k); const u = C.st.lv ||= {}, sent = u.a ||= {}, o = sent[e.s]; if (o && now - o[0] < 24 * H && e.p > o[1] * .95) continue; if (!Q.some(q => q.x.s === e.s)) Q.push({ x: { ...e }, z, t: now }); } };
   const tell = async (v, L) => { const id = await send(v); if (!id) return false; const now = clock(), u = C.st.lv ||= {}, a = u.a ||= {}; for (const { x } of L) a[x.s] = [now, x.p]; for (const k in a) if (now - a[k][0] > 24 * H) delete a[k]; u.d = [...(u.d || []).filter(t => now - t * MIN < 24 * H), ...L.map(() => Math.round(now / MIN))].slice(-2000); (C.st.msgs ||= []).push({ id, t: Date.now() }); cnt('sent'); store(); return true; };
   const alerts = async () => { while (on()) { if (!Q.length || !setOf(C.st).on) { if (Q.length) Q.length = 0; await sleep(300); continue; } if (!ready()) { await sleep(1000); continue; } try {
+    if (Q.length > 7 && setOf(C.st).pl) { const s = setOf(C.st), L = Q.splice(0).filter(q => judge(q.x, s, K?.c.get(nk(q.x.c))) || q.z.far && !(q.z.t > 1)); Q.push(...L); if (!Q.length) continue; } // у списку продажів не перевіряємо, тож беремо лише те, що в плюс уже за нашими цінами
     if (Q.length > 7) { const L = Q.splice(0, 20).filter(q => !q.z.far); if (L.length) await tell(many(L), L); await sleep(4000); continue; } // забагато одразу: одним списком
     const q = Q.shift(), F = await facts(q.x, { gs, post: gs.post }, clock(), K); if (F.gone) { cnt('gone'); continue; } if (F.p) q.x.p = F.p; const z = sure(q.x, q.z, F, setOf(C.st)); if (!z) { cnt('weak'); continue; } q.z = z;
     // одну модель часто виставляють пачкою за однією ціною (29.12: 5 лотів TON Core по 46,91 за хвилину). Такі — одним повідомленням, а повтор за пів години за ту саму ціну чи дорожче не пишемо

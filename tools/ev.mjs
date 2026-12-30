@@ -29,14 +29,16 @@ export function pass(e, F) {
 // ---- алерти: одне правило для бота і для сторінки, яка показує, що прийшло б із такими налаштуваннями ----
 // sp, s — лоти S+ і S; x — цінна модель дешевша за свою ціну; m — монохром; cs — звичайні лоти колекцій S і S+ біля флору; lo, hi — ціна; ov — на скільки % лот S може бути дорожчим за звичайну ціну, 999 — будь-який;
 // ml — монохроми від якої ціни; mo — на скільки % монохром дорожчий за флор; mb — флор чого: m моделі, c колекції; c — лише ці колекції
+// pl — S і S+ (і монохроми таких моделей) лише тоді, коли перепродаж дає плюс: 30.12 користувач попросив «тільки плюсові». За добу зі 113 лотів 59 стояли дорожче звичайної ціни; звичайні монохроми це не чіпає
 // Межа 50 TON: від 20 на MRKT за добу виставляють близько 200 таких лотів, від 50 — близько 60 (29.12), а чат має лишатись читабельним
-export const SET = { on: 1, sp: 1, s: 1, x: 1, m: 1, cs: 0, lo: 50, hi: 0, ov: 10, ml: 50, mo: 10, mb: 'm', c: [] };
+export const SET = { on: 1, sp: 1, s: 1, pl: 1, x: 1, m: 1, cs: 0, lo: 50, hi: 0, ov: 10, ml: 50, mo: 10, mb: 'm', c: [] };
 const lim = (v, a, b, d) => { const n = Math.round(+v * 100) / 100; return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
-export function clean(s) { const o = { ...SET, ...s }; return { ...Object.fromEntries(['on', 'sp', 's', 'x', 'm', 'cs'].map(k => [k, o[k] ? 1 : 0])), lo: lim(o.lo, 0, 1e5, SET.lo), hi: lim(o.hi, 0, 1e6, 0), ov: lim(o.ov, 0, 999, SET.ov), ml: lim(o.ml, 0, 1e5, SET.ml), mo: lim(o.mo, 0, 100, SET.mo), mb: o.mb === 'c' ? 'c' : 'm', c: [...new Set((Array.isArray(o.c) ? o.c : []).map(nk).filter(Boolean))].slice(0, 150) }; }
+export function clean(s) { const o = { ...SET, ...s }; return { ...Object.fromEntries(['on', 'sp', 's', 'pl', 'x', 'm', 'cs'].map(k => [k, o[k] ? 1 : 0])), lo: lim(o.lo, 0, 1e5, SET.lo), hi: lim(o.hi, 0, 1e6, 0), ov: lim(o.ov, 0, 999, SET.ov), ml: lim(o.ml, 0, 1e5, SET.ml), mo: lim(o.mo, 0, 100, SET.mo), mb: o.mb === 'c' ? 'c' : 'm', c: [...new Set((Array.isArray(o.c) ? o.c : []).map(nk).filter(Boolean))].slice(0, 150) }; }
 // x — цінна модель хоча б на 10% дешевша за свою ціну і з плюсом від 2 TON: користувач просив надсилати такі як S+. FEE: покупець на MRKT платить на 2% більше, ніж вписав продавець. col — {t тир, floor флор} колекції
-export const DEAL = .9, LEAST = 2, FEE = 1.02, gainOf = e => e.y > 0 ? e.y / FEE - e.p : 0;
+// plus — чистий прибуток, заради якого варто писати: від 2 TON і від 5% ціни. Менше — це похибка самої «звичайної ціни»
+export const DEAL = .9, LEAST = 2, EDGE = .05, FEE = 1.02, gainOf = e => e.y > 0 ? e.y / FEE - e.p : 0, plus = (gain, p) => gain >= LEAST && gain >= p * EDGE - 1e-9;
 export function judge(e, s, col) {
-  if (!s.on || e.mk !== 'mrkt' || !(e.p > 0) || s.hi && e.p > s.hi || s.c.length && !s.c.includes(nk(e.c))) return ''; const up = 1e-9, big = e.p >= s.lo;
-  if (big && s.x && e.val && e.p <= e.y * DEAL && gainOf(e) >= LEAST) return 'x'; if (big && (e.t4 === 3 && s.sp || e.t4 === 2 && s.s) && (s.ov >= 999 || e.p <= e.y * (1 + s.ov / 100) + up)) return 's';
-  const f = s.mb === 'c' ? col?.floor : e.f; if (s.m && e.mono && f > 0 && e.p >= s.ml && e.p <= f * (1 + s.mo / 100) + up) return 'm'; return big && s.cs && col?.t >= 2 && col.floor > 0 && e.p <= col.floor * 1.03 + up ? 'c' : '';
+  if (!s.on || e.mk !== 'mrkt' || !(e.p > 0) || s.hi && e.p > s.hi || s.c.length && !s.c.includes(nk(e.c))) return ''; const up = 1e-9, big = e.p >= s.lo, ok = !s.pl || !(e.t4 > 1) || e.val && plus(gainOf(e), e.p);
+  if (big && s.x && e.val && e.p <= e.y * DEAL && gainOf(e) >= LEAST) return 'x'; if (big && ok && (e.t4 === 3 && s.sp || e.t4 === 2 && s.s) && (s.ov >= 999 || e.p <= e.y * (1 + s.ov / 100) + up)) return 's';
+  const f = s.mb === 'c' ? col?.floor : e.f; if (ok && s.m && e.mono && f > 0 && e.p >= s.ml && e.p <= f * (1 + s.mo / 100) + up) return 'm'; return big && s.cs && col?.t >= 2 && col.floor > 0 && e.p <= col.floor * 1.03 + up ? 'c' : '';
 }
