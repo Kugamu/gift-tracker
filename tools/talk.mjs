@@ -12,6 +12,8 @@ import { warm } from './entry.mjs';
 import { plans } from './orders.mjs';
 import { satellite } from './sat.mjs';
 import { launch, apply } from './launch.mjs';
+import { radar } from './radar.mjs';
+import { spots } from './spot.mjs';
 import { upgrades, KB } from './upg.mjs';
 import { markets } from './mkt.mjs';
 import { pumps } from './pump.mjs';
@@ -61,8 +63,10 @@ for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
 console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, send, edit, del, store, on: () => alive, busy: () => busy > 0 });
 // мої продажі — щохвилини зі стрічки каналів, незалежно від розмови
 (async () => { const seen = {}; while (alive) { try { const k = await feed(C.st, seen); if (k.size) { const L = await watch(C.st, Date.now(), undefined, undefined, k); for (const t of L) if (!await send({ text: t })) (C.st.out ||= []).push(t); if (L.length) { free(C.st); console.log('продаж зі стрічки:', L.length); store(); } } } catch (e) { console.log('стрічка: помилка', e.message); } await sleep(FEED); } })();
-// новинка: перший день торгів, раз на хвилину (launch.mjs)
-if (GS_KEY) launch(C, { gs: C.gs, send, edit, del, store, on: () => alive }).catch(e => console.log('новинка: зупинилась', e.message));
+// нові подарунки й відкриті покращення (radar.mjs); перший день торгів знайденої новинки веде launch.mjs
+radar(C, { send, store, on: () => alive, launch: () => launch(C, { gs: C.gs, send, edit, del, store, on: () => alive }) }).catch(e => console.log('радар: зупинився', e.message));
+// на дорогому місці зник перший ордер: дивиться збирач (scan.mjs), сюди передає файлом (spot.mjs)
+if (GS_KEY) spots(C, { file: 's/spot.json', send, store, on: () => alive }).catch(e => console.log('місце звільнилось: зупинилось', e.message));
 // новий Creamy Bowl: легендарні крафти й топ-10 моделей на чорному, кожен окремим повідомленням (upg.mjs)
 if (GS_KEY) upgrades(C, { gs: C.gs, send, del, store, on: () => alive }).catch(e => console.log('улучшення: зупинилось', e.message));
 // ринок вибраних колекцій: одне повідомлення на колекцію, оновлюється само (mkt.mjs)

@@ -20,6 +20,8 @@ import { parsePump, pumpView, setPump } from './pump.mjs';
 import { parseArb, arbView, setArb } from './arb.mjs';
 import { parseRoom, roomView, join, hello, toggleRoom } from './room.mjs';
 import { parseLive, liveView, setLive, readLive } from './live.mjs';
+import { parseRadar, radarView, setRadar } from './radar.mjs';
+import { parseSpot, spotView, setSpot } from './spot.mjs';
 import { load, listView as lotsView, lotView, lotsMsg, lotOf, parseLots, keyOf as lotKey, quiet as quietLots } from './lots.mjs';
 import { parseMine, parseBal, checkMine, mineText, sure } from './mine.mjs';
 
@@ -61,7 +63,7 @@ export function giftMsg(g, p, now) {
 }
 
 const HINT = 'Не понял. Нажми кнопку внизу, напиши название коллекции или пришли ссылку на подарок.';
-const HELLO = '<b>Что умею</b>\n«Live»: новые лоты, продажи и Lucky Buy прямо сейчас, тиры моделей и коллекций, алерты про S и S+\n«Инструменты»: Smart Bid, Order Sniper, Dump Detector, Whale Tracker, Floor Scanner и Arbitrage Finder на одном экране\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: запиши, что стоит на маркете: модель, фон и цену, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Лоты»: новые лоты с моделью и фоном, нажми на лот и увидишь оценку\n«Перенос»: лоты Creamy Bowl на Black, которые можно купить на одном маркете и слить в ордер дороже на другом, напишу сам\n«Лента»: лоты, покупки, ордера и объём по Creamy Bowl на Black в твоей группе или канале\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: пришлю каждый новый легендарный крафт Creamy Bowl и топ-10 моделей на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
+const HELLO = '<b>Что умею</b>\n«Live»: новые лоты, продажи и Lucky Buy прямо сейчас, тиры моделей и коллекций, алерты про S и S+\n«Инструменты»: Smart Bid, Order Sniper, Dump Detector, Whale Tracker, Floor Scanner и Arbitrage Finder на одном экране\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: запиши, что стоит на маркете: модель, фон и цену, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Лоты»: новые лоты с моделью и фоном, нажми на лот и увидишь оценку\n«Перенос»: лоты Creamy Bowl на Black, которые можно купить на одном маркете и слить в ордер дороже на другом, напишу сам\n«Лента»: лоты, покупки, ордера и объём по Creamy Bowl на Black в твоей группе или канале\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Новинки»: пишу, когда откроют улучшения новой коллекции и куда тогда ставить ордер\n«Места»: пишу, когда на дорогом месте исчез первый ордер\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: пришлю каждый новый легендарный крафт Creamy Bowl и топ-10 моделей на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
 // «подобрать ордер», «ордера 150», «бюджет 150»: 0 — спитати бюджет, null — не наша команда
 export function parseBudget(t) { const m = /^\/?(?:подобрать(?:\s+ордера?)?|підібрати(?:\s+ордер)?|бюджет|pick)(?:\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(t) || /^\/?(?:ордера|ордери|вход|вхід)\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?)(?:\s*(?:ton|тон))?$/i.exec(t); return m ? parseFloat((m[1] || '0').replace(',', '.')) : /^\/?(?:вход|вхід|vhod|entry)$/i.test(t) ? 0 : null; }
 // один прохід. C = { DIR, token, chat, GS_KEY, st, dirty }; msgs — нові повідомлення; tick — чергова перевірка ордерів і продажів, full — ще й флорів та денних порад
@@ -98,6 +100,8 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
     }
     if (a === 'a') { if (!setArb(st, k)) return done('Обнови список'); save(); done(k === 'off' ? 'Выключил' : 'Готово'); return edit(arbView(st, C.ab)); }
     if (a === 'h') { if (!toggleRoom(st, k)) return done('Лента уже отключена'); C.rw = 1; save(); done(k === 'x' ? 'Отключил' : 'Готово'); return edit(roomView(st, await me())); }
+    if (a === 'r') { // r:n — новинки, r:f — місце звільнилось. Під алертом кнопка лише вимикає, сам алерт лишається
+      const on = b === '1', V = k === 'n' ? radarView : k === 'f' ? spotView : null; if (!V) return done(); (k === 'n' ? setRadar : setSpot)(st, on); save(); done(on ? 'Включил' : 'Выключил'); return /^(Новинки|Освободилось)(\n|$)/.test(c.message.text || '') ? edit(V(st)) : show(V(st)); }
     if (a === 'z') { if (!setLive(st, k)) return done('Обнови список'); save(); done(k === 'off' ? 'Выключил' : 'Готово'); return edit(liveView(st)); }
     if (a === 'w') { done(); return edit(mineView(T, st)); }
     if (a === 'q') { done(); if (!(+k > 0)) { st.bud = Date.now(); save(); return edit(budgetMsg(st.free)); } st.bud = 0; await edit({ text: `Смотрю ордера до ${f2(+k)} TON…` }); return edit(await offers(+k)); }
@@ -121,6 +125,8 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
       const cr = parseCrypto(t); if (cr) { views.push(await cryptoView(cr, DIR)); continue; }
       const pm = parsePump(t); if (pm) { if (pm !== 'l') setPump(st, pm === 'on'); save(); views.push(pumpView(st)); continue; }
       const ar = parseArb(t); if (ar) { if (ar !== 'l') setArb(st, ar); save(); views.push(arbView(st, C.ab)); continue; }
+      const rd = parseRadar(t); if (rd) { if (rd !== 'l') setRadar(st, rd === 'on'); save(); views.push(radarView(st)); continue; }
+      const sf = parseSpot(t); if (sf) { if (sf !== 'l') setSpot(st, sf === 'on'); save(); views.push(spotView(st)); continue; }
       const lv = parseLive(t); if (lv) { if (lv !== 'l') setLive(st, lv); save(); views.push({ ...liveView(st) }); continue; }
       if (parseRoom(t)) { views.push(roomView(st, await me())); continue; }
       const lt = parseLots(t); if (lt) { views.push(await lotsMsg(C, lt.q, C.gs)); continue; }
