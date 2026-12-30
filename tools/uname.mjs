@@ -31,8 +31,8 @@ export const W2 = [-1.02, .13, .02, .71, .66, .31], WN = [2.15, .83, -1.27, .31]
 export const feats = (u, c, G) => c.k === 'two' ? [1, Math.log(c.v), 8 - u.length, odds(G, c.a, u) + odds(G, c.z, u), Math.log(1 + Math.min(hot(G, c.a, u), hot(G, c.z, u))), c.nn] : [1, odds(G, c.a, u), c.z.length, Math.log(1 + hot(G, c.a, u))];
 // частка дорогих серед проданих схожих; одне справжнє слово майже завжди йде від 500 TON, дієслівні форми — слабше
 export const share = (u, c, G) => c.k === 'word' || c.k === 'name' ? c.o ? .6 : 1 : c.k === 'two' ? sig(feats(u, c, G), W2) : sig(feats(u, c, G), WN);
-// слово з цифрами продається не гірше, але крутим його не назвеш: вище за A не ставимо
-export const tier = (c, s) => c.k === 'word' && !c.o ? 'S+' : c.k === 'word' || c.k === 'name' || s >= .75 && c.k !== 'num' ? 'S' : s >= .55 ? 'A' : s >= .35 ? 'B' : 'C';
+// слово з цифрами й дієслівна форма (trudged) продаються не гірше, але крутими їх не назвеш: вище за A і B не ставимо
+export const tier = (c, s) => c.k === 'word' ? c.o ? 'B' : 'S+' : c.k === 'name' || s >= .75 && c.k !== 'num' ? 'S' : s >= .55 ? 'A' : s >= .35 ? 'B' : 'C';
 // за скільки продають схожі: для слів — близькі за частотою, для решти — той самий вид. Мало даних — рахуємо як дешевший вид
 const band = (G, c) => { const Q = G.Q ||= {}, key = c.k === 'word' ? 'w' + c.v : c.k; if (Q[key] !== undefined) return Q[key]; let L = G.K[c.k] || []; if (c.k === 'word') L = L.filter(x => Math.max(x.c.v, c.v) / Math.min(x.c.v, c.v) <= 3.4); if (L.length < 6) L = G.K.two || []; const P = L.map(x => x.p); return Q[key] = P.length < 6 ? null : { lo: Math.round(q(P, .25)), mid: Math.round(q(P, .5)), hi: Math.round(q(P, .75)), n: P.length }; };
 // «Брати до». За історіями власників (180 імен, пів року): куплене дешево перепродають дорожче за 30 TON у крутих (тири S і A) приблизно 1 раз із 5, у решти — 1 з 12, зазвичай через ~5 місяців;

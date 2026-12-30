@@ -1,5 +1,5 @@
 // Сторінка «Юзернеймы»: читає готові дані з гілки names; введене імʼя оцінює сама, тією ж формулою, що й збирач
-import * as U from './tools/uname.mjs?v=1';
+import * as U from './tools/uname.mjs?v=2';
 const $ = i => document.getElementById(i), app = $('app'), tg = window.Telegram && Telegram.WebApp, inTg = !!tg && tg.platform !== 'unknown', APP = /[?&]a=1/.test(location.search);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const f = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU'), buzz = () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} }, min = () => Date.now() / 6e4;
@@ -46,8 +46,8 @@ function list() {
 // шапка — найкраще зараз
 const size = u => Math.max(20, Math.min(44, Math.floor(Math.min(innerWidth - 32, 568) / ((u.length + 1) * .64)))) + 'px';
 let last = ''; function hero() {
-  const A = (D?.L || []).map(O).filter(o => !o.a && (!o.e || o.e > min())), o = A.find(o => cheap(o) && TC[o.t] > 0) || A.find(cheap) || A[0], z = BG[o ? TC[o.t] : 1], st = $('stage').style; st.setProperty('--c1', z[0]); st.setProperty('--c2', z[1]); try { tg.setHeaderColor(z[1]); } catch (e) {}
-  const h = o ? `<button type="button" class="top t${TC[o.t]}" data-a="open" data-k="${o.u}"><span class="un" style="--fs:${size(o.u)}">${name(o.u, o.i)}</span><span class="pr">${tr(o.t)}<span class="n">${f(o.p)}<small>TON</small></span></span><span class="fact">${cheap(o) ? `Похожие уходят за ${f(o.lo)}–${f(o.hi)} TON, но небыстро. Бери до ${f(o.cap)}` : `Дешёвых сейчас нет. Это бери до ${f(o.cap)} TON`}</span></button>` : '<span class="top"><span class="fact">Собираю имена с Fragment</span></span>'; if (h !== last) $('hero').innerHTML = last = h;
+  const A = (D?.L || []).map(O).filter(o => !o.a && (!o.e || o.e > min())), o = A.find(o => cheap(o) && TC[o.t] > 0) || A.filter(o => TC[o.t] > 0).sort((a, b) => a.p / a.cap - b.p / b.cap)[0] || A[0], z = BG[o ? TC[o.t] : 1], st = $('stage').style; st.setProperty('--c1', z[0]); st.setProperty('--c2', z[1]); try { tg.setHeaderColor(z[1]); } catch (e) {}
+  const h = o ? `<button type="button" class="top t${TC[o.t]}" data-a="open" data-k="${o.u}"><span class="un" style="--fs:${size(o.u)}">${name(o.u, o.i)}</span><span class="pr">${tr(o.t)}<span class="n">${f(o.p)}<small>TON</small></span></span><span class="fact">${cheap(o) ? `Похожие уходят за ${f(o.lo)}–${f(o.hi)} TON, но небыстро. Бери до ${f(o.cap)}` : `Ближе всех к хорошей цене. Бери до ${f(o.cap)} TON`}</span></button>` : '<span class="top"><span class="fact">Собираю имена с Fragment</span></span>'; if (h !== last) $('hero').innerHTML = last = h;
 }
 const draw = () => { hero(); list(); };
 
