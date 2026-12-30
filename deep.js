@@ -14,7 +14,7 @@ let D = null, S = LS.get('gifts.scan'), B = null, SUP = null, L = [], bad = fals
 const json = (u, h) => fetch(u, { cache: 'no-store', headers: h || {} }).then(r => r.ok ? r.json() : Promise.reject());
 async function load() {
   if (busy) return; busy = true; $('ago').textContent = 'обновляю…'; const n = Math.floor(Date.now() / 3e5);
-  const [d, s] = await Promise.all([json(RAW + 'scan/deep.json?' + n).catch(() => null), json(RAW + 'scan/scan.json?' + Date.now()).catch(() => null), SUP ? 0 : json('supply.json').then(j => { SUP = Object.fromEntries(Object.entries(j.total || {}).map(([k, v]) => [nk(k), v])); }).catch(() => {})]);
+  const [d, s] = await Promise.all([json(RAW + 'scan/deep.json?' + n).catch(() => json('deep-seed.json')).catch(() => null), json(RAW + 'scan/scan.json?' + Date.now()).catch(() => null), SUP ? 0 : json('supply.json').then(j => { SUP = Object.fromEntries(Object.entries(j.total || {}).map(([k, v]) => [nk(k), v])); }).catch(() => {})]);
   if (s?.cols?.length) { S = s; LS.set('gifts.scan', s); } if (d?.c) D = d; for (const x of S?.cols || []) COL[nk(x[0])] = x; busy = false; bad = !D; stamp(); if (D) { L = all(D, S, SUP || {}); } if (d || bad) draw(); else if (!col) list();
 }
 const stamp = () => { $('ago').textContent = col ? 'другая' : S?.t ? ago(S.t) : ''; $('ago').dataset.a = col ? 'back' : 'load'; };
