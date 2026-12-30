@@ -2,6 +2,7 @@
 // node tools/scan.mjs s — іде поруч із ботом (bot.yml) окремим процесом: якщо впаде, бот цього не помітить. Лише ринкові дані, нічого особистого.
 // Публікує гілку scan: scan.json — усе, що видно одразу; models.json — флори всіх моделей; c/<колекція>.json — продажі й ордери однієї колекції; state.json — памʼять збирача.
 // Ще tiers.json — тири моделей і колекцій (tier.mjs) для живого ефіру, past.json — давніші продажі рідкісних моделей, з яких тири й рахуються: кожну колекцію питаємо раз на добу.
+// deep.json і deepb.json — уся історія колекцій для сторінки «Анализ» (hist.mjs): звичайні фони й Black, теж раз на добу.
 // Флори Telegram і onchain не беремо: у Satellite вони застарілі, на 30% нижчі, хоча справжні продажі там за тією ж ціною (проба 29.12).
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
@@ -16,6 +17,7 @@ import { board, doubt, ordinary, past, sound, usually } from './tier.mjs';
 import { places, next, notice, shown as freed } from './spot.mjs';
 import { snap, rising, calm, wanted, check as proof } from './want.mjs';
 import { dates, recent, launches } from './radar.mjs';
+import { body, row as histRow, add as histAdd, daily, join, start, blend } from './hist.mjs';
 
 const MIN = 6e4, H = 36e5, DAY = 1440, E = encodeURIComponent, MK = ['mrkt', 'portals'], BD = { b: 'Black', o: 'Onyx Black' }, FQ = { '': '', b: '&black=true', o: '&onyxBlack=true' };
 const LOW = 21.5; // у market.json є лише продажі від 20 TON: що торгується дешевше, оцінюємо за найдешевшими продажами по годинах
@@ -168,7 +170,7 @@ export function card(c, I, F, MF, BL, T, Hs, now, NM = {}) {
 }
 
 // ---- робота: одна черга запитів, найпростроченіша справа першою ----
-const PER = { mk: 3 * MIN, fl: 4 * MIN, wh: 5 * MIN, pub: 5 * MIN, mf: 45 * MIN, bl: { b: 60 * MIN, o: 120 * MIN }, fr: 60 * MIN, chk: 10 * MIN, pa: 24 * 60 * MIN, wt: 120 * MIN, nw: 60 * MIN, sp: 3 * MIN };
+const PER = { mk: 3 * MIN, fl: 4 * MIN, wh: 5 * MIN, pub: 5 * MIN, mf: 45 * MIN, bl: { b: 60 * MIN, o: 120 * MIN }, fr: 60 * MIN, chk: 10 * MIN, pa: 24 * 60 * MIN, wt: 120 * MIN, nw: 60 * MIN, sp: 3 * MIN, dp: 24 * 60 * MIN, db: 48 * 60 * MIN };
 const kyiv = now => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hourCycle: 'h23' }).format(new Date(now));
 export async function main(OUT, { env = process.env, clock = Date.now, until = null } = {}) {
   const { GS_KEY, PUSH_URL } = env; if (!GS_KEY || !PUSH_URL) { console.log('інструменти: немає ключів'); return; }
@@ -176,13 +178,16 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
   const git = async (...a) => (await run('git', a, { cwd: W, maxBuffer: 1 << 28, timeout: 120000, encoding: 'buffer' })).stdout; // адреса містить токен, тож тексту помилок git ніде не друкуємо
   fs.mkdirSync(W + '/c', { recursive: true }); if (!fs.existsSync(W + '/.git')) await git('init', '-q');
   // ---- памʼять з минулого разу ----
-  const Q = { T: new Map(), MF: {}, NM: {}, mt: {}, BL: {}, bt: {}, FR: {}, V: new Map(), Hs: {}, WH: {}, WC: {}, DT: [], NB: {} }; let F = null, D = null, I = null, whale = null, seen = '', ask = 0, bad = 0, G = null, PA = {}, WT = null;
+  const Q = { T: new Map(), MF: {}, NM: {}, mt: {}, BL: {}, bt: {}, FR: {}, V: new Map(), Hs: {}, WH: {}, WC: {}, DT: [], NB: {} }; let F = null, D = null, I = null, whale = null, seen = '', ask = 0, bad = 0, G = null, PA = {}, WT = null, DP = null;
   // гілка є, але не читається — не починаємо з порожнього: наступна публікація стерла б історію цін. Через хвилину нас запустять знову
   let has = null; for (let i = 0; i < 4 && has === null; i++) { if (i) await sleep(hold(5000)); try { const h = String(await git('ls-remote', PUSH_URL, 'refs/heads/scan')).trim(); if (h) await git('fetch', '-q', '--depth=1', PUSH_URL, 'scan'); has = !!h; } catch (e) {} }
   if (has === null) { console.log('інструменти: гілка scan не читається'); return; }
   // памʼять одразу кладемо поруч: гілку щоразу замінюємо цілком, і публікація без state.json стерла б її, якщо бот перезапуститься раніше, ніж ми її збережемо
   if (has) try { const s = String(await git('show', 'FETCH_HEAD:state.json')), j = JSON.parse(s); Object.assign(Q, j, { T: new Map(j.T), V: new Map(j.V) }); fs.writeFileSync(W + '/state.json', s); } catch (e) { has = false; }
   for (const f of ['past.json', 'tiers.json']) if (has) try { const s = String(await git('show', 'FETCH_HEAD:' + f)), j = JSON.parse(s); if (f === 'past.json') { PA = j.c || {}; WT = j.w || null; } fs.writeFileSync(W + '/' + f, s); } catch (e) {}
+  // уся історія колекцій: з гілки, а вперше — з початкового набору
+  if (has) try { const a = JSON.parse(await git('show', 'FETCH_HEAD:deep.json')), b = JSON.parse(await git('show', 'FETCH_HEAD:deepb.json')); DP = { c: Object.fromEntries(Object.entries(a.c).map(([k, z]) => [k, { n: z.n, w: z.w, t: z.t, b: b.c[k]?.b || [], tb: b.c[k]?.t }])), g: a.g || [], cb: a.cb || [] }; } catch (e) {}
+  try { DP = blend(start(JSON.parse(fs.readFileSync(new URL('../deep-seed.json', import.meta.url), 'utf8'))), DP); } catch (e) { DP ||= start({}); }
   console.log(has ? `інструменти: памʼять є, ордерів ${Q.T.size} · моделей у колекцій ${Object.keys(Q.MF).length}` : 'інструменти: памʼяті ще немає');
   const raw = satellite(GS_KEY, GAP), one = f => async (...a) => { if (GAP && kyiv(clock()) < 7) await sleep(GAP); ask++; const v = await f(...a); if (v == null) bad++; return v; }, gs = one(raw), post = one((p, b) => raw.post(p, b)); // уночі вдвічі рідше
   const W4 = { p: {}, l: Q.Sp || [] }, hot = satellite(GS_KEY, GAP && GAP * 1.8); let HOT = new Map(); delete Q.Sp;
@@ -204,25 +209,29 @@ export async function main(OUT, { env = process.env, clock = Date.now, until = n
   async function old(c) { const z = Q.MF[c], f = Object.fromEntries([...new Set([...Object.keys(z[0] || {}), ...Object.keys(z[1] || {})])].map(m => [m, min0(z[0]?.[m], z[1]?.[m])])), L = new Map(); for (const [m, r] of G?.c.find(x => nk(x[0]) === c)?.[3] || []) L.set(nk(m), { m, r }); for (const m of Object.keys(f)) if (!L.has(m)) L.set(m, { m: Q.NM[c]?.[m] || m, r: 20 });
     const ask1 = doubt([...L].map(([k, x]) => ({ ...x, f: f[k] || 0, y: sound(Math.abs(fresh().R[c]?.[k]?.[0] || 0), f[k] || 0, usually(Q.Hs.m?.[c]?.[k], f[k])) })), ordinary(f)), now = E1(), r = ask1.length ? await past(post, F.n[c], ask1, { now }) : { R: {} }, was = PA[c]?.m || {}; if (!r) { PA[c] = { m: was, t: now - hold(PER.pa) + 10 * MIN }; return; }
     PA[c] = { t: r.part ? now - hold(PER.pa) / 2 : now, m: Object.fromEntries(Object.entries(r.R).map(([m, a]) => [m, a.length ? a.map(x => [Math.round((now - x[0]) / MIN), x[1]]) : was[m] || []]).filter(x => x[1].length)) }; }
+  // ще одна точка історії колекції: 20 останніх продажів
+  async function deep(c, b) { const z = DP.c[c] ||= { n: F.n[c], w: [], b: [] }, now = E1(), r = histRow(await post('history/' + E(z.n), body(now, b)), now, b), k = b ? 'tb' : 't', per = b ? PER.db : PER.dp; if (!r) { z[k] = now - hold(per) + 20 * MIN; return; } z[k] = now; if (r.length) z[b ? 'b' : 'w'] = histAdd(z[b ? 'b' : 'w'], b ? r.slice(0, 4) : r); }
   async function wish() { const v = await gs('filters-load'); if (!v || typeof v !== 'object') { due.wt = E1() + hold(5 * MIN); return; } WT = Object.fromEntries(Object.entries(v).map(([c, z]) => [c, { noFilter: z?.noFilter || 0, byModel: z?.byModel || {} }])); const f = cheapest(); if (snap(Q.WH, WT, f, E1())) proof(Q.WC, calm(rising(Q.WH, WT, f, E1())), Q.WH, f, E1()); }
   const cheapest = () => Object.fromEntries(Object.entries(Q.MF).map(([c, z]) => [c, Object.fromEntries([...new Set([...Object.keys(z[0] || {}), ...Object.keys(z[1] || {})])].map(m => [m, min0(z[0]?.[m], z[1]?.[m])]))]));
   async function born() { const L = await dates(); if (!L) { due.nw = E1() + hold(5 * MIN); return; } Q.DT = recent(L, E1(), 100).slice(0, 6).map(x => [x.c, x.up, x.au]); }
   // обіг колекції за добу в TON: market.json рахує його погодинно
   const vol = () => { const V = {}, ks = Object.keys(D.h || {}).sort().slice(-24); for (const h of ks) for (const [i, a] of Object.entries(D.h[h])) { const c = nk(D.cols[i]); V[c] = (V[c] || 0) + a[1] + a[4]; } return V; };
   const tiers = now => { const V = vol(), X = I.X, C = {}; for (const c of Object.keys(F.n)) C[c] = { p: min0(F[''][0]?.[c], F[''][1]?.[c]), d: V[c] || 0, b: X.get(c + '||b')?.y || 0, o: X.get(c + '||o')?.y || 0 }; return board({ n: F.n, N: Q.NM, R: I.R, G, P: PA, W: WT, C, H: Q.Hs.m || {}, now, F: cheapest() }); };
-  const cost = () => .6 + 25 * .015 / (+D?.ton || .75); // вивід і передача 25 зірок, як у bought.mjs
+  const gram = () => (Array.isArray(D?.ton) ? +D.ton.at(-1)?.[1] : +D?.ton) || 0; // у market.json це список [година, курс]
+  const cost = () => .6 + 25 * .015 / (gram() || .75); // вивід і передача 25 зірок, як у bought.mjs
   const fresh = () => I ||= scopes(D, F, Q.MF, Q.BL);
   const turn = () => { // що з рідкого вже час оновити
-    const L = []; for (const c of Object.keys(F.n)) { if (late(Q.mt[c], PER.mf)) L.push([(E1() - (Q.mt[c] || 0)) / PER.mf, () => models(c)]); for (const b of ['b', 'o']) if (min0(F[b][0]?.[c], F[b][1]?.[c]) >= LOW && late(Q.bt[c]?.[b], PER.bl[b])) L.push([(E1() - (Q.bt[c]?.[b] || 0)) / PER.bl[b], () => dark(c, b)]); const v = F[''][0]?.[c]; if (v && v < 25 && late(Q.FR[c]?.[2], PER.fr)) L.push([(E1() - (Q.FR[c]?.[2] || 0)) / PER.fr, () => free(c)]); if (G && Q.MF[c] && late(PA[c]?.t, PER.pa)) L.push([(E1() - (PA[c]?.t || 0)) / PER.pa, () => old(c)]); }
+    const L = []; for (const c of Object.keys(F.n)) { if (late(Q.mt[c], PER.mf)) L.push([(E1() - (Q.mt[c] || 0)) / PER.mf, () => models(c)]); for (const b of ['b', 'o']) if (min0(F[b][0]?.[c], F[b][1]?.[c]) >= LOW && late(Q.bt[c]?.[b], PER.bl[b])) L.push([(E1() - (Q.bt[c]?.[b] || 0)) / PER.bl[b], () => dark(c, b)]); const v = F[''][0]?.[c]; if (v && v < 25 && late(Q.FR[c]?.[2], PER.fr)) L.push([(E1() - (Q.FR[c]?.[2] || 0)) / PER.fr, () => free(c)]); if (G && Q.MF[c] && late(PA[c]?.t, PER.pa)) L.push([(E1() - (PA[c]?.t || 0)) / PER.pa, () => old(c)]); if (late(DP.c[c]?.t, PER.dp)) L.push([1 + (E1() - (DP.c[c]?.t || 0)) / PER.dp / 1e6, () => deep(c, '')]); if (min0(F.b[0]?.[c], F.b[1]?.[c]) && late(DP.c[c]?.tb, PER.db)) L.push([1 + (E1() - (DP.c[c]?.tb || 0)) / PER.dp / 1e6, () => deep(c, 'b')]); } /* історія нікуди не поспішає: нехай спершу йдуть флори */
     return L.sort((a, b) => b[0] - a[0])[0]?.[1]; };
   let R = [], shown = new Set(); const suspect = () => R.find(r => r.w === 'l' && r.net > -.2 && r.p <= 1500 && !(E1() / MIN - (Q.V.get(vk(r))?.t || 0) < hold(PER.chk) / MIN));
   // ---- публікація ----
   const was = new Map(), put = (f, v) => { const s = JSON.stringify(v); if (was.get(f) === s) return 0; was.set(f, s); fs.writeFileSync(W + '/' + f, s); return 1; }, state = () => put('state.json', { ...Q, Sp: W4.l, T: [...Q.T].filter(([, z]) => E1() / MIN - z[0] < DAY), V: [...Q.V].filter(([, z]) => E1() / MIN - z.t < 60) });
   async function publish() {
     const now = E1(); I = null; fresh(); R = routes(I, Q.T, now, cost()); const ch = {}, names = F.n, cols = Object.keys(names).map(c => { const x = ch[c] = change(c, F, Q.Hs, I.HL, now), t = ['', 'b', 'o'].flatMap(b => { const z = Q.T.get(c + '||' + b); return z ? [r2(z[1]), r2(z[2])] : [0, 0]; }); return [names[c], ['', 'b', 'o'].flatMap(b => [0, 1].map(i => r2(F[b][i]?.[c] || 0))), [x.d1, x.d6, x.d24, x.d7], I.HL[c]?.n || 0, line(I.HL[c]?.L || []), t]; }).filter(x => x[1].some(Boolean)).sort((a, b) => min0(...b[1]) - min0(...a[1]));
-    const du = dumps(I, F, Q.Hs, now), ar = market2(R, Q.V, now), sn = sniper(I.X, Q.T, now), wh = whales(whale, now); HOT = places(I.X, new Set(Q.DT.filter(x => !x[2] && now - x[1] < 45 * DAY * MIN).map(x => nk(x[0])))); const ff = cheapest(), up = WT ? calm(rising(Q.WH, WT, ff, now)).slice(0, 60) : [], wt = { from: Q.WH.t?.[0] || 0, up: up.map(({ g, ch, ...x }) => ({ ...x, ch: pc(ch) })), top: WT ? wanted(WT, ff).slice(0, 40) : [], n: Q.WC.n || [0, 0, 0, 0] }, nw = launches(Q, D, I, F, now); shown = new Set([...sn, ...ar.o, ...ar.l.filter(r => r.net > -.01 * r.p)].map(r => keyOf(r.c, r.m, r.b))); let n = put('scan.json', { t: now, ton: +D.ton || 0, cost: r2(cost()), cols, sn, du, ar, wh, fr: freed(W4), wt, nw });
+    const du = dumps(I, F, Q.Hs, now), ar = market2(R, Q.V, now), sn = sniper(I.X, Q.T, now), wh = whales(whale, now); HOT = places(I.X, new Set(Q.DT.filter(x => !x[2] && now - x[1] < 45 * DAY * MIN).map(x => nk(x[0])))); const ff = cheapest(), up = WT ? calm(rising(Q.WH, WT, ff, now)).slice(0, 60) : [], wt = { from: Q.WH.t?.[0] || 0, up: up.map(({ g, ch, ...x }) => ({ ...x, ch: pc(ch) })), top: WT ? wanted(WT, ff).slice(0, 40) : [], n: Q.WC.n || [0, 0, 0, 0] }, nw = launches(Q, D, I, F, now); shown = new Set([...sn, ...ar.o, ...ar.l.filter(r => r.net > -.01 * r.p)].map(r => keyOf(r.c, r.m, r.b))); let n = put('scan.json', { t: now, ton: gram(), cost: r2(cost()), cols, sn, du, ar, wh, fr: freed(W4), wt, nw });
     const idx = Object.fromEntries(cols.map((x, i) => [nk(x[0]), i])), all = []; for (const [c, z] of Object.entries(Q.MF)) { if (idx[c] === undefined) continue; for (const m of new Set([...Object.keys(z[0]), ...Object.keys(z[1])])) { const p = min0(z[0][m], z[1][m]), a = agoM(Q.Hs, c, m, now), u = I.R[c]?.[m]?.[0] || 0; if (p) all.push([idx[c], Q.NM[c]?.[m] || m, p, z[0][m] === p ? 0 : 1, a ? pc(p / a - 1) : null, u > 0 && p >= LOW ? r2(u) : 0]); } }
     if (all.length) n += put('models.json', { t: now, c: cols.map(x => x[0]), m: all }); for (const c of Object.keys(names)) if (idx[c] !== undefined) n += put(`c/${c}.json`, card(c, I, F, Q.MF, Q.BL, Q.T, Q.Hs, now, Q.NM));
+    { const d = Math.floor(now / 864e5), S = I.S.get('creamybowl||b'), gr = Math.round(gram() * 1e4) / 1e4; if (S) DP.cb = join(DP.cb, daily(S)); if (gr) DP.g = [...DP.g.filter(x => x[0] !== d), [d, gr]]; const E2 = Object.entries(DP.c); n += put('deep.json', { c: Object.fromEntries(E2.map(([k, z]) => [k, { n: z.n, w: z.w, t: z.t || 0 }])), g: DP.g, cb: DP.cb }); n += put('deepb.json', { c: Object.fromEntries(E2.filter(([, z]) => z.b.length).map(([k, z]) => [k, { b: z.b, t: z.tb || 0 }])) }); }
     n += state(); n += put('past.json', { c: PA, w: WT }); // тири — коли давні продажі зібрані майже для всіх: до того рідкісні виглядали б дорожчими, ніж є
     if (G && WT && Object.keys(names).filter(c => PA[c]?.t).length >= Object.keys(names).length * .9) n += put('tiers.json', tiers(now));
     // один коміт без історії; попередній лежить поруч, тож git надсилає лише те, що змінилось

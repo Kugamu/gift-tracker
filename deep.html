@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Анализ коллекций</title>
+<link rel="icon" href="icon-192.png?v=22">
+<!-- Глибокий аналіз колекції: уся історія ціни, капіталізація, прогноз і одна відповідь. Дані збирає tools/scan.mjs (deep.json у гілці scan), рахує tools/deep.mjs. Ключів і особистого тут немає -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link rel="preconnect" href="https://api.changes.tg">
+<link rel="preconnect" href="https://nft.fragment.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500&family=Golos+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+@property --c1{syntax:'<color>';inherits:true;initial-value:#2a2d33}
+@property --c2{syntax:'<color>';inherits:true;initial-value:#191b1f}
+:root{--bg:#131417;--card:#1c1e22;--line:#2a2d32;--ink:#f4f4f2;--mut:#92959d;--up:#63d391;--mid:#f2c14e;--bad:#ff8272;--c1:#2a2d33;--c2:#191b1f;--g:16px;--sab:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));--sat:max(env(safe-area-inset-top,0px),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));color-scheme:dark}
+html.light{--bg:#fff;--card:#f3f4f5;--line:#e3e5e8;--ink:#131417;--mut:#6a6d75;--up:#117a43;--mid:#8a5a00;--bad:#c8321f;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:16px/1.4 "Golos Text",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;text-align:left}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+h1,h2,h3,.n{font-family:Geologica,"Golos Text",system-ui,sans-serif;font-weight:500;letter-spacing:-.03em}
+.stage{position:relative;padding:calc(14px + var(--sat)) var(--g) 0;border-radius:0 0 30px 30px;background:linear-gradient(var(--c2),transparent 120px),radial-gradient(circle at 74% 78%,var(--c1),var(--c2) 74%);color:#fff;overflow:hidden;transition:--c1 .45s,--c2 .45s}
+.stage>div{position:relative;max-width:568px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:6px;min-height:32px}
+.bar h1{flex:1;min-width:0;margin:0;overflow:hidden;font-size:17px;line-height:1.2;letter-spacing:-.02em;text-overflow:ellipsis;white-space:nowrap}
+.bar button{min-height:32px;font-size:14px;opacity:.8}
+.bar #back{width:40px;margin:0 -2px 0 -12px;display:grid;place-items:center;opacity:1}
+.bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* відповідь */
+.ans{min-height:112px;padding-top:16px}
+.ans h2{display:flex;align-items:center;gap:11px;margin:0;font-size:31px;line-height:1.08;letter-spacing:-.045em}
+.ans h2 i{flex:none;width:13px;height:13px;border-radius:50%;background:var(--v)}
+.ans p{margin:8px 0 0;font-size:16px;line-height:1.36;opacity:.9;text-wrap:pretty}
+.v2{--v:#6fe3a0}.v1{--v:#ffcf5c}.v0{--v:#ff8f80}
+main .v2{--v:var(--up)}main .v1{--v:var(--mid)}main .v0{--v:var(--bad)}
+.go1 .ans h2,.go1 .ans p{animation:rise .42s cubic-bezier(.2,.8,.3,1) both}.go1 .ans p{animation-delay:.09s}
+.go1 .ans h2 i{animation:dot .5s cubic-bezier(.2,1.6,.4,1) .12s both}
+@keyframes rise{from{transform:translateY(14px);opacity:0}}
+@keyframes dot{from{transform:scale(0)}}
+.when{display:block;font:500 31px/1.08 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.045em;opacity:.92}
+/* історія: подарунок їде по лінії */
+.ch{position:relative;height:216px;margin:2px calc(var(--g)*-1) 0;touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.ch svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ch .l{fill:none;stroke:#fff;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.ch .fm{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:1 6;stroke-linecap:round}
+.ch .fa{fill:url(#ga)}.ch .fb{fill:url(#gb)}
+.ch .nw{stroke:#fff;stroke-width:1;opacity:.28}
+.ch .pk{fill:#fff;stroke:var(--c2);stroke-width:2}
+.ch text{fill:#fff;font:400 13px "Golos Text",system-ui,sans-serif}
+.ch text.b{font-weight:500}
+.ch .dim{opacity:.72}
+.gift{position:absolute;left:0;top:0;width:58px;height:58px;margin:-29px 0 0 -29px;pointer-events:none;filter:drop-shadow(0 7px 9px rgba(0,0,0,.34));will-change:transform}
+.gift img{display:block;width:100%;height:100%;object-fit:contain}
+.gift.on{transition:none}
+.pin{position:absolute;top:0;z-index:2;padding:6px 11px;border-radius:12px;background:#fff;color:#131417;font-size:13.5px;line-height:1.25;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .14s}
+.pin b{display:block;font:500 16px/1.2 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.02em}
+.pin.on{opacity:1}
+main{max-width:600px;margin:0 auto;padding:0 var(--g) calc(36px + var(--sab))}
+.sel{display:flex;gap:6px;margin:12px calc(var(--g)*-1) 0;padding:3px var(--g);overflow-x:auto;scrollbar-width:none}
+.sel::-webkit-scrollbar{display:none}
+.sel button{flex:none;height:38px;padding:0 13px;border-radius:19px;background:var(--card);font-size:15px;white-space:nowrap}
+.sel button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
+.sel s{flex:none;width:1px;margin:8px 3px;background:var(--line)}
+.sel button:active,.go:active{opacity:.75}
+h3{margin:28px 0 0;font-size:19px;line-height:1.2}
+/* десять схожих випадків */
+.ten{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:14px 0 0}
+.ten i{height:34px;border-radius:9px;background:var(--line)}
+.ten i.y{background:var(--v)}
+.on .ten i{animation:pop .36s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(var(--i)*38ms)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.say{margin:11px 0 0;font-size:16px;text-wrap:pretty}
+.say b{font-weight:500}
+/* куди може прийти ціна */
+.way{position:relative;height:78px;margin:20px 0 0}
+.way u{position:absolute;left:0;right:0;top:35px;height:10px;border-radius:5px;background:var(--line)}
+.way u i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--mut);opacity:.55}
+.way u b{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 3px var(--bg)}
+.on .way u i{animation:wide .6s cubic-bezier(.2,.8,.3,1) both .15s;transform-origin:var(--o) 50%}
+@keyframes wide{from{transform:scaleX(0)}}
+.way em,.way span{position:absolute;white-space:nowrap}
+.way em{top:0;font:500 16px/1.3 Geologica,"Golos Text",system-ui,sans-serif;letter-spacing:-.02em}
+.way span{top:53px;font-size:14px;color:var(--mut)}
+dl{display:grid;grid-template-columns:1fr auto;margin:8px 0 0}
+dt,dd{margin:0;padding:11px 0;border-top:1px solid var(--line)}
+dl>:nth-child(-n+2){border-top:0}
+dt{color:var(--mut)}dd{padding-left:14px;text-align:right;font-weight:500}
+dd small{display:block;font-weight:400;font-size:14px;color:var(--mut)}
+.do{margin:12px 0 0;padding:16px;border-radius:20px;background:var(--card)}
+.do p{margin:0;font-size:16.5px;text-wrap:pretty}
+.do p+p{margin-top:7px}
+.go{display:block;width:100%;height:52px;margin-top:14px;border-radius:15px;background:var(--ink);color:var(--bg);font-weight:500;font-size:16.5px;text-align:center}
+.note{margin:18px 0 0;color:var(--mut);font-size:14.5px;text-wrap:pretty}
+.none{padding:34px 14px;text-align:center;color:var(--mut);text-wrap:balance}
+.none button{display:block;min-height:44px;margin:6px auto 0;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+/* список колекцій */
+.lead{padding:14px 0 22px}
+.lead h2{margin:0;font-size:29px;line-height:1.1;letter-spacing:-.045em;text-wrap:balance}
+.lead p{margin:8px 0 0;font-size:15.5px;opacity:.86;text-wrap:pretty}
+.find{position:sticky;top:0;z-index:2;margin:0 calc(var(--g)*-1);padding:14px var(--g) 6px;background:var(--bg)}
+.find input{width:100%;height:48px;padding:0 15px;border:0;border-radius:14px;background:var(--card)}
+input::placeholder{color:var(--mut);opacity:1}
+input::-webkit-search-cancel-button{display:none}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) 62px auto;gap:0 12px;align-items:center;width:100%;min-height:74px;padding:9px 0}
+.row+.row{box-shadow:0 -1px 0 var(--line)}
+.row .pic{position:relative;width:56px;height:56px;border-radius:16px;background:var(--card);overflow:hidden}
+.row .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.row b,.row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row b{font-weight:500}
+.row small{font-size:14px;color:var(--mut)}
+.row small i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--v)}
+.row svg{width:62px;height:28px;overflow:visible;fill:none;stroke:var(--mut);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.row .r{text-align:right}
+.row .r .n{display:block;font-size:18.5px;line-height:1.35;white-space:nowrap}
+/* звірка прогнозу */
+.fc{position:relative;margin:12px 0 0}
+.fc svg{display:block;width:100%;height:auto;overflow:visible}
+.fc .z{fill:var(--mut);opacity:.2}.fc .m{fill:none;stroke:var(--mut);stroke-width:2;stroke-dasharray:1 6;stroke-linecap:round}
+.fc .a{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.fc circle{fill:var(--ink);stroke:var(--bg);stroke-width:2.500}
+.fc text{fill:var(--mut);font:400 12.5px "Golos Text",system-ui,sans-serif}.fc text.b{fill:var(--ink);font-weight:500;font-size:13.500px}
+@media(max-width:359px){.ans h2,.when{font-size:27px}.row{grid-template-columns:50px minmax(0,1fr) auto}.row svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="stage" id="stage"><div><div class="bar"><button type="button" id="back" data-a="back" aria-label="Назад" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ttl">Анализ</h1><button type="button" id="ago" data-a="load"></button></div><div id="hero"></div></div></header>
+<main id="app"></main>
+<script type="module" src="deep.js?v=1"></script>
+</body>
+</html>
