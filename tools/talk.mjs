@@ -23,6 +23,7 @@ import { lives, liveData } from './live.mjs';
 import { GAP } from './queue.mjs';
 import { sift } from './guard.mjs';
 import { caps } from './cap.mjs';
+import { regain, lost } from './bal.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
@@ -62,6 +63,12 @@ const edit = async (id, v) => { const r = await tgSend(BOT_TOKEN, 'editMessageTe
 
 const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {}); if (wh.ok && wh.json.result?.url) { console.log('у бота є вебхук — не читаю'); process.exit(0); }
 for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
+// баланс, записаний без різниці: попередній беремо з власних давніх станів у гілці bot (розшифровуємо тут же, у журнал — нічого)
+if (lost(C.st)) try {
+  const R = /github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/.exec(PUSH_URL)?.[1], K = /x-access-token:([^@]+)@/.exec(PUSH_URL)?.[1], get = (u, h = {}) => fetch(u, { headers: h, signal: AbortSignal.timeout(10000) });
+  const list = async () => { const r = R && await get(`https://api.github.com/repos/${R}/activity?ref=refs/heads/bot&per_page=100&time_period=day`, { Accept: 'application/vnd.github+json', ...(K ? { Authorization: 'Bearer ' + K } : {}) }), out = []; let q = r; for (let i = 0; q?.ok && i < 12; i++) { out.push(...(await q.json()).map(x => ({ sha: x.after, t: Date.parse(x.timestamp) }))); if (out.at(-1)?.t < C.st.base.at - 864e5) break; const n = /<([^>]+)>;\s*rel="next"/.exec(q.headers.get('link') || '')?.[1]; if (!n) break; q = await get(n, { Accept: 'application/vnd.github+json', ...(K ? { Authorization: 'Bearer ' + K } : {}) }); } return out; };
+  const v = await regain(C.st, { list, load: async s => { const r = await get(`https://raw.githubusercontent.com/${R}/${s}/my.enc`); try { return r.ok ? unseal(await r.text(), BOT_TOKEN) : null; } catch (e) { return null; } } }); console.log('різниця балансу:', v ? 'дописав' : 'не знайшов'); if (v) { (C.st.out ||= []).push(v); store(); }
+} catch (e) { console.log('різниця балансу: помилка'); }
 console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, send, edit, del, store, on: () => alive, busy: () => busy > 0 });
 // мої продажі — щохвилини зі стрічки каналів, незалежно від розмови
 (async () => { const seen = {}; while (alive) { try { const k = await feed(C.st, seen); if (k.size) { const L = await watch(C.st, Date.now(), undefined, undefined, k); for (const t of L) if (!await send({ text: t })) (C.st.out ||= []).push(t); if (L.length) { free(C.st); console.log('продаж зі стрічки:', L.length); store(); } } } catch (e) { console.log('стрічка: помилка', e.message); } await sleep(FEED); } })();

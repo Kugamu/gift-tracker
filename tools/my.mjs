@@ -11,7 +11,7 @@ import { record, settle, proofLine, losers, parseStats, statsText } from './proo
 import { fresh as clean, quiet, rival, parseOrder, addOrder, listMsg, budgetMsg, choose, nameOf } from './orders.mjs';
 export { rival };
 import { readBook, saved as booked, listBook, hide, rest } from './book.mjs';
-import { parseOwn, doOwn, enqueue, SLOW, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, setFree, free, fromProfile, weekText } from './own.mjs';
+import { parseOwn, doOwn, enqueue, SLOW, watch, keep, newKey, parseLink, linkMsg, loadTon, parseGoal, goalText, free, fromProfile, weekText } from './own.mjs';
 import { parseCols, find, listView, cardView, cardTops, mineView, follow } from './cols.mjs';
 import { parseCrypto, cryptoView } from './crypto.mjs';
 import { parseUp, setUp, status, isPick, KB } from './upg.mjs';
@@ -25,7 +25,7 @@ import { parseSpot, spotView, setSpot } from './spot.mjs';
 import { parseCap, setCap, offView } from './cap.mjs';
 import { load, listView as lotsView, lotView, lotsMsg, lotOf, parseLots, keyOf as lotKey, quiet as quietLots } from './lots.mjs';
 import { parseMine, parseBal, checkMine, mineText, sure } from './mine.mjs';
-import { parseUpd, askBal, update, answer, tap } from './bal.mjs';
+import { parseUpd, askBal, update, answer, tap, balView } from './bal.mjs';
 
 const num = s => { const v = parseFloat(String(s || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 && v < 1e6 ? v : 0; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -65,7 +65,7 @@ export function giftMsg(g, p, now) {
 }
 
 const HINT = 'Не понял. Нажми кнопку внизу, напиши название коллекции или пришли ссылку на подарок.';
-const HELLO = '<b>Что умею</b>\n«Live»: новые лоты, продажи и Lucky Buy прямо сейчас, тиры моделей и коллекций, алерты про S и S+\n«Инструменты»: Smart Bid, Order Sniper, Dump Detector, Whale Tracker, Floor Scanner и Arbitrage Finder на одном экране\n«Анализ»: вся история коллекции, прогноз на месяц и ответ, входить или нет\n«Юзернеймы»: крутые и недорогие имена с Fragment, до какой цены их брать, проверка любого имени и генератор ников с чёрным фоном\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: запиши, что стоит на маркете: модель, фон и цену, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Лоты»: новые лоты с моделью и фоном, нажми на лот и увидишь оценку\n«Перенос»: лоты Creamy Bowl на Black, которые можно купить на одном маркете и слить в ордер дороже на другом, напишу сам\n«Лента»: лоты, покупки, ордера и объём по Creamy Bowl на Black в твоей группе или канале\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Новинки»: пишу, когда откроют улучшения новой коллекции и куда тогда ставить ордер\n«Места»: пишу, когда на дорогом месте исчез первый ордер\n«Кеп»: первый ордер Durov’s Cap на Portals, пишу о каждом изменении, даже на 0,01\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно\n«Апдейт баланс 180»: сравню с записями и добавлю разницу в прибыль, мелкие сделки записывать не нужно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: пришлю каждый новый легендарный крафт Creamy Bowl и топ-10 моделей на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
+const HELLO = '<b>Что умею</b>\n«Live»: новые лоты, продажи и Lucky Buy прямо сейчас, тиры моделей и коллекций, алерты про S и S+\n«Инструменты»: Smart Bid, Order Sniper, Dump Detector, Whale Tracker, Floor Scanner и Arbitrage Finder на одном экране\n«Анализ»: вся история коллекции, прогноз на месяц и ответ, входить или нет\n«Юзернеймы»: крутые и недорогие имена с Fragment, до какой цены их брать, проверка любого имени и генератор ников с чёрным фоном\n«Подобрать ордер»: назови бюджет, покажу, куда поставить\n«Ордера»: запиши, что стоит на маркете: модель, фон и цену, напишу, если перебьют или сработает\n«Рынок»: выбери коллекции, слежу за ценой, ордерами, лотами, продажами и крафтами\n«Лоты»: новые лоты с моделью и фоном, нажми на лот и увидишь оценку\n«Перенос»: лоты Creamy Bowl на Black, которые можно купить на одном маркете и слить в ордер дороже на другом, напишу сам\n«Лента»: лоты, покупки, ордера и объём по Creamy Bowl на Black в твоей группе или канале\n«Пампы»: пишу, когда коллекцию резко начали покупать\n«Новинки»: пишу, когда откроют улучшения новой коллекции и куда тогда ставить ордер\n«Места»: пишу, когда на дорогом месте исчез первый ордер\n«Кеп»: первый ордер Durov’s Cap на Portals, пишу о каждом изменении, даже на 0,01\n«Коллекции»: ордер в нужной коллекции\n«Мои»: за сколько продавать твои подарки\n«Баланс»: сколько у тебя свободно. Напиши «баланс 180», сравню с записями и добавлю разницу в прибыль, мелкие сделки записывать не нужно\n«Статистика»: где и когда ты зарабатываешь\n«Крипта»: TON, BTC и другие монеты, прогноз на день и неделю\n«Улучшения»: пришлю каждый новый легендарный крафт Creamy Bowl и топ-10 моделей на чёрном\n\nКупил подарок? Просто пришли ссылку на него.';
 // «подобрать ордер», «ордера 150», «бюджет 150»: 0 — спитати бюджет, null — не наша команда
 export function parseBudget(t) { const m = /^\/?(?:подобрать(?:\s+ордера?)?|підібрати(?:\s+ордер)?|бюджет|pick)(?:\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(t) || /^\/?(?:ордера|ордери|вход|вхід)\s+(?:до\s+)?(\d{1,5}(?:[.,]\d+)?)(?:\s*(?:ton|тон))?$/i.exec(t); return m ? parseFloat((m[1] || '0').replace(',', '.')) : /^\/?(?:вход|вхід|vhod|entry)$/i.test(t) ? 0 : null; }
 // один прохід. C = { DIR, token, chat, GS_KEY, st, dirty }; msgs — нові повідомлення; tick — чергова перевірка ордерів і продажів, full — ще й флорів та денних порад
@@ -73,7 +73,7 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   const { tgSend, hush, keysFor } = await import('./tg.mjs'), { DIR, token, chat, GS_KEY } = C, KEYS = keysFor(C.st.ak ||= newKey());
   const sleep = ms => new Promise(r => setTimeout(r, ms)), T0 = Date.now(), late = () => Date.now() - T0 > 100e3 || tick && C.hurry; // hurry: під час планової перевірки прийшло повідомлення — спершу відповідаємо
   const gs = Object.assign(p => C.gs(p, tick ? 0 : p.startsWith('history/orders') ? 3e5 : 3e4), { post: C.gs?.post }), market = () => C.M ||= JSON.parse(fs.readFileSync(DIR + '/market.json', 'utf8')); let said = 0;
-  let st = C.st, bal = null; const save = () => { C.st = st; C.dirty = true; };
+  let st = C.st; const save = () => { C.st = st; C.dirty = true; };
   const say = async (text, soft, more = {}) => { const w = said + 300 - Date.now(); if (w > 0) await sleep(w); const r = await tgSend(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: KEYS, ...(soft ? hush() : {}), ...more }); said = Date.now(); return r.ok; }, T = C.T || {}, P = C.P || {}, B = C.B || {}, show = v => say('', false, v);
   const card = async (k, b, p) => { await cardTops(P, B, k, z => C.gs(z, 6e4)); return cardView(T, P, B, st, k, b, p); }, offers = async cap => { const L = await choose(P, B, cap, z => C.gs(z, 3e4), st.o, losers(st)); record(st, L); save(); console.log('підбір: знайдено', L.length); return listMsg(L, cap, proofLine(st)); };
 
@@ -142,7 +142,8 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
       if (parseStats(t)) { let D = null; try { D = market(); settle(st, D); } catch (e) {} views.push({ text: statsText(st, D) }); continue; }
       const d = parseMy(t), c = parseCfg(t), e = parseEntry(t), w = parseOwn(t), b = parseBal(t) || (bare ? { b: parseFloat(t.replace(',', '.')) } : null), q = parseGoal(t), m = parseMine(t), l = parseLink(t), z = parseOrder(t);
       if (d) got = d; if (c) set = { ...set, ...c, bad: c.bad }; if (e && !asks.some(z => z.q === e.q)) asks.push(e); if (m) st.ask = true; if (l) st.link = 0;
-      if (w) enqueue(st, w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b) bal = { ...b, t: x.message.date * 1000 }; if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
+      if (w) enqueue(st, w.map(z => ({ ...z, t: x.message.date * 1000 || Date.now() }))); if (b?.b > 0) { const v = update(st, b.b, at); save(); views.push({ ...v, reply_markup: { inline_keyboard: [...(v.reply_markup?.inline_keyboard || []), [{ text: 'Подобрать ордер на эту сумму', callback_data: 'q:' + b.b }]] } }); continue; } if (b) { save(); views.push(balView(st)); continue; } // будь-який названий баланс рахує різницю
+      if (q) { st.askGoal = 1; if (q.v > 0) st.goal = q.v; }
       if (d || c || e || w || b || q || m || l) continue;
       if (z || /^\/?(?:ордера|ордери|orders)$/i.test(t.trim())) { const c = z && find(T, z.q); if (z && !c) views.push({ text: 'Не нашёл такую коллекцию. Напиши, например: ордер Loot Bag 181,5' }); else views.push(!z ? { ...listBook(st), reply_markup: KEYS } : addOrder(st, { c: T[c].c, b: z.b, mk: z.mk, p: z.p }) ? { text: `Ордер записал: <b>${esc(nameOf({ c: T[c].c, b: z.b }))}</b>, ${f2(z.p)}. Напишу, если перебьют или сработает.`, reply_markup: KEYS } : { text: 'Список полный: 100 ордеров. Убери лишние кнопкой «Ордера».', reply_markup: KEYS }); continue; }
       const v = parseCols(t), nft = /(?:t|telegram)\.me\/nft\/([A-Za-z0-9]+-\d+)/i.exec(t), k = v?.q ? find(T, v.q) : !v && !nft && find(T, t);
@@ -151,7 +152,6 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
       else if (k) { if (v) follow(T, st, k, v.k === 'on'); views.push(await card(k)); } else views.push({ text: v?.q ? 'Не нашёл такую коллекцию. Выбери её кнопкой «Коллекции».' : HINT, reply_markup: KEYS });
     }
     save();
-    if (bal?.b > 0) setFree(st, bal.b, bal.t || Date.now());
     for (const v of views.slice(0, 5)) await show(v);
     if (set) { let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + '/cfg.json', 'utf8')); } catch (e) {} if (set.mono != null) { c.mono = set.mono; fs.writeFileSync(DIR + '/cfg.json', JSON.stringify(c)); } await say(cfgText(c, set.bad)); console.log('налаштування: відповів'); }
     if (got) { const old = st.g; st = merge(st, got); st.g = keep(old, st.g, st.done); await say(`<b>Принял</b>\nОрдера: <b>${got.o.length}</b>\nПодарки: <b>${got.g.length}</b>`); save(); console.log('мої: дані оновлено'); }
@@ -173,7 +173,6 @@ export async function pass(C, msgs = [], { tick = false, full = false } = {}) {
   // підсумок тижня: у неділю з 20:00 за Києвом, один раз
   if (tick) { const K = o => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', ...o }).format(new Date()), day = K({}); if (K({ weekday: 'short' }) === 'Sun' && +K({ hour: '2-digit', hour12: false }) >= 20 && st.wk !== day) { let M = null; try { M = market(); } catch (e) {} const t = weekText(st, sure(M)); if (!t || await say(t)) { st.wk = day; save(); if (t) console.log('підсумок тижня: надіслано'); } } }
   if (!GS_KEY) return;
-  if (bal) { const b = bal.b > 0 ? bal.b : st.free || 0; if (b > 0) await say(`Свободно <b>${f2(b)} TON</b>`, false, { reply_markup: { inline_keyboard: [[{ text: 'Подобрать ордер на эту сумму', callback_data: 'q:' + b }]] } }); else await say('Напиши, сколько у тебя свободных TON, например 130.'); }
   if (st.ask && !st.g?.length) { await say(mineText([], true)); st.ask = false; save(); }
   if (!tick && !st.ask || !(st.o?.length || st.g?.length)) return;
 
