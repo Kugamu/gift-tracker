@@ -1,6 +1,7 @@
 // Перевірка порад: запамʼятовуємо кожен порадений ордер і через 2 доби дивимось на справжні продажі, чи він би спіймався і чи був би в плюс.
 // Чужих ордерів заднім числом не бачимо, тож це «якби стояв першим». Ще — статистика угод і години, коли дешево продають.
 import { nk } from './black.mjs';
+import { extra } from './bal.mjs';
 const DAY = 864e5, q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; }, med = a => q(a, .5), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), sg = v => (Math.round(v * 10) > 0 ? '+' : '') + f(v), w = (n, a, b, c) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c);
 // L — підбір [{k, p: план, s: {mk, p}}]; одне місце — не частіше разу на добу
@@ -30,7 +31,7 @@ export const parseStats = t => /^\/?(?:статистика|стат|stats)$/i.t
 export function statsText(st, D) {
   const S = (st.done || []).filter(x => x.buy > 0 && x.net > 0), G = {}; for (const x of S) (G[String(x.n).replace(/\s*#.*$/, '') + (x.b ? ', фон ' + x.b : '')] ||= []).push(x);
   const L = Object.entries(G).map(([c, a]) => ({ c, n: a.length, s: a.reduce((k, x) => k + x.net - x.buy, 0), h: med(a.filter(x => x.bt > 0 && x.t > x.bt).map(x => x.t - x.bt)) })).sort((a, b) => b.s - a.s), one = x => `${esc(x.c)}: <b>${sg(x.s)} TON</b>, ${w(x.n, 'сделка', 'сделки', 'сделок')}${x.h ? ', обычно за ' + hold(x.h) : ''}`;
-  const up = L.filter(x => x.s > 0).slice(0, 5), dn = L.filter(x => x.s < -.05).slice(-3).reverse(), h = D && hours(D), p = proofLine(st), wait = (st.rec || []).filter(r => r.f === undefined).length;
-  return ['<b>Статистика</b>\n' + (S.length ? `${w(S.length, 'сделка', 'сделки', 'сделок')}, всего <b>${sg(S.reduce((k, x) => k + x.net - x.buy, 0))} TON</b>` : 'Закрытых сделок пока нет'), up.length && '<b>Где зарабатываешь</b>\n' + up.map(one).join('\n'), dn.length && '<b>Где теряешь</b>\n' + dn.map(one).join('\n'),
+  const up = L.filter(x => x.s > 0).slice(0, 5), dn = L.filter(x => x.s < -.05).slice(-3).reverse(), h = D && hours(D), p = proofLine(st), wait = (st.rec || []).filter(r => r.f === undefined).length, ad = extra(st), small = Math.abs(ad) >= .05, sum = S.reduce((k, x) => k + x.net - x.buy, 0);
+  return ['<b>Статистика</b>\n' + (S.length ? `${w(S.length, 'сделка', 'сделки', 'сделок')}, всего <b>${sg(sum + ad)} TON</b>` : small ? `Всего <b>${sg(ad)} TON</b>` : 'Закрытых сделок пока нет') + (small ? `\nИз них мелкие, без записи: <b>${sg(ad)} TON</b>` : ''), up.length && '<b>Где зарабатываешь</b>\n' + up.map(one).join('\n'), dn.length && '<b>Где теряешь</b>\n' + dn.map(one).join('\n'),
     h && `<b>Когда держать ордера первыми</b>\nС ${h.from} до ${h.to}: дёшево продают в ${f(h.x)} раза чаще обычного`, '<b>Мои советы по ордерам</b>\n' + (p || `Проверяю каждый через 2 дня${wait ? `, сейчас жду ${wait}` : ''}`)].filter(Boolean).join('\n\n');
 }

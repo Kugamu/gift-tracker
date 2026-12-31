@@ -2,6 +2,7 @@
 // Дані особисті: у журнал пишемо лише кількість. st.g — що є зараз, st.done — продане.
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { nk } from './black.mjs';
+import { flow, recalc, extraIn } from './bal.mjs';
 const H = 36e5, DAY = 24 * H, SOON = .5 * H, E = encodeURIComponent;
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), sg = v => (Math.round(v * 10) > 0 ? '+' : '') + f(v);
 const w = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
@@ -49,7 +50,7 @@ const newId = () => randomBytes(6).toString('hex');
 const nameOf = g => g.c + ' #' + g.no, same = (g, slug) => (g.slug ? keyOf(g.slug) : keyOf(g.n)) === keyOf(slug);
 const HELP = 'Не вижу подарка. Напиши так:\nкупил https://t.me/nft/DeskCalendar-11', NONE = s => `Не нашёл подарок <b>${esc(s)}</b>. Проверь ссылку и пришли ещё раз.`;
 export const SLOW = 'Telegram сейчас не отвечает. Запишу сам, как только ответит, писать ещё раз не нужно.';
-function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), ...(g.b ? { b: g.b } : {}), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
+function close(st, g, s, now) { const r = { i: g.id || newId(), src: g.src, s: g.slug || g.c.replace(/[^A-Za-z0-9]/g, '') + '-' + (g.n.match(/(\d+)\s*$/)?.[1] || ''), mk: s.mk || '', n: g.n, k: keyOf(g.slug || g.n), ...(g.b ? { b: g.b } : {}), buy: g.buy, sell: s.p, net: s.own ? s.p : net(s.p, s.mk), bt: g.bt || 0, ...(g.bm ? { bm: g.bm } : {}), t: s.t }; st.g = st.g.filter(x => x !== g); (st.done ||= []).push(r); st.done = st.done.slice(-300);
   return `Продано: <b>${esc(g.n)}</b>, ${f(s.p)} TON, <b>${sg(r.net - r.buy)}</b>${us(usd(r))}`; }
 // наскільки ціна поста відрізняється від моєї; MRKT інколи показує її разом із 2% покупця
 const off = (x, buy) => Math.min(Math.abs(x.p / buy - 1), x.mk === 'mrkt' ? Math.abs(x.p / 1.02 / buy - 1) : 1);
@@ -100,8 +101,10 @@ export function sealApp(obj, key) { const iv = randomBytes(12), c = createCipher
 // a — подарунок прийшов зі списку застосунку: там він уже є, тож лише позначаємо продаж. r — курс TON у доларах на той момент
 export function appData(st) {
   const at = tonAt;
+  // b — різниці балансу (дрібні угоди без запису), k — які подарунки застосунку бот знає, f — вільні TON за останнім названим балансом
+  const A = (st.adj || []).slice(-30), ext = { ...(A.length ? { b: A.map(x => ({ i: x.i, v: x.v, t: x.t, a: x.at, f: x.fr, r: at(x.t) })), k: (st.g || []).filter(g => !g.src).map(g => keyOf(g.slug || g.n)).filter(Boolean) } : {}), ...(st.base?.s ? { f: [st.free, st.base.at] } : {}) };
   const buy = x => ({ i: x.id || x.i, s: x.slug || x.s, n: x.n, p: x.buy, t: x.bt || 0, r: at(x.bt || 0), ...(x.src ? {} : { a: 1 }) });
-  return { v: 1, tn: HT.at(-1)?.[1] || 0, d: [...(st.g || []).filter(g => g.src).map(buy), ...(st.done || []).filter(x => x.i).slice(-100).map(x => ({ ...buy(x), x: { p: x.mk === 'portals' ? x.sell : +x.net.toFixed(4), m: x.mk === 'portals' ? 'cut' : 'top', t: x.t, r: at(x.t) } }))], del: st.del || [] };
+  return { v: 1, tn: HT.at(-1)?.[1] || 0, d: [...(st.g || []).filter(g => g.src).map(buy), ...(st.done || []).filter(x => x.i).slice(-100).map(x => ({ ...buy(x), x: { p: x.mk === 'portals' ? x.sell : +x.net.toFixed(4), m: x.mk === 'portals' ? 'cut' : 'top', t: x.t, r: at(x.t) } }))], del: st.del || [], ...ext };
 }
 export const parseLink = t => /^\/?(?:приложение|застосунок|додаток|app)$/i.test(String(t || '').trim());
 export function linkMsg(key) { const u = 'https://kugamu.github.io/gift-tracker/#bk=' + key; return { text: 'Подключи приложение один раз, дальше сделки будут появляться там сами.', reply_markup: { inline_keyboard: [[{ text: 'Подключить в Telegram', web_app: { url: u } }], [{ text: 'В браузере', url: u }, { text: 'Скопировать код', copy_text: { text: 'bk=' + key } }]] } }; }
@@ -110,22 +113,22 @@ export function linkMsg(key) { const u = 'https://kugamu.github.io/gift-tracker/
 export function parseGoal(t) { const m = /^\/?(?:цель|ціль|goal)(?:[\s_:]+(\d{1,6}(?:[.,]\d+)?))?(?:\s*(?:ton|тон))?$/i.exec(String(t || '').trim()); return m ? { v: m[1] ? parseFloat(m[1].replace(',', '.')) : 0 } : null; }
 const term = d => { const n = Math.ceil(d), m = Math.round(d / 30); return n < 60 ? `${n} ${w(n, 'дня', 'дней', 'дней')}` : `${m} ${w(m, 'месяца', 'месяцев', 'месяцев')}`; };
 export function goalText(st, price, now = Date.now()) {
-  const G = st.goal || 500, inG = (st.g || []).reduce((a, g) => a + (price(g) || g.buy), 0), has = st.free != null, tot = inG + (st.free || 0), S = (st.done || []).filter(x => now - x.t < 14 * DAY), first = Math.min(now, ...S.map(x => x.t)), span = Math.max(3, Math.min(14, (now - first) / DAY)), wk = S.filter(x => now - x.t < 7 * DAY), sum = a => a.reduce((k, x) => k + x.net - x.buy, 0), pd = sum(S) / span, U = wk.map(usd), u = wk.length && !U.includes(null) ? U.reduce((a, b) => a + b, 0) : null, left = G - tot;
-  return `<b>Цель ${f(G)} TON</b>\n` + (has ? `Сейчас: <b>${f(tot)}</b>, осталось ${f(Math.max(0, left))}\n` : `В подарках: <b>${f(inG)}</b>. Чтобы посчитать всё, напиши свободные TON: «баланс 130»\n`) + (wk.length ? `За 7 дней: <b>${sg(sum(wk))} TON</b>${us(u)}\n` : 'За 7 дней продаж нет\n')
-    + (!has ? '' : left <= 0 ? 'Цель достигнута' : S.length < 3 ? 'Срок посчитаю после трёх продаж' : pd <= 0 ? 'С таким темпом цель не приближается' : `С таким темпом ещё около ${term(left / pd)}`);
+  const G = st.goal || 500, inG = (st.g || []).reduce((a, g) => a + (price(g) || g.buy), 0), has = st.free != null, tot = inG + (st.free || 0), S = (st.done || []).filter(x => now - x.t < 14 * DAY), ad = d => extraIn(st, now - d * DAY, now), first = Math.min(now, ...S.map(x => x.t), ...(st.adj || []).filter(x => now - x.t < 14 * DAY).map(x => x.fr)), span = Math.max(3, Math.min(14, (now - first) / DAY)), wk = S.filter(x => now - x.t < 7 * DAY), sum = a => a.reduce((k, x) => k + x.net - x.buy, 0), pd = (sum(S) + ad(14)) / span, W = sum(wk) + ad(7), has7 = wk.length || Math.abs(ad(7)) >= .05, U = wk.map(usd), u = has7 && !U.includes(null) && (rate() || !ad(7)) ? U.reduce((a, b) => a + b, 0) + ad(7) * rate() : null, left = G - tot;
+  return `<b>Цель ${f(G)} TON</b>\n` + (has ? `Сейчас: <b>${f(tot)}</b>, осталось ${f(Math.max(0, left))}\n` : `В подарках: <b>${f(inG)}</b>. Чтобы посчитать всё, напиши свободные TON: «баланс 130»\n`) + (has7 ? `За 7 дней: <b>${sg(W)} TON</b>${us(u)}\n` : 'За 7 дней продаж нет\n')
+    + (!has ? '' : left <= 0 ? 'Цель достигнута' : S.length < 3 && !(st.adj || []).some(x => now - x.t < 14 * DAY) ? 'Срок посчитаю после трёх продаж' : pd <= 0 ? 'С таким темпом цель не приближается' : `С таким темпом ещё около ${term(left / pd)}`);
 }
 // підсумок тижня в неділю ввечері; null — за тиждень нічого не було
 export function weekText(st, price, now = Date.now()) {
-  const D = (st.done || []).filter(x => x.buy > 0 && x.net > 0), cut = (a, b) => D.filter(x => now - x.t >= a * DAY && now - x.t < b * DAY), W = cut(0, 7), sum = a => a.reduce((k, x) => k + x.net - x.buy, 0), got = (st.g || []).filter(g => now - (g.bt || g.at || 0) < 7 * DAY).length; if (!W.length && !got) return null;
+  const D = (st.done || []).filter(x => x.buy > 0 && x.net > 0), cut = (a, b) => D.filter(x => now - x.t >= a * DAY && now - x.t < b * DAY), W = cut(0, 7), sum = a => a.reduce((k, x) => k + x.net - x.buy, 0), got = (st.g || []).filter(g => now - (g.bt || g.at || 0) < 7 * DAY).length, ad = extraIn(st, now - 7 * DAY, now), adW = extraIn(st, now - 14 * DAY, now - 7 * DAY), small = Math.abs(ad) >= .05; if (!W.length && !got && !small) return null;
   const U = W.map(usd), u = W.length && !U.includes(null) ? U.reduce((a, b) => a + b, 0) : null, B = [...W].sort((a, b) => b.net - b.buy - a.net + a.buy)[0], was = cut(7, 14), G = st.goal || 500, tot = st.free != null ? (st.g || []).reduce((a, g) => a + (price(g) || g.buy), 0) + st.free : null;
-  return '<b>Итоги недели</b>\n' + (W.length ? `${W.length} ${w(W.length, 'продажа', 'продажи', 'продаж')}: <b>${sg(sum(W))} TON</b>${us(u)}\n` + (W.length > 1 && B.net > B.buy ? `Лучшая: ${esc(B.n)}, <b>${sg(B.net - B.buy)}</b>\n` : '') + (was.length ? `Неделей раньше: ${sg(sum(was))} TON\n` : '') : `Продаж не было, купил ${got}\n`)
+  return '<b>Итоги недели</b>\n' + (W.length ? `${W.length} ${w(W.length, 'продажа', 'продажи', 'продаж')}: <b>${sg(sum(W))} TON</b>${us(u)}\n` + (W.length > 1 && B.net > B.buy ? `Лучшая: ${esc(B.n)}, <b>${sg(B.net - B.buy)}</b>\n` : '') + '' : `Продаж не было${got ? `, купил ${got}` : ''}\n`) + (small ? `Мелкие сделки без записи: <b>${sg(ad)} TON</b>\n` : '') + (was.length || Math.abs(adW) >= .05 ? `Неделей раньше: ${sg(sum(was) + adW)} TON\n` : '')
     + (tot == null ? 'Напиши свободные TON, например «баланс 130», и покажу, сколько до цели.' : tot >= G ? `Цель ${f(G)} TON достигнута` : `До цели ${f(G)}: сейчас <b>${f(tot)}</b>, осталось ${f(G - tot)}`);
 }
 // вільні TON: сума, яку назвав користувач, мінус пізніші покупки, плюс пізніші продажі. Рахуємо щоразу з угод, тож виправлення й видалення враховуються самі
-export function setFree(st, v, now = Date.now()) { st.base = { v, at: now }; st.free = v; }
+export function setFree(st, v, now = Date.now()) { st.base = { v, at: now, s: 1 }; st.free = v; }
 export function free(st, now = Date.now()) {
-  if (!st.base) { if (st.free == null) return; st.base = { v: st.free, at: now }; } const { v, at } = st.base, D = st.done || [];
-  st.free = Math.max(0, Math.round((v - [...(st.g || []), ...D].filter(x => x.bt > at).reduce((a, x) => a + x.buy, 0) + D.filter(x => x.t > at).reduce((a, x) => a + x.net, 0)) * 100) / 100);
+  recalc(st, now); if (!st.base) { if (st.free == null) return; st.base = { v: st.free, at: now }; } const { v, at } = st.base;
+  st.free = Math.max(0, Math.round((v + flow(st, at)) * 100) / 100);
 }
 // покупки без команди: новий подарунок у профілі користувача (getUserGifts) — записуємо, якщо його купили на маркеті за останні 3 дні.
 // names — усі унікальні подарунки профілю зараз; перший раз лише запамʼятовуємо. Подарунки, що лежать на маркеті, тут не видно
