@@ -7,10 +7,12 @@ export const COL = 'Durov’s Cap', FEE = .02, KEEP = 6;
 const EPS = 5e-10, MIN = 6e4, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), fx = v => (+v).toLocaleString('ru-RU', { maximumFractionDigits: 9 }), f1 = v => (Math.round(Math.abs(v) * 10) / 10).toLocaleString('ru-RU'), up = v => Math.ceil(v * 100 - 1e-6) / 100;
 const clk = t => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(t));
 export const parseCap = t => { const m = /^\/?(?:дуров\S*\s+)?(?:кеп|кепка)(?:\s+(вкл|выкл|викл|увімк|вимк|on|off)\S*)?$/i.exec(String(t || '').trim()); return m ? /^(вкл|увімк|on)/i.test(m[1] || '') ? 'on' : m[1] ? 'off' : 'l' : null; };
+// 31.12 увечері користувач вирішив не торгувати на Portals і попросив вимкнути: тепер стежимо, лише коли ввімкнено (on) кнопкою «Следить» або «кеп вкл».
+export const works = u => !!u?.on && !u.off;
 // go — надіслати свіже повідомлення внизу чату, щойно цикл дійде
-export function setCap(C, on) { const u = C.st.cp ||= {}; if (on) { delete u.off; u.go = 1; } else u.off = 1; C.cw = 1; return u; }
+export function setCap(C, on) { const u = C.st.cp ||= {}; if (on) { delete u.off; u.on = 1; u.go = 1; } else { u.off = 1; delete u.on; delete u.go; } C.cw = 1; return u; }
 // про цей ордер пише «Кеп», тож спільне повідомлення «перебили» (book.mjs) про нього мовчить
-export const covers = (st, o) => !!st.cp && !st.cp.off && o.mk === 'portals' && !o.m && !o.b && nk(o.c) === nk(COL);
+export const covers = (st, o) => works(st.cp) && o.mk === 'portals' && !o.m && !o.b && nk(o.c) === nk(COL);
 
 // l — найдешевший чужий лот. sell — за скільки виставити, max — ордер, з яким виходить рівно в нуль після комісії
 export function sums(u) { if (!(u.l > 0 && u.t > 0)) return null; const sell = Math.round(u.l * 100 - 1) / 100, max = Math.floor(sell * (1 - FEE) * 100 + 1e-6) / 100, x = up(u.t + .01); return { sell, max, x, net: sell * (1 - FEE) - x }; }
@@ -28,10 +30,11 @@ export async function caps(C, { gs, send, edit, del, on = () => true, clock = Da
   const top = async () => { const R = await gs(pathOf({ c: name() })); return Array.isArray(R) ? topOf(R, { mk: 'portals' }) : 0; };
   const floor = async () => { const R = await gs('search/portals/' + encodeURIComponent(name())); if (!Array.isArray(R)) return 0; const own = new Set((C.st.g || []).map(g => nk(g.slug || g.n))); return R.filter(x => +x?.normalizedPrice > 0 && !own.has(nk(x.slug))).reduce((a, x) => Math.min(a, +x.normalizedPrice), Infinity); };
   let lt = 0, ed = 0, gone = 0, shown = '', n = 0;
+  { const u = C.st.cp; if (u?.id && !works(u) && !u.off) { u.off = 1; await edit(u.id, offView()); later(); console.log('кеп: вимкнено'); } } // останній алерт у чаті не має вдавати, що ми ще стежимо
   while (on()) {
     const t0 = clock(); C.cw = 0;
     try {
-      const u = C.st.cp ||= {}, live = () => on() && C.st.cp === u && !u.off;
+      const u = C.st.cp ||= {}, live = () => on() && C.st.cp === u && works(u);
       if (live()) {
         let p = await top(); if (p && u.t && p < u.t - EPS) { await sleep(again); p = await top(); } // нижче — перепитуємо: ордер міг зникнути лише з однієї відповіді
         const now = clock(); if (!lt || now - lt >= lots) { const l = lt && p && Math.abs(p - u.t) > EPS ? 0 : await floor(); if (l && l < Infinity) { u.l = l; lt = now; } } // ціна вже змінилась — спершу сповіщення, лот дочекається наступного кола
