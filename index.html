@@ -45,6 +45,7 @@ body[data-tab=bot] [data-go=bot],body[data-tab=set] [data-go=set]{color:var(--in
 /* капітал */
 .cph{display:flex;justify-content:space-between;align-items:flex-start;padding-top:6px}
 .cph p{font-size:15px;color:var(--mut)}.cph>div>b{display:block;font:500 52px/1.08 var(--disp);letter-spacing:-.045em;margin:4px 0 5px -2px}
+.cpq{margin:16px 0 4px;padding:14px;border-radius:12px;background:var(--card);font-size:15px;line-height:1.35}.cpq>div{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:10px}.cpq .inp{min-height:48px;background:var(--bg);min-width:0}.cpq button{min-height:48px;padding:0 14px;border-radius:12px;color:var(--mut)}.cpq .cpa{background:var(--ink);color:var(--bg);font-weight:500}
 .crt{text-align:right;min-height:44px}.crt b{display:block;font-size:15px}.crt small{font-size:13px;color:var(--mut)}
 .cpg{position:relative;margin:16px calc(var(--g)*-1) 0;touch-action:pan-y;cursor:crosshair}.cpg svg{display:block;width:100%;height:170px}
 .cpg polyline,.spk polyline{fill:none;stroke:var(--mut);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
@@ -242,7 +243,7 @@ textarea{padding:12px 14px;min-height:96px;resize:vertical}
 <p class="tgs" id="tgSync" hidden></p>
 <button class="inst" id="inst" type="button">Встановити як програму на комп'ютер</button>
 <p class="st" id="st"></p>
-<p class="ver">Подарунки · v98</p>
+<p class="ver">Подарунки · v99</p>
 </section>
 </main>
 
@@ -672,7 +673,7 @@ const RU_P=[
 ["Надішли його собі в","Отправь его себе в"],
 ["Скопіювати мої дані","Скопировать мои данные"],
 ["Заробив на продажах","Заработал на продажах"],
-["Повернути в покупки","Вернуть в покупки"],["Дрібні угоди","Мелкие сделки"],["Різниця між балансом і записаними угодами. Змінити можна в чаті з ботом: «апдейт баланс»","Разница между балансом и записанными сделками. Изменить можно в чате с ботом: «апдейт баланс»"],
+["Повернути в покупки","Вернуть в покупки"],["Дрібні угоди","Мелкие сделки"],["Дрібні угоди ще не в плюсі. Скільки вільних TON було вчора ввечері?","Мелкие сделки ещё не в плюсе. Сколько свободных TON было вчера вечером?"],["Дрібні угоди ще не в плюсі. Скільки вільних TON було ввечері","Мелкие сделки ещё не в плюсе. Сколько свободных TON было вечером"],["Скільки TON було","Сколько TON было"],["Різниці немає","Разницы нет"],["TON у прибутку","TON в прибыли"],["Впиши число","Впиши число"],["Не треба","Не нужно"],["Різниця між балансом і записаними угодами. Змінити можна в чаті з ботом: «апдейт баланс»","Разница между балансом и записанными сделками. Изменить можно в чате с ботом: «апдейт баланс»"],
 ["Будильник вимкнено.","Будильник выключен."],
 ["Це не схоже на ключ","Это не похоже на ключ"],
 ["Флор: спершу дешеві","Флор: сначала дешёвые"],
@@ -1602,15 +1603,26 @@ var CRN=[[1,'День','за день'],[7,'Тиждень','за тиждень
 function capHTML(hold){const P=capEq(hold,CR),tot=P[P.length-1][1],d=tot-P[0][1],G=capGoal(),r=n(S.rate),vs=P.map(p=>p[1]),mn=Math.min(...vs),mx=Math.max(...vs),flat=mx-mn<.005,W=390,Hh=150,R=CRN.find(x=>x[0]===CR)||CRN[1];CE={P,mn,mx,d,R};
   const sold=items.filter(g=>g.sold&&g.sellDate),first=sold.reduce((a,g)=>{const d=g.from||g.sellDate;return d<a?d:a},today()),span=Math.max(1,Math.min(30,Math.round((new Date(today())-new Date(first))/864e5)+1)),since=new Date(Date.now()-span*864e5).toISOString().slice(0,10),pd=sold.filter(g=>g.sellDate>=since).reduce((a,g)=>a+n(g.sellTon)*sNf(g)-n(g.buyTon),0)/span;
   const left=G-tot,eta=left>0&&pd>0?Math.ceil(left/pd):null;
-  return `<div class="cph"><div><p id="cpL">Капітал, TON</p><b id="cpV">${fTn(fl2(tot))}</b><p id="cpD">${cpDelta()}</p></div><button type="button" class="crt" data-cap="rate"><b>${r?S.cs+nf(r,3):'Вкажи курс'}</b><small>${AL?'будильник '+AL.cs+nf(AL.p,3):'курс TON'}</small></button></div>
+  return `<div class="cph"><div><p id="cpL">Капітал, TON</p><b id="cpV">${fTn(fl2(tot))}</b><p id="cpD">${cpDelta()}</p></div><button type="button" class="crt" data-cap="rate"><b>${r?S.cs+nf(r,3):'Вкажи курс'}</b><small>${AL?'будильник '+AL.cs+nf(AL.p,3):'курс TON'}</small></button></div>${missHTML()}
 ${flat?'':`<div class="cpg" id="cpG"><svg viewBox="0 -4 ${W} ${Hh+8}" preserveAspectRatio="none" aria-hidden="true"><polyline class="${d>=0?'up':'dn'}" points="${P.map((p,i)=>(i/(P.length-1)*W).toFixed(1)+','+(Hh-(p[1]-mn)/(mx-mn)*Hh).toFixed(1)).join(' ')}"/></svg><i hidden></i></div>`}
 <div class="cpr">${CRN.map(x=>`<button type="button" data-cr="${x[0]}" class="${x[0]===CR?'on':''}">${x[1]}</button>`).join('')}</div>
 <button type="button" class="cpt" data-cap="cap"><span>${tot>=G?'Ціль '+fTn(G)+' TON досягнута':'До цілі '+fTn(G)+' TON лишилось '+fTn(ce2(left))}</span><span>${eta?'≈ '+eta+' '+plu(eta,['день','дні','днів']):''}</span><i style="--w:${Math.max(0,Math.min(100,tot/G*100))}%"></i></button>`}
+/* баланс у боті назвали, а порівняти його не було з чим (MS0 = [вільно, коли назвали]): прибуток за день неповний, тож питаємо тут само. Відповідь стає «Дрібними угодами»; якщо потім відповісти й боту, його запис замінить цей */
+const capMiss=()=>{const m=LS.get('gifts.miss',null);return m&&LS.get('gifts.missx',0)!==m[1]&&!items.some(x=>x.adj&&x.sellAt===m[1])?m:null};
+function missHTML(){const m=capMiss();if(!m)return '';const d=dayOfTs(m[1]),p=dayOfTs(+new Date(d+'T12:00')-864e5).split('-');
+  return `<div class="cpq">Дрібні угоди ще не в плюсі. Скільки вільних TON було ${d===today()?'вчора ввечері':'ввечері '+p[2]+'.'+p[1]}?<div><input class="inp" id="cpM" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Скільки TON було"><button type="button" class="cpa" data-cap="madd">Додати</button><button type="button" data-cap="mno">Не треба</button></div></div>`}
+function missAdd(){const m=capMiss(),t=$('cpM').value.trim().replace(',','.').replace(/\s/g,'');if(!m)return;if(!/^\d+(\.\d+)?$/.test(t)){toast('Впиши число');$('cpM').focus();return}if(!(n(S.rate)>0)){toast('Вкажи курс TON');return}
+  const d=dayOfTs(m[1]),t0=+new Date(d+'T00:00'),inn=(ts,day)=>ts?ts>=t0:String(day||'')>=d;let v=n(m[0])-n(t);
+  for(const x of items){if(!x.adj&&inn(buyTs(x),x.date))v+=n(x.buyTon);if(x.sold&&inn(sellTs(x),x.sellDate))v-=n(x.sellTon)*sNf(x)-(x.adj?n(x.buyTon):0)}
+  v=Math.round(v*100)/100;document.activeElement&&document.activeElement.blur();if(!v){LS.set('gifts.missx',m[1]);toast('Різниці немає');render();return}
+  const g={id:'al'+m[1],adj:1,bot:'l'+m[1],name:LANG==='ru'?'Мелкие сделки':'Дрібні угоди',link:'',slug:'',date:'',sold:true,buyTon:v<0?-v:0,buyRate:n(S.rate),sellTon:v>0?v:0,sellRate:n(S.rate),sellFee:0,sellMode:'top',sellDate:d,sellAt:m[1],from:d};
+  items=[g,...items];putItem(g);render();toast((v>0?'+':'−')+fTn(Math.abs(v))+' TON у прибутку')}
+$('cap').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='cpM'){e.preventDefault();missAdd()}});
 const cpDelta=()=>`<span class="${CE.d>0?'up':CE.d<0?'dn':''}">${CE.d<0?'−':'+'}${fTn(Math.abs(CE.d))}</span> ${CE.R[2]}`;
 function capInfo(){const hold=items.filter(g=>!g.sold),tot=hold.reduce((a,g)=>a+gVal(g),0)+capFree(),by={};hold.forEach(g=>{const k=split(g.name)[0];by[k]=(by[k]||0)+gVal(g)});
   $('capI').innerHTML=`<dl class="rows"><dt>Подарунки за флором</dt><dd>${fTn(fl2(tot-capFree()))} TON</dd><dt>Вільні</dt><dd>${fTn(capFree())} TON</dd><dt class="tot">Разом</dt><dd class="tot">${fTn(fl2(tot))} TON</dd></dl>${Object.entries(by).filter(([k,v])=>tot>0&&v/tot>.3).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<p class="crisk">${esc(k)}: ${Math.round(v/tot*100)}% усіх грошей. Краще не більше 30% в одній колекції.</p>`).join('')}<p class="hint">Графік показує заробіток з продажів і зміну флорів. Поповнення й виводи його не змінюють. Щоб дрібні угоди теж дали плюс, напиши боту «баланс» і суму.</p>`}
 $('cap').addEventListener('click',e=>{const p=e.target.closest('[data-cr]');if(p){hap('sel');CR=+p.dataset.cr;LS.set('gifts.cr',CR);renderCap(items.filter(g=>!g.sold));return}
-  const b=e.target.closest('[data-cap]');if(!b)return;if(b.dataset.cap==='rate'){renderAL();openSheet('rateSheet');return}
+  const b=e.target.closest('[data-cap]');if(!b)return;if(b.dataset.cap==='madd'){missAdd();return}if(b.dataset.cap==='mno'){const m=capMiss();b.blur();if(m)LS.set('gifts.missx',m[1]);render();return}if(b.dataset.cap==='rate'){renderAL();openSheet('rateSheet');return}
   $('capF').value=capFree()?String(capFree()).replace('.',','):'';$('capG').value=String(capGoal()).replace('.',',');capInfo();openSheet('capSheet')});
 $('rtX').onclick=()=>closeSheet();$('cpX').onclick=()=>{if(document.activeElement)document.activeElement.blur();closeSheet();render()};
 /* палець по графіку — сума на той день */
@@ -1641,14 +1653,14 @@ function botMerge(j){const now=n(S.rate),B=S.bots=S.bots||{},ch=[];if(!(now>0)||
     if(g&&d.x&&!g.botS)put(g.sold?{...g,botS:1}:{...g,sold:true,sellTon:d.x.p,sellRate:rate(d.x.r),sellFee:2,sellMode:d.x.m==='cut'?'cut':'top',sellDate:dayOfTs(d.x.t),sellAt:d.x.t,botS:1})}
   /* дрібні угоди: різниця балансу. Угод, записаних лише тут, бот не бачив, вони сидять у різниці — віднімаємо, щоб не рахувати двічі */
   const kf=s=>{const m=String(s||'').match(/^(.*?)[-\s#]+(\d+)$/);return m?nk(m[1])+'-'+ +m[2]:''},KN2=new Set(j.k||[]),noon=d=>+new Date(String(d||'')+'T12:00')||0;
-  for(const a of j.b||[]){const g=items.find(x=>x.adj&&x.bot===a.i);if(!g&&B[a.i])continue;let v=n(a.v);
+  for(const a of j.b||[]){const g=items.find(x=>x.adj&&x.bot===a.i),L=items.find(x=>x.adj&&x.bot==='l'+a.t);if(L){items=items.filter(x=>x!==L);ch.push(L);delItem(L.id)}if(!g&&B[a.i])continue;let v=n(a.v);
     for(const x of items){if(x.adj||x.bot||KN2.has(kf(x.name)))continue;const inn=t=>t>a.a&&t<=a.t;if(inn(buyTs(x)||noon(x.date)))v+=n(x.buyTon);if(x.sold&&inn(sellTs(x)||noon(x.sellDate)))v-=n(x.sellTon)*sNf(x)}
     v=Math.round(v*100)/100;if(!g&&!v||g&&g.sellAt===a.t&&Math.abs(n(g.sellTon)-n(g.buyTon)-v)<.005)continue;const r=rate(a.r);B[a.i]=1;
     put({...(g||{id:'a'+a.i,adj:1,bot:a.i,name:LANG==='ru'?'Мелкие сделки':'Дрібні угоди',link:'',slug:'',date:''}),sold:true,buyTon:v<0?-v:0,buyRate:r,sellTon:v>0?v:0,sellRate:r,sellFee:0,sellMode:'top',sellDate:dayOfTs(a.t),sellAt:a.t,from:dayOfTs(a.f||a.t)})}
   for(const i of j.del||[]){const g=items.find(x=>x.bot===i&&(x.adj||x.botP!=null&&!x.sold));if(g){items=items.filter(x=>x!==g);ch.push(g);delItem(g.id)}}
   return ch}
 async function botSync(say){if(!S.bk||BKB||CS&&!cloudReady)return;BKB=true;
-  try{const j=await botRead(),ch=botMerge(j);if(Array.isArray(j.f)&&n(j.f[1])>n(LS.get('gifts.freeT',0))&&capFree()!==n(j.f[0])){LS.set('gifts.free',String(j.f[0]));if(!(ch&&ch.length))render()} // вільні TON із бота, якщо їх назвали пізніше, ніж вписали тут
+  try{const j=await botRead(),ch=botMerge(j);if(Array.isArray(j.f)&&n(j.f[1])>n(LS.get('gifts.freeT',0))&&capFree()!==n(j.f[0])){LS.set('gifts.free',String(j.f[0]));if(!(ch&&ch.length))render()}{const m=Array.isArray(j.f)&&j.f[2]?[j.f[0],j.f[1]]:null;if(JSON.stringify(m)!==JSON.stringify(LS.get('gifts.miss',null))){LS.set('gifts.miss',m);if(!(ch&&ch.length))render()}} // вільні TON із бота, якщо їх назвали пізніше, ніж вписали тут
     if(Array.isArray(j.o)){const o=j.o.map(([c,m,b,p,q,k,s,x])=>({c,p,mk:k==='p'?'portals':'mrkt',b,m,q,s,x}));if(JSON.stringify(o)!==JSON.stringify(S.bl)){S.bl=o;saveSettings();renderMyOrd()}}if(ch&&ch.length){items.filter(g=>ch.some(x=>x.id===g.id)).forEach(putItem);saveSettings();render();toast('Угоди з бота оновлено')}else if(say)toast('Бота підключено')}catch(e){if(say)toast('Бота підключено, угоди зʼявляться згодом')}
   BKB=false;if(say)renderMyOrd()}
 function botInit(){BKN=bkOf(location.hash);if(BKN)try{const h=location.hash.replace(/[#&]bk=[\w-]{43}/,'').replace(/^&/,'#');history.replaceState(null,'',location.pathname+location.search+h)}catch(e){}

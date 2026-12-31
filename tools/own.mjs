@@ -99,10 +99,12 @@ export const keep = (old, app, done = []) => { const mine = (old || []).filter(g
 export const newKey = () => randomBytes(32).toString('base64url');
 export function sealApp(obj, key) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), iv); return Buffer.concat([iv, c.update(JSON.stringify(obj), 'utf8'), c.final(), c.getAuthTag()]).toString('base64'); }
 // a — подарунок прийшов зі списку застосунку: там він уже є, тож лише позначаємо продаж. r — курс TON у доларах на той момент
+// баланс названо, а різницю ще не пораховано (попереднього не було): застосунок покаже, що прибуток неповний, і спитає сам
+export const lost = st => !!st.base?.s && !st.base.n && !(st.adj || []).some(x => x.t === st.base.at);
 export function appData(st) {
   const at = tonAt;
   // b — різниці балансу (дрібні угоди без запису), k — які подарунки застосунку бот знає, f — вільні TON за останнім названим балансом
-  const A = (st.adj || []).slice(-30), ext = { ...(A.length ? { b: A.map(x => ({ i: x.i, v: x.v, t: x.t, a: x.at, f: x.fr, r: at(x.t) })), k: (st.g || []).filter(g => !g.src).map(g => keyOf(g.slug || g.n)).filter(Boolean) } : {}), ...(st.base?.s ? { f: [st.free, st.base.at] } : {}) };
+  const A = (st.adj || []).slice(-30), ext = { ...(A.length ? { b: A.map(x => ({ i: x.i, v: x.v, t: x.t, a: x.at, f: x.fr, r: at(x.t) })), k: (st.g || []).filter(g => !g.src).map(g => keyOf(g.slug || g.n)).filter(Boolean) } : {}), ...(st.base?.s ? { f: [st.free, st.base.at, ...(lost(st) ? [1] : [])] } : {}) };
   const buy = x => ({ i: x.id || x.i, s: x.slug || x.s, n: x.n, p: x.buy, t: x.bt || 0, r: at(x.bt || 0), ...(x.src ? {} : { a: 1 }) });
   return { v: 1, tn: HT.at(-1)?.[1] || 0, d: [...(st.g || []).filter(g => g.src).map(buy), ...(st.done || []).filter(x => x.i).slice(-100).map(x => ({ ...buy(x), x: { p: x.mk === 'portals' ? x.sell : +x.net.toFixed(4), m: x.mk === 'portals' ? 'cut' : 'top', t: x.t, r: at(x.t) } }))], del: st.del || [], ...ext };
 }

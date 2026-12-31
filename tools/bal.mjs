@@ -3,7 +3,8 @@
 // n — різницю для цього балансу пораховано. До 31.12 просте «баланс 180» лише ставило суму: капітал ріс, а прибуток ні, і користувач це помітив. Тепер будь-який названий баланс рахує різницю, а стару можна дописати (lost)
 // v щоразу рахуємо з угод наново: якщо продаж чи покупка з того часу знайдеться пізніше, вона стане окремою угодою, а різниця сама зменшиться. Суми особисті: у журнал не пишемо
 import { randomBytes } from 'node:crypto';
-import { span, tonAt } from './own.mjs';
+import { span, tonAt, lost } from './own.mjs';
+export { lost };
 const MIN = 6e4, DAY = 864e5, LAG = 3 * MIN, AGAIN = 30 * MIN, LONG = 6 * 60 * MIN, FIX = 14 * DAY;
 const r2 = v => Math.round(v * 100) / 100 + 0, f2 = v => r2(Math.abs(v)).toLocaleString('ru-RU', { maximumFractionDigits: 2 }), sg = v => (r2(v) > 0 ? '+' : r2(v) < 0 ? '−' : '') + f2(v), sum = a => a.reduce((x, y) => x + y, 0);
 const NUM = String.raw`(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d+)?|\d{1,6}(?:[.,]\d+)?)(?:\s*(?:ton|тон[аыи]?|gram|грам+[аів]*))?`, val = s => parseFloat(s.replace(/[ \u00a0]/g, '').replace(',', '.'));
@@ -12,6 +13,10 @@ const FULL = new RegExp(`^/?(?:(?:${V})\\s+(?:мой\\s+|мій\\s+)?(?:${B})|(?
 // { b: число } — новий баланс, { b: null } — спитати його, null — не наша команда
 export function parseUpd(t) { const s = String(t || '').trim(), m = FULL.exec(s) || SHORT.exec(s); return m && { b: m[1] === undefined ? null : val(m[1]) }; }
 export function parseBare(t) { const m = BARE.exec(String(t || '').trim()); return m ? val(m[1]) : null; }
+// відповідь на запитання людина пише словами: «вчера было 510», «около 510», «510 было». Приймаємо лише ці слова й одне число, решта — команди
+const FILL = String.raw`(?:вчера|вчора|было|було|был|был[аои]|вечером|вечора|ввечері|увечері|где-?то|десь|примерно|приблизно|около|близько|біля|под|під|свободно|вільно|у меня|у мене|в?роде|наче|кажется|здається|думаю|сейчас|сегодня|зараз|ну|а|это|це)`;
+const SAID = new RegExp(String.raw`^[~≈\s]*(?:${FILL}[\s,.:—–-]+)*[~≈]?\s*${NUM}(?:[\s,]+${FILL})*[\s.!)]*$`, 'i');
+const said = t => { const m = SAID.exec(String(t || '').trim()); return m ? val(m[1]) : null; };
 
 // що змінило баланс після at (і до to). Канали пишуть про угоду із запізненням, тож їхні пости в перші хвилини належать ще до названого балансу
 const after = (t, late, at) => at === 0 || t > at + (late ? LAG : 0);
@@ -25,7 +30,6 @@ export function recalc(st, now = Date.now()) { for (const x of st.adj || []) if 
 export const extra = st => sum((st.adj || []).map(x => x.v));
 // частка різниць за проміжок [a, b]: прибуток збирався поступово від попереднього балансу, а не в день запису
 export const extraIn = (st, a, b) => sum((st.adj || []).map(x => { const beg = Math.min(x.fr, x.t - 36e5); return x.v * Math.max(0, Math.min(b, x.t) - Math.max(a, beg)) / (x.t - beg); }));
-export const lost = st => !!st.base?.s && !st.base.n && !(st.adj || []).some(x => x.t === st.base.at);
 const total = st => sum((st.done || []).filter(x => x.buy > 0 && x.net > 0).map(x => x.net - x.buy)) + extra(st);
 const begin = (st, t) => Math.min(t - DAY, ...[...(st.g || []), ...(st.done || [])].map(x => x.bt).filter(x => x > 0));
 
@@ -55,16 +59,18 @@ const askLost = st => { wait(st, 'p'); const d = dawn(st.base.at), now = dawn(Da
 function askFirst(st) { st.base.q = 1; return { text: `<b>Баланс ${f2(st.base.v)} TON записал, а прибыль ещё нет</b>\nРаньше баланса у меня не было, сравнить не с чем.\n\n${askLost(st)}`, reply_markup: { inline_keyboard: [[btn('Не нужно', 'z', 0)]] } }; }
 // новий баланс v, названий у момент t. Повторне повідомлення протягом пів години виправляє попереднє, а не додає ще одну різницю
 export function update(st, v, t = Date.now()) {
-  st.upq = null; if (!st.base && st.free != null) st.base = { v: st.free, at: t - 1 };
-  const miss = lost(st), now = { v, at: t, s: 1, n: 1 }, last = st.adj?.at(-1), B = st.base; st.base = now; st.free = v;
+  if (!st.base && st.free != null) st.base = { v: st.free, at: t - 1 };
+  // питали про вчора, а прийшло «баланс 510»: це може бути і відповідь, і новий баланс
+  if (lost(st) && st.base.q && Math.min(Math.abs(v - st.base.v), Math.abs(v - st.free)) >= .05) return { text: `<b>${f2(v)} TON: это вчера вечером или сейчас?</b>`, reply_markup: { inline_keyboard: [[btn('Вчера вечером', 'y', v), btn('Сейчас', 'c', v)]] } };
+  st.upq = null; const miss = lost(st), now = { v, at: t, s: 1, n: 1 }, last = st.adj?.at(-1), B = st.base; st.base = now; st.free = v;
   if (!B) { delete now.n; wait(st, 'n'); return { text: `<b>Запомнил: свободно ${f2(v)} TON</b>\nРаньше баланса у меня не было, сравнить не с чем.\n\nСколько TON ты завёл с самого начала? Напиши число, и посчитаю всю прибыль. Или ничего не пиши: в следующий раз посчитаю от ${f2(v)}.` }; }
   const again = last && B.at === last.t && t - last.t < AGAIN, x = again ? { ...last, b: v, t } : { i: randomBytes(6).toString('hex'), b: v, t, bf: B.v, at: B.at, fr: B.at };
-  if (Math.abs(worth(st, x)) < .05 && !x.dp && !x.wd) { if (again) drop(st, x.i); if (miss) { delete now.n; return { text: `<b>Баланс: ${f2(v)} TON</b>\nЭту сумму я уже записал раньше, но прибыль тогда не посчитал.\n\n${askLost(st)}` }; } return { text: `<b>Баланс обновлён: ${f2(v)} TON</b>\nС записями сходится, добавлять нечего.` }; }
+  if (Math.abs(worth(st, x)) < .05 && !x.dp && !x.wd) { if (again) drop(st, x.i); if (miss) { delete now.n; now.q = 1; return { text: `<b>Баланс: ${f2(v)} TON</b>\nЭту сумму я уже записал раньше, но прибыль тогда не посчитал.\n\n${askLost(st)}` }; } return { text: `<b>Баланс обновлён: ${f2(v)} TON</b>\nС записями сходится, добавлять нечего.` }; }
   return add(st, x);
 }
 // число у відповідь на запитання бота; null — ми ні про що не питали
 export function answer(st, text, t = Date.now()) {
-  const q = st.upq, v = parseBare(text); if (!q || v == null || Date.now() - q.t > (q.k === 'p' ? LONG : AGAIN) || (st.bud || 0) > q.t) return null; if (q.k === 'b') return update(st, v, t); st.upq = null;
+  const q = st.upq, v = q ? said(text) : null; if (!q || v == null || Date.now() - q.t > (q.k === 'p' ? LONG : AGAIN) || (st.bud || 0) > q.t) return null; if (q.k === 'b') return update(st, v, t); st.upq = null;
   if (q.k === 'p') { const B = st.base; if (!B) return null; B.n = 1; const at = dawn(B.at), W = (st.adj || []).filter(x => x.t >= at && x.t < B.at), dp = sum(W.map(x => x.dp || 0)), wd = sum(W.map(x => x.wd || 0)); for (const x of W) drop(st, x.i); return add(st, { i: randomBytes(6).toString('hex'), b: B.v, t: B.at, bf: v, at, fr: at, ...(dp ? { dp } : {}), ...(wd ? { wd } : {}) }); } // число — за вчорашній вечір, тож різниці того ж дня вже всередині
   if (q.k === 'n' && st.base) st.base.n = 1; if (q.k === 'n') return st.base ? add(st, { i: randomBytes(6).toString('hex'), b: st.base.v, t: st.base.at, bf: v, at: 0, fr: begin(st, st.base.at) }) : null;
   const x = (st.adj || []).find(z => z.i === q.i); return x ? add(st, { ...x, [q.k === 'd' ? 'dp' : 'wd']: v }) : null;
@@ -82,6 +88,7 @@ export async function regain(st, { list, load }, now = Date.now()) {
 }
 // кнопки: v — що показати, edit — замість того самого повідомлення, no — підказка зверху
 export function tap(st, k, i) {
+  if (k === 'y' || k === 'c') { if (!lost(st)) return { no: 'Разница уже записана' }; if (k === 'c') { st.base = { v: +i, at: Date.now(), s: 1, q: 1 }; st.free = +i; return { edit: 1, v: { text: `<b>Баланс обновлён: ${f2(+i)} TON</b>\n${askLost(st)}`, reply_markup: { inline_keyboard: [[btn('Не нужно', 'z', 0)]] } } }; } wait(st, 'p'); return { edit: 1, v: answer(st, String(i)) }; }
   if (k === 'z') { if (lost(st)) st.base.n = 1; st.upq = null; return { edit: 1, v: { text: `Хорошо, дальше считаю от ${f2(st.base?.v ?? st.free ?? 0)} TON.` } }; }
   if (k === 'p') return lost(st) ? { v: { text: `Сейчас записано <b>${f2(st.base.v)} TON</b>.\n${askLost(st)}` } } : { no: 'Разница уже записана' };
   const x = (st.adj || []).find(z => z.i === i); if (!x) return { no: 'Этой записи уже нет' };

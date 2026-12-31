@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pass, seal, unseal } from './my.mjs';
 import { bookData } from './book.mjs';
-import { sealApp, appData, feed, watch, free } from './own.mjs';
+import { loadTon, sealApp, appData, feed, watch, free } from './own.mjs';
 import { tgSend, tidy, hush } from './tg.mjs';
 import { table, live } from './cols.mjs';
 import { warm } from './entry.mjs';
@@ -65,6 +65,7 @@ const wh = await tgSend(BOT_TOKEN, 'getWebhookInfo', {}); if (wh.ok && wh.json.r
 for (let i = 0; i < 5 && !await market(); i++) await sleep(5000);
 // баланс, записаний без різниці: попередній беремо з власних давніх станів у гілці bot (розшифровуємо тут же, у журнал — нічого)
 if (lost(C.st)) try {
+  await loadTon(C.st, C.M?.ton);
   const R = /github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/.exec(PUSH_URL)?.[1], K = /x-access-token:([^@]+)@/.exec(PUSH_URL)?.[1], get = (u, h = {}) => fetch(u, { headers: h, signal: AbortSignal.timeout(10000) });
   const list = async () => { const r = R && await get(`https://api.github.com/repos/${R}/activity?ref=refs/heads/bot&per_page=100&time_period=day`, { Accept: 'application/vnd.github+json', ...(K ? { Authorization: 'Bearer ' + K } : {}) }), out = []; let q = r; for (let i = 0; q?.ok && i < 12; i++) { out.push(...(await q.json()).map(x => ({ sha: x.after, t: Date.parse(x.timestamp) }))); if (out.at(-1)?.t < C.st.base.at - 864e5) break; const n = /<([^>]+)>;\s*rel="next"/.exec(q.headers.get('link') || '')?.[1]; if (!n) break; q = await get(n, { Accept: 'application/vnd.github+json', ...(K ? { Authorization: 'Bearer ' + K } : {}) }); } return out; };
   const v = await regain(C.st, { list, load: async s => { const r = await get(`https://raw.githubusercontent.com/${R}/${s}/my.enc`); try { return r.ok ? unseal(await r.text(), BOT_TOKEN) : null; } catch (e) { return null; } } }); console.log('різниця балансу:', v ? lost(C.st) ? 'спитав' : 'дописав' : 'не знайшов'); if (v) { (C.st.out ||= []).push(v); store(); }
