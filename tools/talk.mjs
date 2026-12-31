@@ -21,6 +21,7 @@ import { room } from './room.mjs';
 import { arb } from './arb.mjs';
 import { lives, liveData } from './live.mjs';
 import { GAP } from './queue.mjs';
+import { sift } from './guard.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
@@ -85,13 +86,14 @@ while (Date.now() - T0 < RUN) {
   // раз на 5 хвилин: свіжі ціни, ордери, продажі; раз на 15 — флори й поради. Чат слухаємо й тоді: нове повідомлення перериває перевірку
   const due = Date.now() - tick > 3e5;
   if (due && tick) { if (await outdated()) { console.log('є нова версія — передаю зміну'); break; } fresh = market(); }
-  C.hurry = false; const wait = poll().then(u => { if (u.json?.result?.length) C.hurry = true; return u; });
+  C.hurry = false; const wait = poll().then(u => { if (u.json?.result?.length && sift(C, u.json.result).own.length) C.hurry = true; return u; });
   if (due) { await fresh; C.st.msgs = await tidy(BOT_TOKEN, CHAT_ID, C.st.msgs); const f = Date.now() - full > 9e5; await go([], { tick: true, full: f }); const again = C.hurry ? 24e4 : 0; tick = Date.now() - again; if (f) full = C.hurry ? 0 : Date.now(); retry = Date.now(); }
   else if ((C.st.todo?.length || (C.st.kb || 0) < KB) && Date.now() - retry > 6e4) { retry = Date.now(); await go([]); } // канал не відповів — пробуємо ще; або час розповісти про нове
   const u = await wait;
   if (!u.ok) { console.log('getUpdates', u.status); if (u.status === 401) process.exit(1); await sleep(5000); continue; }
-  const L = u.json.result || []; if (!L.length) continue;
+  const all = u.json.result || []; if (!all.length) continue; const { own: L, out, off } = sift(C, all); if (all.length > L.length) console.log('чужих повідомлень', all.length - L.length); // лише кількість: журнал відкритий
+  for (const c of out) tgSend(BOT_TOKEN, 'leaveChat', { chat_id: c }); if (!L.length) { C.st.off = off; continue; }
   if (L.some(x => x.message && String(x.message.chat?.id) === String(CHAT_ID))) tgSend(BOT_TOKEN, 'sendChatAction', { chat_id: CHAT_ID, action: 'typing' });
-  const t = Date.now(); await go(L); console.log('повідомлень', L.length, '· відповів за', ((Date.now() - t) / 1000).toFixed(1), 'с'); n += L.length;
+  const t = Date.now(); await go(L); if (C.st.off > L.at(-1).update_id) C.st.off = off; console.log('повідомлень', L.length, '· відповів за', ((Date.now() - t) / 1000).toFixed(1), 'с'); n += L.length;
 }
 alive = false; await flush(); console.log('кінець зміни · повідомлень', n); if (GITHUB_OUTPUT) fs.appendFileSync(GITHUB_OUTPUT, 'next=1\n'); process.exit(0);
