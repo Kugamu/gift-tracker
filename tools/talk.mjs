@@ -22,6 +22,7 @@ import { arb } from './arb.mjs';
 import { lives, liveData } from './live.mjs';
 import { GAP } from './queue.mjs';
 import { sift } from './guard.mjs';
+import { caps } from './cap.mjs';
 
 const [, , OUT = 'b', DIR = 'd'] = process.argv, { BOT_TOKEN, CHAT_ID, GS_KEY, PUSH_URL, GITHUB_SHA, GITHUB_OUTPUT } = process.env;
 if (!BOT_TOKEN || !CHAT_ID || !PUSH_URL) { console.log('немає ключів — розмову вимкнено'); process.exit(0); }
@@ -39,7 +40,7 @@ const outdated = async () => { try { const h = String(await git(['ls-remote', 'o
 // зберігаємо у фоні, по одному разу; номер останнього повідомлення не рахуємо за зміну — його памʼятає й сам Telegram
 const snap = () => [JSON.stringify({ ...C.st, off: 0 }), C.st.ak ? JSON.stringify({ ...appData(C.st), ...bookData(C.st), ...liveData(C.st) }) : '', read(DIR + '/cfg.json', '')]; let was = '', kept = '', job = null, bad = false;
 // ордери перевіряємо весь час, і службові поля (коли бачили, хто поруч) міняються щохвилини: разом зі станом зберігаємо, але заради них самих ще раз поспіль не записуємо
-const core = () => JSON.stringify({ ...C.st, off: 0, ot: 0, o: (C.st.o || []).map(({ sn, nt, l, n, lt, top, miss, gt, pm, lq, w, ch, ...x }) => x) }) + read(DIR + '/cfg.json', '');
+const core = () => JSON.stringify({ ...C.st, off: 0, ot: 0, cp: 0, o: (C.st.o || []).map(({ sn, nt, l, n, lt, top, miss, gt, pm, lq, w, ch, ...x }) => x) }) + read(DIR + '/cfg.json', '');
 async function push() {
   for (let i = 0; i < 4; i++) {
     const S = snap(), now = S.join('\n'), [, app, cfg] = S, main = core(); if (now === was || i && !bad && main === kept) return; if (i) await sleep(i * 1000);
@@ -66,6 +67,8 @@ console.log('слухаю'); let alive = true; if (GS_KEY) live(C, { gs: C.gs, s
 (async () => { const seen = {}; while (alive) { try { const k = await feed(C.st, seen); if (k.size) { const L = await watch(C.st, Date.now(), undefined, undefined, k); for (const t of L) if (!await send({ text: t })) (C.st.out ||= []).push(t); if (L.length) { free(C.st); console.log('продаж зі стрічки:', L.length); store(); } } } catch (e) { console.log('стрічка: помилка', e.message); } await sleep(FEED); } })();
 // нові подарунки й відкриті покращення (radar.mjs); перший день торгів знайденої новинки веде launch.mjs
 radar(C, { send, store, on: () => alive, launch: () => launch(C, { gs: C.gs, send, edit, del, store, on: () => alive }) }).catch(e => console.log('радар: зупинився', e.message));
+// перший ордер Durov’s Cap на Portals: повідомлення на кожну зміну (cap.mjs); своя черга, щоб довгий підбір у чаті не затримував
+if (GS_KEY) caps(C, { gs: satellite(GS_KEY), send, edit, del, on: () => alive }).catch(e => console.log('кеп: зупинився', e.message));
 // на дорогому місці зник перший ордер: дивиться збирач (scan.mjs), сюди передає файлом (spot.mjs)
 if (GS_KEY) spots(C, { file: 's/spot.json', send, store, on: () => alive }).catch(e => console.log('місце звільнилось: зупинилось', e.message));
 // новий Creamy Bowl: легендарні крафти й топ-10 моделей на чорному, кожен окремим повідомленням (upg.mjs)

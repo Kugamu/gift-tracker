@@ -6,6 +6,7 @@ import { addOrder, keyOf, nameOf, pathOf, topOf, isMine } from './orders.mjs';
 import { usual } from './mine.mjs';
 import { part } from './lots.mjs';
 import { see, ladder, past, below } from './near.mjs';
+import { covers } from './cap.mjs';
 const MIN = 6e4, GAP = 10 * MIN, WAIT = +(process.env.BWAIT || 20) * 1000, FEE = .02, SHOW = 8;
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), f = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('ru-RU').replace('-', '−'), f2 = v => (Math.round(v * 100) / 100).toLocaleString('ru-RU'), fx = v => (+v).toLocaleString('ru-RU', { maximumFractionDigits: 9 }), up = v => Math.ceil(v * 100 - 1e-6) / 100;
 const w = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c, ords = n => `${n} ${w(n, 'ордер', 'ордера', 'ордеров')}`;
@@ -43,7 +44,7 @@ export function planOf(C, o) {
 }
 
 // ---- одне повідомлення про все, що змінилось ----
-const over = st => (st.o || []).filter(o => o.s === 1 && !o.g && !o.na && !o.hd), lost = st => (st.o || []).filter(o => o.g && o.v && !o.ga);
+const over = st => (st.o || []).filter(o => o.s === 1 && !o.g && !o.na && !o.hd && !covers(st, o)), lost = st => (st.o || []).filter(o => o.g && o.v && !o.ga);
 export function newsView(C) {
   const st = C.st, O = over(st), G = lost(st), n = O.length + G.length; if (!n) return null;
   const one = o => { const p = planOf(C, o), x = up(o.top + .01), d = n < 4 && below(o, st); return `<b>${full(o)}</b>\nПервый теперь <b>${fx(o.top)}</b>, у тебя ${fx(o.p)}${d ? `, ниже ${fx(d)}` : ''}` + (!p ? '' : x <= p.max ? `\nПодними до <b>${f2(x)}</b>, продашь за <b>${f(p.y)}</b>: <b>+${f(p.y * (1 - FEE) - x)} TON</b>` : p.max >= o.p + .01 ? `\nВыше <b>${f2(p.max)}</b> не поднимай: заработка не будет` : `\nВыше поднимать невыгодно: обычно продают за ${f(p.y)}`); };
