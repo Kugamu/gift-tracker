@@ -1,5 +1,5 @@
 // Сторінка «Инструменты»: читає готові дані з гілки scan, нічого сама не надсилає, крім запису ордера боту (sendData, лише коли відкрито кнопкою чату)
-import * as B from './tools/bid.mjs?v=1';
+import * as B from './tools/bid.mjs?v=2';
 import { PATH, LOWEST, bottom } from './tools/path.mjs?v=1';
 const $ = i => document.getElementById(i), tg = window.Telegram && Telegram.WebApp, inTg = !!tg && tg.platform !== 'unknown', E = encodeURIComponent, nk = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -160,7 +160,7 @@ function vAr() {
 // що вибрано: ті самі дані й формули, що в збирача. Ордер на фон чи модель без власної перевірки не показуємо: за ордером на всю колекцію місце здалося б першим
 function scope(z, m, b) {
   const k = B.kind(m, b), id = nk(m) + '|' + b, y = z.y[id], days = B.DAYS[k], j = b === 'b' ? 1 : b === 'o' ? 2 : 0, mi = m ? z.m.findIndex(x => nk(x[0]) === nk(m)) : -1, M = z.m[mi], few = !m && !b && z.h, L = few ? z.h.filter(x => x[0] < days * 24).map(x => [x[0] * 60 + 30, x[1], x[2]]) : z.s.filter(x => x[0] < days * 1440 && x[4] === j && (!m || x[3] === mi)), o = B.first(k => z.o[k], nk(m), b, Date.now() / 6e4, 1080), sure = o.own || !m && !b && o.at;
-  const u = M?.[8 + j] || 0, fl = m ? [M?.[[1, 4, 6][j]] || 0, M?.[[2, 5, 7][j]] || 0] : z.f.slice(j * 2, j * 2 + 2); return { k, days, L, few, y: y?.[0] || Math.abs(u), n: y?.[1] ?? 0, tr: y?.[2] || 0, rough: y ? y[3] : u < 0 || !u, f: fl, t: sure ? o.t : [0, 0], at: sure ? o.at : 0, old: sure && Date.now() / 6e4 - o.at > 180, low: [0, 1].map(i => L.filter(x => x[2] === i).map(x => x[1]).sort((a, c) => a - c)), ...(few ? { N: z.N } : {}) };
+  const u = M?.[8 + j] || 0, fl = m ? [M?.[[1, 4, 6][j]] || 0, M?.[[2, 5, 7][j]] || 0] : z.f.slice(j * 2, j * 2 + 2); return { k, days, L, few, y: y?.[0] || Math.abs(u), n: y?.[1] ?? 0, tr: y?.[2] || 0, rough: y ? y[3] : u < 0 || !u, f: fl, t: sure ? o.t : [0, 0], at: sure ? o.at : 0, old: sure && Date.now() / 6e4 - o.at > 180, ...Object.fromEntries([['low', 1], ['fr', .5]].map(([k, q]) => [k, [0, 1].map(i => L.filter(x => x[2] === i && x[0] < days * 1440 * q).map(x => x[1]).sort((a, c) => a - c))])), ...(few ? { N: z.N } : {}) };
 }
 let P = null; // що зараз на екрані Smart Bid
 // рядок для «Ордера»: [модель, фон, ціна, скільки, 1 — Portals, 1 — без алерту]; у вже записаного ордера міняємо лише ціну

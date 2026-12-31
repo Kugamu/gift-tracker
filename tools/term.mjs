@@ -1,7 +1,7 @@
 // «На срок»: що взяти ордером на 1, 3, 7, 14 днів і на місяць. Просив користувач 31.12. Рахує збирач (scan.mjs), показує scan.html, нічого в чат.
 // До 7 днів заробіток — різниця між ордером і продажем, далі — ріст ціни. Шанси — частки справжніх випадків, а не формула «з голови»:
 // попередня формула (шанс за добу, помножений на швидкість продажів) обіцяла 87% там, де за два тижні продажів вийшло 24–30%.
-import { FEE, most, odds, sell, under, up } from './bid.mjs';
+import { FEE, chance, most, sell, under, up } from './bid.mjs';
 import { nk } from './black.mjs';
 import { calm, look } from './deep.mjs';
 export const TERMS = [1, 3, 7, 14, 30], DAY = 1440, LIVE = { c: 10, k: 4, m: 3 }; // продажів на добу; модель саме на чорному за тиждень вдається обернути 1–10 разів зі 100, тож її не радимо
@@ -37,9 +37,8 @@ export function kinds(H, S) {
   A.sort((a, b) => a[1] - b[1]).forEach(([k, x], i) => { R[k].b = i < A.length * .4 ? 'k' : 'l'; R[k].x = Math.round(x * 10) / 10; }); return R;
 }
 // ордер першим у черзі, але не дорожче за звичайну ціну; продаж — через T днів за ціною, яка виросла як у середньому такому випадку
-const SLOW = .7; // за два тижні 17–31.12 ордери спрацьовували на третину рідше, ніж обіцяє крива odds
 export function wait(T, x, i, top, g) {
-  if (!(top > 0) || !(x.y > 0)) return null; const p = up(Math.max(top + .01, x.y * .9)); if (p > x.y * 1.02) return null; const y = x.y * grown(T, g, .5), net = y * (1 - FEE) - p, roi = net / p, day = SLOW * odds(x.k, i, under(x, i, p), x.N?.[i] ?? x.low[i].length, 1 - p / x.y); if (net < .5 || roi < .02 || day < 9) return null;
+  if (!(top > 0) || !(x.y > 0)) return null; const p = up(Math.max(top + .01, x.y * .9)); if (p > x.y * 1.02) return null; const y = x.y * grown(T, g, .5), net = y * (1 - FEE) - p, roi = net / p, day = chance(x, i, p); if (net < .5 || roi < .02 || day < 9) return null;
   const P = above(T, g, p / (x.y * (1 - FEE))); return { i, x: p, y, net, roi, p: P, v: P * roi, d: day, bad: grown(T, g, .1) * x.y * (1 - FEE) / p - 1 };
 }
 // ---- списки ----

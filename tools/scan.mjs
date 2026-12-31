@@ -12,7 +12,7 @@ import { nk, isBlack } from './black.mjs';
 import { plans, rival } from './orders.mjs';
 import { prices } from './mods-list.mjs';
 import { satellite } from './sat.mjs';
-import { FEE, DAYS, kind, best, sell, odds, under, up, first } from './bid.mjs';
+import { FEE, DAYS, kind, best, sell, chance, up, first } from './bid.mjs';
 import { board, doubt, ordinary, past, sound, usually } from './tier.mjs';
 import { places, next, notice, shown as freed } from './spot.mjs';
 import { snap, rising, calm, wanted, check as proof } from './want.mjs';
@@ -50,14 +50,14 @@ export function scopes(D, F, MF = {}, BL = {}) {
   const { S, R, P, HL, end, names: MN } = basis(D), X = new Map(), fl = (T, c) => [0, 1].map(i => T?.[i]?.[c] || 0), name = F.n;
   for (const c of Object.keys(name)) for (const b of ['', 'b', 'o']) {
     const f = fl(F[b], c), low = min0(...f), hl = HL[c]; if (!low) continue; const a = S.get(c + '||' + b) || [], p = P[c + (b ? '-' + b : '')], o = { c: name[c], m: '', b, k: kind('', b), y: 0, f, low: [[], []], n: 0, tr: 0 }; X.set(c + '||' + b, o);
-    if (low >= LOW && (p || b)) { const w = a.map(x => x[1]), d = a.filter(x => x[0] > end - DAY).map(x => x[1]), dd = a.filter(x => x[0] <= end - DAY && x[0] > end - 2 * DAY).map(x => x[1]); o.low = asc(a, end, DAYS.c); o.n = a.filter(x => x[0] > end - 2 * DAY).length / 2; if (!b && hl) o.n = hl.n;
+    if (low >= LOW && (p || b)) { const w = a.map(x => x[1]), d = a.filter(x => x[0] > end - DAY).map(x => x[1]), dd = a.filter(x => x[0] <= end - DAY && x[0] > end - 2 * DAY).map(x => x[1]); o.low = asc(a, end, DAYS.c); o.fr = asc(a, end, DAYS.c / 2); o.n = a.filter(x => x[0] > end - 2 * DAY).length / 2; if (!b && hl) o.n = hl.n;
       o.tr = d.length >= 6 && dd.length >= 6 ? q(d, .25) / q(dd, .25) - 1 : 0; o.y = p ? p.y : w.length >= 4 ? Math.min(med(w.slice(0, 5)), med(w)) : 0; } // ціна вже обережна: 90% продажів наступної доби не дешевші (1418 перевірок за тиждень), ще одна знижка «бо падає» лише псує
-    else if (!b && hl) { o.y = level(hl.L, 0, 24, 8); o.low = [0, 1].map(i => hl.L.filter(x => x[2] === i && x[0] < 48).map(x => x[1]).sort((x, z) => x - z)); o.N = hl.N; o.n = hl.n; const w = level(hl.L, 24, 24, 8); o.tr = o.y && w ? o.y / w - 1 : 0; }
+    else if (!b && hl) { o.y = level(hl.L, 0, 24, 8); [o.low, o.fr] = [48, 24].map(h => [0, 1].map(i => hl.L.filter(x => x[2] === i && x[0] < h).map(x => x[1]).sort((x, z) => x - z))); o.N = hl.N; o.n = hl.n; const w = level(hl.L, 24, 24, 8); o.tr = o.y && w ? o.y / w - 1 : 0; }
   }
   for (const [k, a] of S) {
     const [c, m, b] = k.split('|'); if (!m || !name[c]) continue; const w = a.filter(x => x[0] > end - DAYS.m * DAY), v = R[c]?.[m]?.[b === 'b' ? 1 : b === 'o' ? 2 : 0] || 0; if (!v || w.length < (b ? 2 : 4) || Math.min(...w.map(x => x[1])) < LOW) continue;
     const f = b ? fl(BL[c]?.[b], m) : fl(MF[c], m), low = b ? min0(...fl(F[b], c)) : min0(...f); if (low && low < LOW) continue; // частина продажів дешевша за 20 TON, їх не видно, і ціна вийшла б завищеною
-    const l5 = med(w.slice(0, 5).map(x => x[1])), all = med(w.map(x => x[1])); X.set(k, { c: name[c], m: MN.get(m) || m, b, k: kind(m, b), y: Math.min(Math.abs(v), l5), f, low: asc(w, end, DAYS.m), n: w.length / DAYS.m, tr: w.length >= 8 ? l5 / all - 1 : 0, ...(v < 0 ? { rough: 1 } : {}) });
+    const l5 = med(w.slice(0, 5).map(x => x[1])), all = med(w.map(x => x[1])); X.set(k, { c: name[c], m: MN.get(m) || m, b, k: kind(m, b), y: Math.min(Math.abs(v), l5), f, low: asc(w, end, DAYS.m), fr: asc(w, end, DAYS.m / 2), n: w.length / DAYS.m, tr: w.length >= 8 ? l5 / all - 1 : 0, ...(v < 0 ? { rough: 1 } : {}) });
   }
   return { X, S, R, HL, end, names: MN };
 }
@@ -148,7 +148,7 @@ export function routes(I, T, now, cost) {
       if (f && t) out.push({ w: 'l', k, x, a, p: f, y: t, net: t * (1 - FEE) - f - cost, at: o.at }); // лот віддати одразу в чужий ордер
       // ордером купити тут, а виставити там, де такі справді дорожчі: ціна — не вище за останні продажі й найдешевший лот на тому маркеті
       const y0 = min0(last[a] || x.y, x.f[a] * .995), y1 = last[b] && x.f[b] ? Math.min(last[b], x.f[b] * .995, (x.y || y0) * 1.08) : 0, p = up(Math.max(o.t[a] + .01, y0 * .84)); if (!y1 || !y0 || !o.t[a] || x.n < LIVE[x.k]) continue; const net = y1 * (1 - FEE) - p - cost, stay = y0 * (1 - FEE) - p; if (net < stay + .3 || net < .5) continue;
-      out.push({ w: 'o', k, x, a, p, y: y1, net, stay, at: o.at, ch: odds(x.k, a, under(x, a, p), x.N?.[a] ?? x.low[a].length, 1 - p / y0) }); }
+      out.push({ w: 'o', k, x, a, p, y: y1, net, stay, at: o.at, ch: chance({ ...x, y: x.y || y0 }, a, p) }); }
   } return out.sort((a, b) => b.net / b.p - a.net / a.p);
 }
 // у списку: спершу перевірений плюс, далі найближчі до нього. Плюс, якого ще не перевірили наживо, не показуємо
